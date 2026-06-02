@@ -18,13 +18,13 @@ import '../my/my_page.dart';
 /// - 支持响应式更新导航索引和未读消息状态。
 class HomePage extends GetView<HomeController> {
   // 常量定义
-  static const _navItems = [
+  static final _navItems = [
     _NavItemData(icon: Iconfont.message, label: '消息', page: ChatPage()),
     _NavItemData(icon: Iconfont.contacts, label: '通讯录', page: ContactsPage()),
     _NavItemData(icon: Iconfont.my, label: '我的', page: MyPage()),
   ];
 
-  const HomePage({super.key});
+  HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +56,7 @@ class HomePage extends GetView<HomeController> {
       // 根据当前选中的索引设置图标颜色
       final iconColor = index == currentIndex
           ? Theme.of(context).colorScheme.primary
-          : AppColors.textHint;
+          : AppColors.themed.textHint;
 
       // 计算未读消息数（仅对"消息"页面显示徽章）
       final unreadCount = index == 0

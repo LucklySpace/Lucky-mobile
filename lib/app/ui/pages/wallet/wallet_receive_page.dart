@@ -10,7 +10,7 @@ import '../../../controller/wallet_controller.dart';
 import '../../../services/nfc_service.dart';
 
 class WalletReceivePage extends GetView<WalletController> {
-  const WalletReceivePage({Key? key}) : super(key: key);
+  WalletReceivePage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +35,7 @@ class WalletReceivePage extends GetView<WalletController> {
 class ReceiveBody extends StatefulWidget {
   final String address;
 
-  const ReceiveBody({Key? key, required this.address}) : super(key: key);
+  ReceiveBody({Key? key, required this.address}) : super(key: key);
 
   @override
   State<ReceiveBody> createState() => _ReceiveBodyState();
@@ -73,13 +73,13 @@ class _ReceiveBodyState extends State<ReceiveBody> {
       child: Center(
         child: Column(
           children: [
-            const SizedBox(height: AppSizes.spacing30),
+            SizedBox(height: AppSizes.spacing30),
             Container(
               margin:
                   const EdgeInsets.symmetric(horizontal: AppSizes.spacing24),
               padding: const EdgeInsets.all(AppSizes.spacing24),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: AppColors.themed.cardSurface,
                 borderRadius: BorderRadius.circular(AppSizes.radius20),
                 boxShadow: [
                   BoxShadow(
@@ -92,14 +92,14 @@ class _ReceiveBodyState extends State<ReceiveBody> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     '扫一扫，向我付款',
                     style: TextStyle(
                       fontSize: AppSizes.font16,
-                      color: AppColors.textSecondary,
+                      color: AppColors.themed.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: AppSizes.spacing24),
+                  SizedBox(height: AppSizes.spacing24),
                   QrImageView(
                     data: qrData,
                     version: QrVersions.auto,
@@ -109,14 +109,14 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                     errorCorrectionLevel: QrErrorCorrectLevel.M,
                     // TODO: 可以添加 logo
                   ),
-                  const SizedBox(height: AppSizes.spacing24),
+                  SizedBox(height: AppSizes.spacing24),
                   if (_amount != null && _amount!.isNotEmpty)
                     Column(
                       children: [
                         Text.rich(
                           TextSpan(
                             children: [
-                              const TextSpan(
+                              TextSpan(
                                 text: '收款金额: ',
                                 style: TextStyle(
                                     fontSize: AppSizes.font20,
@@ -124,14 +124,14 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                               ),
                               TextSpan(
                                 text: _amount,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: AppSizes.font32,
                                     fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: AppSizes.spacing8),
+                        SizedBox(height: AppSizes.spacing8),
                       ],
                     ),
                   Container(
@@ -139,7 +139,7 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                         horizontal: AppSizes.spacing12,
                         vertical: AppSizes.spacing8),
                     decoration: BoxDecoration(
-                      color: AppColors.background,
+                      color: AppColors.themed.pageBackground,
                       borderRadius: BorderRadius.circular(AppSizes.radius8),
                     ),
                     child: Row(
@@ -148,16 +148,16 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                         Flexible(
                           child: Text(
                             widget.address,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: AppSizes.font13,
-                              color: AppColors.textSecondary,
+                              color: AppColors.themed.textSecondary,
                             ),
                             textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: AppSizes.spacing8),
+                        SizedBox(width: AppSizes.spacing8),
                         GestureDetector(
                           onTap: () {
                             Clipboard.setData(
@@ -167,7 +167,7 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                               duration: Duration(seconds: 1),
                             ));
                           },
-                          child: const Icon(Icons.copy,
+                          child: Icon(Icons.copy,
                               size: AppSizes.iconSmall,
                               color: AppColors.primary),
                         ),
@@ -177,7 +177,7 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSizes.spacing40),
+            SizedBox(height: AppSizes.spacing40),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -198,7 +198,7 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                       _updateNfc();
                     },
                   ),
-                const SizedBox(width: AppSizes.spacing40),
+                SizedBox(width: AppSizes.spacing40),
                 _buildActionButton(
                   icon: Icons.share,
                   label: '保存收款码',
@@ -229,7 +229,7 @@ class _ReceiveBodyState extends State<ReceiveBody> {
             width: AppSizes.spacing50,
             height: AppSizes.spacing50,
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.themed.cardSurface,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
@@ -241,11 +241,11 @@ class _ReceiveBodyState extends State<ReceiveBody> {
             ),
             child: Icon(icon, color: AppColors.primary),
           ),
-          const SizedBox(height: AppSizes.spacing8),
+          SizedBox(height: AppSizes.spacing8),
           Text(
             label,
-            style: const TextStyle(
-                fontSize: AppSizes.font14, color: AppColors.textPrimary),
+            style: TextStyle(
+                fontSize: AppSizes.font14, color: AppColors.themed.textPrimary),
           ),
         ],
       ),
@@ -262,7 +262,7 @@ class _ReceiveBodyState extends State<ReceiveBody> {
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           autofocus: true,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: '请输入金额',
             suffixText: 'COIN',
             border: OutlineInputBorder(),

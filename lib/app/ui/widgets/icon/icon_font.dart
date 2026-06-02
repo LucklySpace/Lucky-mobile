@@ -374,7 +374,7 @@ class Iconfont {
   /// 参数：
   /// - [icon]：图标的 [IconData]，如 [Iconfont.message]
   /// - [size]：图标大小，默认为 [AppSizes.iconMedium]
-  /// - [color]：图标颜色，默认为 [AppColors.textPrimary]
+  /// - [color]：图标颜色，默认为 [AppColors.themed.textPrimary]
   ///
   /// 返回：
   /// - 配置好的图标 [Widget]
@@ -392,7 +392,7 @@ class Iconfont {
     return Icon(
       icon,
       size: size,
-      color: color ?? AppColors.textPrimary,
+      color: color ?? AppColors.themed.textPrimary,
     );
   }
 

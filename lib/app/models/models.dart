@@ -22,6 +22,7 @@ export 'friend.dart';
 export 'friend_request.dart';
 // ==================== 群组相关 ====================
 export 'group.dart';
+export 'group_invite_request.dart';
 export 'group_member.dart';
 export 'group_message.dart';
 export 'message_receive.dart';

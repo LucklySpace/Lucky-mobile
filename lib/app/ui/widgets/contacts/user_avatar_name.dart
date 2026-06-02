@@ -11,7 +11,7 @@ class UserAvatarName extends StatelessWidget {
   final double avatarSize;
   final double borderRadius;
 
-  const UserAvatarName({
+  UserAvatarName({
     Key? key,
     this.avatar,
     this.name,
@@ -28,14 +28,14 @@ class UserAvatarName extends StatelessWidget {
         height: avatarSize,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(borderRadius),
-          color: AppColors.background,
+          color: AppColors.themed.pageBackground,
         ),
         clipBehavior: Clip.hardEdge,
         child: avatar != null
             ? CachedNetworkImage(
                 imageUrl: avatar!,
                 fit: BoxFit.cover,
-                placeholder: (context, url) => const Center(
+                placeholder: (context, url) => Center(
                   child: SizedBox(
                     width: AppSizes.spacing20,
                     height: AppSizes.spacing20,
@@ -44,19 +44,19 @@ class UserAvatarName extends StatelessWidget {
                     ),
                   ),
                 ),
-                errorWidget: (context, url, error) => const Icon(
+                errorWidget: (context, url, error) => Icon(
                   Icons.person,
-                  color: AppColors.textHint,
+                  color: AppColors.themed.textHint,
                 ),
               )
-            : const Icon(
+            : Icon(
                 Icons.person,
-                color: AppColors.textHint,
+                color: AppColors.themed.textHint,
               ),
       ),
       title: Text(
         name ?? '',
-        style: const TextStyle(color: AppColors.textPrimary),
+        style: TextStyle(color: AppColors.themed.textPrimary),
       ),
       onTap: onTap,
     );

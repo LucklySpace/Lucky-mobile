@@ -1,35 +1,43 @@
 allprojects {
     repositories {
-        // 官方仓库：务必放最前
+        // Flutter engine (io.flutter:*) — must be first; public mirrors do not host these artifacts.
+        def localProperties = new Properties()
+        def localPropertiesFile = rootProject.file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localPropertiesFile.withReader("UTF-8") { reader -> localProperties.load(reader) }
+        }
+        def flutterSdkPath = localProperties.getProperty("flutter.sdk")
+        if (flutterSdkPath != null) {
+            def storageUrl = System.getenv("FLUTTER_STORAGE_BASE_URL") ?: "https://storage.googleapis.com"
+            def engineRealmFile = file("$flutterSdkPath/bin/cache/engine.realm")
+            def engineRealm = engineRealmFile.exists() ? engineRealmFile.text.trim() : ""
+            if (!engineRealm.isEmpty()) {
+                engineRealm += "/"
+            }
+            maven { url = uri("$storageUrl/${engineRealm}download.flutter.io") }
+        }
+
         google()
         mavenCentral()
-
-        // 可选：Gradle Plugin Portal（有些 plugin 会在这里）
-        maven { url 'https://plugins.gradle.org/m2/' }
-
-        // 可选：本地文件仓库（仅当确实需要时）
-        // 注意：如果路径包含空格，需要 URL encode 或使用正确格式
-        // maven { url 'file:///D:/Program%20Files/Maven/MavenRepository' }
-        // 或
-        maven { url = file('D:/Program%20Files/Maven/MavenRepository') }
-
-        // 本地仓库（若你有本地构件），建议放在官方仓库之后，避免覆盖
+        maven { url "https://plugins.gradle.org/m2/" }
+        maven { url = file("/Users/dennis/Library/Maven/Repository") }
         mavenLocal()
 
-        // 常用国内镜像（按需启用，放在官方之后）
-        // 阿里云镜像
-        maven { url 'https://maven.aliyun.com/repository/public/' }
-        maven { url 'https://maven.aliyun.com/repository/google/' }
-        maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }
-        maven { url 'https://maven.aliyun.com/repository/central/' }
-        // 华为云镜像
-        maven { url 'https://repo.huaweicloud.com/repository/maven/' }
-        // 腾讯云镜像
-        maven { url 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
-        // 网易镜像
-        maven { url 'https://mirrors.163.com/maven/repository/maven-public/' }
-        // 首都在线
-        maven { url 'https://maven.oscs.oschina.net/content/groups/public/' }
+        // Domestic mirrors (optional). io.flutter is excluded — use download.flutter.io above.
+        def mirrorRepo = { String repoUrl ->
+            maven {
+                url repoUrl
+                content {
+                    excludeGroup "io.flutter"
+                }
+            }
+        }
+        mirrorRepo("https://maven.aliyun.com/repository/public/")
+        mirrorRepo("https://maven.aliyun.com/repository/google/")
+        mirrorRepo("https://maven.aliyun.com/repository/gradle-plugin/")
+        mirrorRepo("https://maven.aliyun.com/repository/central/")
+        mirrorRepo("https://repo.huaweicloud.com/repository/maven/")
+        mirrorRepo("https://mirrors.cloud.tencent.com/nexus/repository/maven-public/")
     }
 }
 

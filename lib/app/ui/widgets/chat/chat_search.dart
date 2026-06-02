@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
@@ -11,19 +12,21 @@ class ChatSearchDecoration extends StatelessWidget {
   static const _borderRadius = AppSizes.radius35; // 搜索栏圆角
   static const _horizontalMargin = AppSizes.spacing36; // 水平边距
   static const _iconPaddingLeft = AppSizes.spacing20; // 图标左侧内边距
-  static const _iconPaddingRight = AppSizes.spacing16; // 图标右侧内边距
-  static const _backgroundColor = AppColors.inverseSurface; // 背景颜色
-  static const _iconColor = AppColors.textHint; // 图标和文字颜色
+  static final _iconPaddingRight = AppSizes.spacing16; // 图标右侧内边距
+  static Color get _backgroundColor => Get.isDarkMode
+      ? AppColors.themed.inputFill
+      : AppColors.inverseSurface;
+  static Color get _iconColor => AppColors.themed.textHint;
   static const _searchText = '搜索'; // 默认占位文本
 
-  const ChatSearchDecoration({super.key});
+  ChatSearchDecoration({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: _containerHeight,
       margin: const EdgeInsets.symmetric(horizontal: _horizontalMargin),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _backgroundColor,
         borderRadius: BorderRadius.all(Radius.circular(_borderRadius)),
       ),
@@ -32,7 +35,7 @@ class ChatSearchDecoration extends StatelessWidget {
         children: [
           /// 搜索图标
           Padding(
-            padding: const EdgeInsets.only(
+            padding: EdgeInsets.only(
               left: _iconPaddingLeft,
               right: _iconPaddingRight,
             ),

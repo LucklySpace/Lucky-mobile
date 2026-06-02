@@ -1,46 +1,71 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
-/// 应用颜色常量
+import '../theme/app_semantic_colors.dart';
+import '../theme/context_theme.dart';
+
+export '../theme/context_theme.dart';
+
 class AppColors {
   AppColors._();
 
-  // Brand Colors - 品牌色
-  static const Color primary = Color(0xFF409EFF); // 主色调
-  static const Color secondary = Color(0xFF998AED); // 次色调
+  /// Theme-aware semantic colors (light / dark / system via GetMaterialApp).
+  static AppSemanticColors get themed {
+    final ctx = Get.context;
+    if (ctx != null) {
+      return Theme.of(ctx).extension<AppSemanticColors>() ??
+          AppSemanticColors.light;
+    }
+    return Get.isDarkMode ? AppSemanticColors.dark : AppSemanticColors.light;
+  }
 
-  // Text Colors - 文本色
-  static const Color textPrimary = Color(0xFF333333); // 主要文本
-  static const Color textSecondary = Color(0xFF666666); // 次要文本
-  static const Color textHint = Color(0xFF999999); // 提示文本
-  static const Color textDisabled = Color(0xFFCCCCCC); // 禁用文本
-  static const Color textWhite = Colors.white; // 白色文本
+  // Brand Colors
+  static const Color primary = Color(0xFF409EFF);
+  static const Color secondary = Color(0xFF998AED);
 
-  // Background Colors - 背景色
-  static const Color background = Color(0xFFF5F7FA); // 页面背景
-  static const Color surface = Colors.white; // 卡片/容器背景
-  static const Color inputBackground = Color(0xFFF5F7FA); // 输入框背景
+  // Text Colors
+  static const Color textPrimary = Color(0xFF333333);
+  static const Color textSecondary = Color(0xFF666666);
+  static const Color textHint = Color(0xFF999999);
+  static const Color textDisabled = Color(0xFFCCCCCC);
+  static const Color textWhite = Colors.white;
+  static const Color textDarkSecondary = Color(0xFFCCCCCE);
+  static const Color textDarkHint = Color(0xFF545456);
 
-  // Status Colors - 状态色
-  static const Color success = Color(0xFF67C23A); // 成功
-  static const Color warning = Color(0xFFE6A23C); // 警告
-  static const Color error = Color(0xFFF56C6C); // 错误
-  static const Color info = Color(0xFF909399); // 信息
+  // Background Colors (prefer [BuildContext.appColors] for theme-aware UI)
+  static const Color background = Color(0xFFF5F7FA);
+  static const Color surface = Colors.white;
+  static const Color darkPageBackground = Color(0xFF0F0F0F);
+  static const Color darkCardSurface = Color(0xFF1C1C1E);
+  static const Color inputBackground = Color(0xFFF5F7FA);
+  static const Color darkInputFill = Color(0xFF2C2C2E);
+  static const Color darkOverlay = Color(0xCC000000);
 
-  // Border & Divider - 边框与分割线
-  static const Color border = Color(0xFFDCDFE6); // 边框
-  static const Color divider = Color(0xFFEBEEF5); // 分割线
+  // Status Colors
+  static const Color success = Color(0xFF67C23A);
+  static const Color warning = Color(0xFFE6A23C);
+  static const Color error = Color(0xFFF56C6C);
+  static const Color info = Color(0xFF909399);
 
-  // Other - 其他
-  static const Color mask = Color(0x99000000); // 遮罩
-  static const Color shadow = Color(0x1A000000); // 阴影
-  static const Color toastBackground = Color(0x99000000); // Toast背景
-  static const Color wechat = Color(0xFF24CF5F); // 微信
-  static const Color female = Color(0xFFE91E63); // 女性
-  static const Color inverseSurface = Color(0xFF333333); // 反色背景
-  static const Color onInverseSurface = Colors.white; // 反色文本
+  // Border & Divider
+  static const Color border = Color(0xFFDCDFE6);
+  static const Color divider = Color(0xFFEBEEF5);
 
-  // Basic Colors - 基础色
-  static const Color black = Colors.black; // 纯黑
-  static const Color white = Colors.white; // 纯白
-  static const Color transparent = Colors.transparent; // 透明
+  // Other
+  static const Color mask = Color(0x99000000);
+  static const Color shadow = Color(0x1A000000);
+  static const Color toastBackground = Color(0x99000000);
+  static const Color wechat = Color(0xFF24CF5F);
+  static const Color female = Color(0xFFE91E63);
+  static const Color inverseSurface = Color(0xFF333333);
+  static const Color onInverseSurface = Colors.white;
+
+  static const Color black = Colors.black;
+  static const Color white = Colors.white;
+  static const Color transparent = Colors.transparent;
+  static const Color golden = Color(0xFFD3BB6E);
+  static const Color purple = Color(0xFF998AED);
+  static const Color green = Color(0xFF7DFBB3);
+  static const Color red = Color(0xFFFF0000);
+  static const Color pink = Color(0xFFFF6A83);
 }

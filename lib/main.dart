@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
-import 'package:get_it/get_it.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -11,14 +11,13 @@ import 'app/database/app_database.dart';
 import 'binding/app_bindings.dart';
 import 'config/app_config.dart';
 import 'i18n/app_trans.dart';
+import 'app/controller/user_controller.dart';
 import 'routes/app_pages.dart';
 import 'theme/app_theme_data.dart';
 
-final getIt = GetIt.instance;
-
 Future<void> main() async {
-  await initApp();
-  runApp(const MyApp());
+  final initialRoute = await initApp();
+  runApp(MyApp(initialRoute: initialRoute));
 }
 
 /// 应用初始化函数
@@ -30,11 +29,13 @@ Future<void> main() async {
 /// 4. 配置自定义日志
 /// 5. 初始化数据库
 /// 6. 初始化后台任务管理器
-Future<void> initApp() async {
-  // 初始化Flutter绑定（必须在所有初始化之前）
+/// 返回冷启动初始路由（已登录 → 首页，否则 → 登录页）
+Future<String> initApp() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 打印配置信息（仅调试模式）
+  await dotenv.load(fileName: '.env');
+
+  AppConfig.init();
   AppConfig.printConfig();
 
   // 配置SSL证书（仅调试模式，用于开发环境）
@@ -45,6 +46,9 @@ Future<void> initApp() async {
   // 初始化GetStorage本地存储
   await GetStorage.init();
 
+  // 预读本地登录态，供冷启动初始路由使用
+  await UserController.bootstrapFromStorage();
+
   // 配置自定义日志输出
   Get.config(
     enableLog: AppConfig.isDebug,
@@ -54,18 +58,22 @@ Future<void> initApp() async {
   // 初始化数据库并注册到依赖注入容器
   final database =
       await $FloorAppDatabase.databaseBuilder(AppConfig.databaseName).build();
-  getIt.registerSingleton<AppDatabase>(database);
+  Get.put<AppDatabase>(database, permanent: true);
 
   // 初始化后台任务管理器
   await Workmanager().initialize(
     callbackDispatcher,
     isInDebugMode: AppConfig.isDebug,
   );
+
+  return AppPages.initial;
 }
 
 /// tips : 所有类启动 都需要 注意 优先级，否则可能初始化失败找不到类
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, required this.initialRoute});
+
+  final String initialRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +83,7 @@ class MyApp extends StatelessWidget {
       // 初始化绑定
       initialBinding: AppAllBinding(),
       // 初始路由
-      initialRoute: AppPages.initial,
+      initialRoute: initialRoute,
       // 路由
       getPages: AppPages.rootRoutes,
       // 路由

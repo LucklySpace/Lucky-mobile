@@ -44,14 +44,18 @@ class ChatVideoController extends ChatBaseController {
   /// - 是否成功发起通话
   Future<bool> initiateCall(Friend friend) async {
     if (isInCall.value) {
-      Get.snackbar('提示', '当前正在通话中');
+      showInfo('当前正在通话中');
       return false;
     }
 
-    final res = await apiService.sendCallMessage({
+    final res = await apiService.sendVideoMessage({
       'fromId': userId.value,
       'toId': friend.friendId,
       'type': MessageType.rtcStartVideoCall.code,
+      'messageType': MessageType.videoMessage.code,
+      'messageTempId':
+          '${DateTime.now().millisecondsSinceEpoch}-${userId.value.hashCode.abs()}',
+      'messageTime': DateTime.now().millisecondsSinceEpoch,
     });
 
     bool success = false;
@@ -107,7 +111,7 @@ class ChatVideoController extends ChatBaseController {
   /// 参数：
   /// - [fromId] 发起者ID
   Future<void> acceptCall(String fromId) async {
-    final res = await apiService.sendCallMessage({
+    final res = await apiService.sendVideoMessage({
       'fromId': userId.value,
       'toId': fromId,
       'type': MessageType.rtcAccept.code,
@@ -131,7 +135,7 @@ class ChatVideoController extends ChatBaseController {
   /// - [fromId] 发起者ID
   Future<void> rejectCall(String fromId) async {
     try {
-      await apiService.sendCallMessage({
+      await apiService.sendVideoMessage({
         'fromId': userId.value,
         'toId': fromId,
         'type': MessageType.rtcReject.code,
@@ -151,7 +155,7 @@ class ChatVideoController extends ChatBaseController {
   /// - [toId] 接收者ID
   Future<void> cancelCall(String toId) async {
     try {
-      await apiService.sendCallMessage({
+      await apiService.sendVideoMessage({
         'fromId': userId.value,
         'toId': toId,
         'type': MessageType.rtcCancel.code,
@@ -171,7 +175,7 @@ class ChatVideoController extends ChatBaseController {
   /// - [toId] 对方ID
   Future<void> hangupCall(String toId) async {
     try {
-      await apiService.sendCallMessage({
+      await apiService.sendVideoMessage({
         'fromId': userId.value,
         'toId': toId,
         'type': MessageType.rtcHangup.code,
@@ -189,7 +193,10 @@ class ChatVideoController extends ChatBaseController {
 
   /// 处理来电
   Future<void> _handleIncomingCall(MessageVideoCallDto dto) async {
-    final response = await apiService.getFriendInfo({"friendId": dto.fromId});
+    final response = await apiService.getFriendInfo({
+      'fromId': userId.value,
+      'toId': dto.fromId,
+    });
 
     handleApiResponse(response, onSuccess: (data) {
       final friend = data;
@@ -214,19 +221,19 @@ class ChatVideoController extends ChatBaseController {
 
   /// 处理通话被拒绝
   void _handleCallRejected(MessageVideoCallDto dto) {
-    Get.snackbar('通话提示', '对方已拒绝通话');
+    showInfo('对方已拒绝通话');
     Get.find<EventBus>().emit('call_reject', dto);
   }
 
   /// 处理通话被取消
   void _handleCallCanceled(MessageVideoCallDto dto) {
-    Get.snackbar('通话提示', '对方已取消通话');
+    showInfo('对方已取消通话');
     Get.find<EventBus>().emit('call_cancel', dto);
   }
 
   /// 处理通话已挂断
   void _handleCallHungUp(MessageVideoCallDto dto) {
-    Get.snackbar('通话提示', '通话已结束');
+    showInfo('通话已结束');
     Get.find<EventBus>().emit('call_hangup', dto);
   }
 }

@@ -7,7 +7,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 存储管理页面
 class StorageSettingPage extends StatefulWidget {
-  const StorageSettingPage({super.key});
+  StorageSettingPage({super.key});
 
   @override
   State<StorageSettingPage> createState() => _StorageSettingPageState();
@@ -44,24 +44,24 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
         physics: const BouncingScrollPhysics(),
         children: [
-          const SizedBox(height: AppSizes.spacing20),
+          SizedBox(height: AppSizes.spacing20),
 
           // 存储概览卡片
           _buildStorageOverview(),
 
-          const SizedBox(height: AppSizes.spacing24),
+          SizedBox(height: AppSizes.spacing24),
 
           // 存储详情列表
           _buildSection('详情占用', [
             _buildStorageDetails(),
           ]),
 
-          const SizedBox(height: AppSizes.spacing24),
+          SizedBox(height: AppSizes.spacing24),
 
           // 清理操作
           _buildSection('快速清理', [
@@ -69,7 +69,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
                 '一键清理缓存', '清理应用运行产生的临时文件', () => _showClearCacheDialog()),
           ]),
 
-          const SizedBox(height: AppSizes.spacing32),
+          SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -79,11 +79,11 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
     return AppBar(
       title: const Text('存储管理'),
       centerTitle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary, size: 20),
+        icon: Icon(Icons.arrow_back_ios_new,
+            color: AppColors.themed.textPrimary, size: 20),
         onPressed: () => Get.back(),
       ),
     );
@@ -99,9 +99,9 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
               AppSizes.spacing20, 0, AppSizes.spacing20, AppSizes.spacing8),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font13,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -117,7 +117,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
       margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
       padding: const EdgeInsets.all(AppSizes.spacing24),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.themed.cardSurface,
         borderRadius: BorderRadius.circular(AppSizes.radius16),
         boxShadow: [
           BoxShadow(
@@ -129,37 +129,37 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
       ),
       child: Column(
         children: [
-          const Text(
+          Text(
             '已用存储空间',
             style: TextStyle(
               fontSize: AppSizes.font14,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
             ),
           ),
-          const SizedBox(height: AppSizes.spacing12),
+          SizedBox(height: AppSizes.spacing12),
           RichText(
             text: TextSpan(
               children: [
                 TextSpan(
                   text: _totalUsage.toStringAsFixed(1),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 40,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: AppColors.themed.textPrimary,
                   ),
                 ),
-                const TextSpan(
+                TextSpan(
                   text: ' MB',
                   style: TextStyle(
                     fontSize: AppSizes.font16,
-                    color: AppColors.textSecondary,
+                    color: AppColors.themed.textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppSizes.spacing24),
+          SizedBox(height: AppSizes.spacing24),
           // 进度条
           Stack(
             children: [
@@ -167,7 +167,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
                 height: 12,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: AppColors.background,
+                  color: AppColors.themed.pageBackground,
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),
@@ -192,7 +192,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
               ),
             ],
           ),
-          const SizedBox(height: AppSizes.spacing12),
+          SizedBox(height: AppSizes.spacing12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -200,14 +200,14 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
                 '已使用 35%',
                 style: TextStyle(
                   fontSize: AppSizes.font12,
-                  color: AppColors.textSecondary,
+                  color: AppColors.themed.textSecondary,
                 ),
               ),
               Text(
                 '可用 643.2 MB / 1000 MB',
                 style: TextStyle(
                   fontSize: AppSizes.font12,
-                  color: AppColors.textSecondary,
+                  color: AppColors.themed.textSecondary,
                 ),
               ),
             ],
@@ -222,7 +222,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.themed.cardSurface,
         borderRadius: BorderRadius.circular(AppSizes.radius12),
       ),
       child: Column(
@@ -233,7 +233,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
             children: [
               _buildStorageItem(item),
               if (index < _storageItems.length - 1)
-                const Divider(height: 1, indent: 20, color: AppColors.divider),
+                Divider(height: 1, indent: 20, color: AppColors.themed.divider),
             ],
           );
         }).toList(),
@@ -253,17 +253,17 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
           Expanded(
             child: Text(
               item['title'],
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: AppSizes.font16,
-                color: AppColors.textPrimary,
+                color: AppColors.themed.textPrimary,
               ),
             ),
           ),
           Text(
             '${(item['size'] as double).toStringAsFixed(1)} MB',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font14,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -277,7 +277,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.themed.cardSurface,
         borderRadius: BorderRadius.circular(AppSizes.radius12),
       ),
       child: InkWell(
@@ -293,25 +293,25 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: AppSizes.font16,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppColors.themed.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: AppSizes.font12,
-                        color: AppColors.textSecondary,
+                        color: AppColors.themed.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
               Icon(Iconfont.fromName('right'),
-                  size: 14, color: AppColors.textHint),
+                  size: 14, color: AppColors.themed.textHint),
             ],
           ),
         ),
@@ -338,8 +338,8 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
         actions: [
           TextButton(
             onPressed: () => Get.back(),
-            child: const Text('取消',
-                style: TextStyle(color: AppColors.textSecondary)),
+            child: Text('取消',
+                style: TextStyle(color: AppColors.themed.textSecondary)),
           ),
           TextButton(
             onPressed: () {
@@ -369,8 +369,8 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
       '提示',
       '缓存已清理',
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.surface.withOpacity(0.9),
-      colorText: AppColors.textPrimary,
+      backgroundColor: AppColors.themed.cardSurface.withOpacity(0.9),
+      colorText: AppColors.themed.textPrimary,
     );
   }
 }

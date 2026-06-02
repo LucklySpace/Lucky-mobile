@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import '../../constants/app_message.dart';
+import '../../constants/app_message.dart' show MessageType, MessageContentType, IMessageReadStatus;
+import '../../utils/api_response.dart';
 import 'group_message.dart';
 import 'single_message.dart';
 
@@ -95,29 +96,129 @@ class IMessage {
     this.extra,
   });
 
+  /// 归一化 WS/HTTP 原始 payload（解包 message 外壳、protobuf Struct.value 等）
+  static Map<String, dynamic> normalizePayload(dynamic raw) {
+    if (raw == null) return {};
+
+    Map<String, dynamic>? map;
+    if (raw is Map<String, dynamic>) {
+      map = Map<String, dynamic>.from(raw);
+    } else if (raw is Map) {
+      map = Map<String, dynamic>.from(raw);
+    } else if (raw is String && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        return {};
+      }
+    }
+
+    if (map == null || map.isEmpty) return {};
+
+    // HTTP: SingleMessageSendVo / GroupMessageSendVo → { message: {...} }
+    final nestedMessage = map['message'];
+    if (nestedMessage is Map) {
+      return Map<String, dynamic>.from(nestedMessage);
+    }
+
+    // Protobuf Any → Struct → { value: {...} }
+    final nestedValue = map['value'];
+    if (nestedValue is Map) {
+      final inner = Map<String, dynamic>.from(nestedValue);
+      if (_looksLikeMessageMap(inner)) {
+        return inner;
+      }
+    }
+
+    return map;
+  }
+
+  static bool _looksLikeMessageMap(Map<String, dynamic> map) {
+    return map.containsKey('fromId') ||
+        map.containsKey('fromUserId') ||
+        map.containsKey('messageId') ||
+        map.containsKey('messageContentType') ||
+        map.containsKey('messageBody');
+  }
+
+  static int _resolveChatMessageType(
+    Map<String, dynamic> json, {
+    int? envelopeMessageType,
+  }) {
+    final explicit = _parseIntSafely(json['messageType']);
+    if (explicit == MessageType.singleMessage.code ||
+        explicit == MessageType.groupMessage.code) {
+      return explicit;
+    }
+
+    if (envelopeMessageType == MessageType.singleMessage.code ||
+        envelopeMessageType == MessageType.groupMessage.code) {
+      return envelopeMessageType!;
+    }
+
+    if (json.containsKey('groupId') &&
+        json['groupId']?.toString().isNotEmpty == true) {
+      return MessageType.groupMessage.code;
+    }
+    if (json.containsKey('toId') && json['toId']?.toString().isNotEmpty == true) {
+      return MessageType.singleMessage.code;
+    }
+
+    return explicit;
+  }
+
+  /// 统一入口：WS data / HTTP 响应 / 嵌套 payload 均可解析
+  factory IMessage.fromPayload(
+    dynamic raw, {
+    int? envelopeMessageType,
+  }) {
+    final normalized = normalizePayload(raw);
+    if (normalized.isEmpty) {
+      throw FormatException('消息 payload 为空或格式无效: $raw');
+    }
+
+    final chatType = _resolveChatMessageType(
+      normalized,
+      envelopeMessageType: envelopeMessageType,
+    );
+
+    final json = Map<String, dynamic>.from(normalized);
+    json['messageType'] = chatType;
+
+    if (!json.containsKey('fromId') && json.containsKey('fromUserId')) {
+      json['fromId'] = json['fromUserId'];
+    }
+    if (!json.containsKey('messageTempId') && json.containsKey('clientMessageId')) {
+      json['messageTempId'] = json['clientMessageId'];
+    }
+
+    return IMessage.fromJson(json);
+  }
+
   /// 从 JSON 映射创建 MessageReceiveDto
   factory IMessage.fromJson(Map<String, dynamic> json) {
-    final int contentType = _parseIntSafely(json['messageContentType']);
-    final int mType = _parseIntSafely(json['messageType']);
+    final int contentType = _resolveMessageContentType(json);
+    final int mType = _resolveChatMessageType(json);
+    final bodyMap = _messageBodyMap(json['messageBody']);
 
     return IMessage(
       fromId: json['fromId']?.toString() ?? '',
       messageTempId: json['messageTempId']?.toString(),
       messageId: json['messageId']?.toString() ?? '',
       messageContentType: contentType,
-      messageBody: _parseMessageBody(
-        json['messageBody'] is String
-            ? _tryDecode(json['messageBody'])
-            : (json['messageBody'] as Map<String, dynamic>?),
-        contentType,
-      ),
-      messageTime: _parseIntSafely(json['messageTime']),
+      messageBody: _parseMessageBody(bodyMap, contentType),
+      messageTime: ApiResponse.parseEpochMillis(json['messageTime']),
       readStatus: _parseIntSafely(json['readStatus'],
           defaultValue: IMessageReadStatus.UNREAD.code),
       sequence: _parseIntSafely(json['sequence']),
       extra: json['extra'] is Map
           ? Map<String, dynamic>.from(json['extra'])
-          : (json['extra'] != null ? _tryDecode(json['extra']) : null),
+          : (json['ext'] is Map
+              ? Map<String, dynamic>.from(json['ext'])
+              : (json['extra'] != null ? _tryDecode(json['extra']) : null)),
       replyMessage: json['replyMessage'] != null
           ? ReplyMessageInfo.fromJson(
               Map<String, dynamic>.from(json['replyMessage']))
@@ -128,13 +229,44 @@ class IMessage {
       mentionAll: json['mentionAll'] is bool
           ? json['mentionAll']
           : json['mentionAll']?.toString().toLowerCase() == 'true',
-      toId: mType == MessageType.singleMessage.code
+      toId: json['toId']?.toString(),
+      groupId: json['groupId']?.toString(),
+      messageType: mType,
+    );
+  }
+
+  /// 从消息历史 API（MessageRecordVo）解析
+  factory IMessage.fromRecordVo(
+    Map<String, dynamic> json, {
+    required int chatMessageType,
+  }) {
+    final contentType = _resolveMessageContentType({
+      ...json,
+      if (!json.containsKey('messageContentType') &&
+          json['messageType'] != null)
+        'messageContentType': json['messageType'],
+    });
+    final bodyMap = _messageBodyMap(json['messageBody']);
+
+    return IMessage(
+      fromId: json['fromUserId']?.toString() ?? json['fromId']?.toString() ?? '',
+      messageTempId: json['clientMessageId']?.toString(),
+      messageId: json['messageId']?.toString() ?? '',
+      messageContentType: contentType,
+      messageBody: _parseMessageBody(bodyMap, contentType),
+      messageTime: ApiResponse.parseEpochMillis(json['messageTime']),
+      readStatus: IMessageReadStatus.UNREAD.code,
+      sequence: _parseIntSafely(json['sequence']),
+      extra: json['ext'] is Map
+          ? Map<String, dynamic>.from(json['ext'])
+          : null,
+      toId: chatMessageType == MessageType.singleMessage.code
           ? json['toId']?.toString()
           : null,
-      groupId: mType == MessageType.groupMessage.code
+      groupId: chatMessageType == MessageType.groupMessage.code
           ? json['groupId']?.toString()
           : null,
-      messageType: mType,
+      messageType: chatMessageType,
     );
   }
 
@@ -174,11 +306,55 @@ class IMessage {
     return defaultValue;
   }
 
+  /// 解析消息内容类型（区分会话类型 1000+ 与内容类型 0–999）
+  static int _resolveMessageContentType(Map<String, dynamic> json) {
+    final raw = _parseIntSafely(json['messageContentType']);
+    if (json.containsKey('messageContentType') && raw == 0) {
+      return MessageContentType.tip.code;
+    }
+    if (raw > 0 && raw < 1000) return raw;
+
+    final fromMessageType = _parseIntSafely(json['messageType']);
+    if (fromMessageType > 0 && fromMessageType < 1000) {
+      return fromMessageType;
+    }
+
+    final inferred = _inferContentTypeFromBody(json['messageBody']);
+    if (inferred != null) return inferred;
+
+    return MessageContentType.text.code;
+  }
+
+  static int? _inferContentTypeFromBody(dynamic body) {
+    Map<String, dynamic>? map;
+    if (body is Map<String, dynamic>) {
+      map = body;
+    } else if (body is Map) {
+      map = Map<String, dynamic>.from(body);
+    } else if (body is String && body.isNotEmpty) {
+      return MessageContentType.text.code;
+    }
+    if (map == null || map.isEmpty) return null;
+    if (map.containsKey('text') && map['text'] != null) {
+      return MessageContentType.text.code;
+    }
+    if (map.containsKey('path') ||
+        map.containsKey('key') ||
+        map.containsKey('url')) {
+      return MessageContentType.image.code;
+    }
+    if (map.containsKey('operationType')) {
+      return MessageContentType.groupOperation.code;
+    }
+    return null;
+  }
+
   /// 根据 messageContentType 解析 messageBody
   static MessageBody? _parseMessageBody(Map<String, dynamic>? json, int? type) {
-    if (json == null || type == null) return null;
+    if (json == null) return null;
 
-    final contentType = MessageContentType.fromCode(type);
+    final resolvedType = type ?? MessageContentType.text.code;
+    final contentType = MessageContentType.fromCode(resolvedType);
 
     switch (contentType) {
       case MessageContentType.tip:
@@ -201,34 +377,49 @@ class IMessage {
         return FileMessageBody.fromJson(json);
       case MessageContentType.location:
         return LocationMessageBody.fromJson(json);
-      case MessageContentType.groupInvite:
-      case MessageContentType.groupJoinApprove:
+      case MessageContentType.inviteToGroup:
+      case MessageContentType.joinApproveGroup:
+      case MessageContentType.joinApproveResultGroup:
         return GroupInviteMessageBody.fromJson(json);
       case MessageContentType.complex:
         return ComplexMessageBody.fromJson(json);
-      case MessageContentType.recall:
+      case MessageContentType.recallMessage:
         return RecallMessageBody.fromJson(json);
-      case MessageContentType.edit:
+      case MessageContentType.editMessage:
         return EditMessageBody.fromJson(json);
       case MessageContentType.unknown:
+        break;
       default:
-        return null;
+        break;
     }
+    if (MessageContentType.fromCode(resolvedType).isGroupOperationType) {
+      return GroupOperationMessageBody.fromJson(json);
+    }
+    return null;
   }
 
   static Map<String, dynamic>? _tryDecode(dynamic val) {
     try {
       if (val == null) return null;
       if (val is Map<String, dynamic>) return val;
+      if (val is Map) return Map<String, dynamic>.from(val);
       if (val is String) {
+        if (val.isEmpty) return null;
         final decoded = jsonDecode(val);
         if (decoded is Map<String, dynamic>) return decoded;
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+        return {'text': val};
       }
       return null;
     } catch (e) {
+      if (val is String && val.isNotEmpty) {
+        return {'text': val};
+      }
       return null;
     }
   }
+
+  static Map<String, dynamic>? _messageBodyMap(dynamic raw) => _tryDecode(raw);
 
   /// 将 Message DTO 转换为 SingleMessage (本地存储用)
   static SingleMessage toSingleMessage(IMessage dto, String ownerId) {
@@ -316,10 +507,15 @@ class IMessage {
     if (body is SystemMessageBody) return body.text ?? '[系统消息]';
     if (body is RecallMessageBody) return '[撤回消息]';
     if (body is EditMessageBody) return '[编辑消息]';
+    if (body is GroupOperationMessageBody) {
+      return body.description?.trim().isNotEmpty == true
+          ? body.description!.trim()
+          : '[群通知]';
+    }
     return '[未知类型消息]';
   }
 
-  /// 构建消息请求参数
+  /// 构建消息请求参数（对齐后端 IMSingleMessage / IMGroupMessage）
   static Map<String, dynamic> buildRequest({
     required String fromId,
     required String targetId,
@@ -335,6 +531,8 @@ class IMessage {
       'messageContentType': contentType,
       'messageBody': body.toJson(),
       'messageTime': DateTime.now().millisecondsSinceEpoch,
+      'messageTempId':
+          '${DateTime.now().millisecondsSinceEpoch}-${fromId.hashCode.abs()}',
     };
   }
 }
@@ -408,14 +606,18 @@ class ImageMessageBody extends MessageBody {
 
   factory ImageMessageBody.fromJson(Map<String, dynamic> json) {
     return ImageMessageBody(
-      path: json['path']?.toString(),
+      path: json['path']?.toString() ?? json['key']?.toString(),
       name: json['name']?.toString(),
       size: IMessage._parseIntSafely(json['size']),
     );
   }
 
   @override
-  Map<String, dynamic> toJson() => {'path': path, 'name': name, 'size': size};
+  Map<String, dynamic> toJson() => {
+        if (path != null) ...{'key': path, 'path': path},
+        'name': name,
+        'size': size,
+      };
 
   static ImageMessageBody? fromMessageBody(MessageBody? messageBody) {
     if (messageBody is ImageMessageBody) return messageBody;
@@ -434,7 +636,7 @@ class VideoMessageBody extends MessageBody {
 
   factory VideoMessageBody.fromJson(Map<String, dynamic> json) {
     return VideoMessageBody(
-      path: json['path']?.toString(),
+      path: json['path']?.toString() ?? json['key']?.toString(),
       name: json['name']?.toString(),
       duration: IMessage._parseIntSafely(json['duration']),
       size: IMessage._parseIntSafely(json['size']),
@@ -443,7 +645,12 @@ class VideoMessageBody extends MessageBody {
 
   @override
   Map<String, dynamic> toJson() {
-    return {'path': path, 'name': name, 'duration': duration, 'size': size};
+    return {
+      if (path != null) ...{'key': path, 'path': path},
+      'name': name,
+      'duration': duration,
+      'size': size,
+    };
   }
 
   static VideoMessageBody? fromMessageBody(MessageBody? messageBody) {
@@ -462,7 +669,7 @@ class AudioMessageBody extends MessageBody {
 
   factory AudioMessageBody.fromJson(Map<String, dynamic> json) {
     return AudioMessageBody(
-      path: json['path']?.toString(),
+      path: json['path']?.toString() ?? json['key']?.toString(),
       duration: IMessage._parseIntSafely(json['duration']),
       size: IMessage._parseIntSafely(json['size']),
     );
@@ -470,7 +677,11 @@ class AudioMessageBody extends MessageBody {
 
   @override
   Map<String, dynamic> toJson() {
-    return {'path': path, 'duration': duration, 'size': size};
+    return {
+      if (path != null) ...{'key': path, 'path': path},
+      'duration': duration,
+      'size': size,
+    };
   }
 
   static AudioMessageBody? fromMessageBody(MessageBody? messageBody) {
@@ -490,7 +701,7 @@ class FileMessageBody extends MessageBody {
 
   factory FileMessageBody.fromJson(Map<String, dynamic> json) {
     return FileMessageBody(
-      path: json['path']?.toString(),
+      path: json['path']?.toString() ?? json['key']?.toString(),
       name: json['name']?.toString(),
       suffix: json['suffix']?.toString(),
       size: IMessage._parseIntSafely(json['size']),
@@ -499,7 +710,12 @@ class FileMessageBody extends MessageBody {
 
   @override
   Map<String, dynamic> toJson() {
-    return {'path': path, 'name': name, 'suffix': suffix, 'size': size};
+    return {
+      if (path != null) ...{'key': path, 'path': path},
+      'name': name,
+      'suffix': suffix,
+      'size': size,
+    };
   }
 
   static FileMessageBody? fromMessageBody(MessageBody? messageBody) {
@@ -623,7 +839,7 @@ class GroupInviteMessageBody extends MessageBody {
   final String? inviterName;
   final String? userId;
   final String? userName;
-  final int? approveStatus; // 1:待处理 2:已同意 3:已拒绝
+  final int? approveStatus; // 0 待处理，1 已同意，2 已拒绝（IMApproveStatus）
 
   const GroupInviteMessageBody({
     this.requestId,
@@ -669,6 +885,26 @@ class GroupInviteMessageBody extends MessageBody {
   static GroupInviteMessageBody? fromMessageBody(MessageBody? messageBody) {
     if (messageBody is GroupInviteMessageBody) return messageBody;
     return null;
+  }
+
+  bool get isPending => approveStatus == null || approveStatus == 0;
+
+  bool get isApproved => approveStatus == 1;
+
+  bool get isRejected => approveStatus == 2;
+
+  GroupInviteMessageBody copyWith({int? approveStatus}) {
+    return GroupInviteMessageBody(
+      requestId: requestId,
+      groupId: groupId,
+      groupName: groupName,
+      groupAvatar: groupAvatar,
+      inviterId: inviterId,
+      inviterName: inviterName,
+      userId: userId,
+      userName: userName,
+      approveStatus: approveStatus ?? this.approveStatus,
+    );
   }
 }
 
@@ -790,6 +1026,57 @@ class EditMessageBody extends MessageBody {
 
   static EditMessageBody? fromMessageBody(MessageBody? messageBody) {
     if (messageBody is EditMessageBody) return messageBody;
+    return null;
+  }
+}
+
+/// 群组操作消息体（WS 1005 / 内容类型 400-421）
+class GroupOperationMessageBody extends MessageBody {
+  final int operationType;
+  final String groupId;
+  final String operatorId;
+  final String? targetUserId;
+  final String? groupName;
+  final String? description;
+  final Map<String, dynamic>? extra;
+
+  const GroupOperationMessageBody({
+    required this.operationType,
+    required this.groupId,
+    required this.operatorId,
+    this.targetUserId,
+    this.groupName,
+    this.description,
+    this.extra,
+  });
+
+  factory GroupOperationMessageBody.fromJson(Map<String, dynamic> json) {
+    return GroupOperationMessageBody(
+      operationType: IMessage._parseIntSafely(json['operationType']),
+      groupId: json['groupId']?.toString() ?? '',
+      operatorId: json['operatorId']?.toString() ?? '',
+      targetUserId: json['targetUserId']?.toString(),
+      groupName: json['groupName']?.toString(),
+      description: json['description']?.toString(),
+      extra: json['extra'] is Map
+          ? Map<String, dynamic>.from(json['extra'] as Map)
+          : null,
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'operationType': operationType,
+        'groupId': groupId,
+        'operatorId': operatorId,
+        if (targetUserId != null) 'targetUserId': targetUserId,
+        if (groupName != null) 'groupName': groupName,
+        if (description != null) 'description': description,
+        if (extra != null) 'extra': extra,
+      };
+
+  static GroupOperationMessageBody? fromMessageBody(MessageBody? messageBody) {
+    if (messageBody is GroupOperationMessageBody) return messageBody;
     return null;
   }
 }

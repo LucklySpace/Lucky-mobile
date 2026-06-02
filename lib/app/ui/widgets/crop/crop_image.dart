@@ -58,7 +58,7 @@ class CropperImage {
             lockAspectRatio: true,
             hideBottomControls: true,
             // 隐藏底部工具栏
-            dimmedLayerColor: AppColors.textPrimary,
+            dimmedLayerColor: AppColors.themed.textPrimary,
             showCropGrid: false,
             cropFrameColor: AppColors.primary,
             cropFrameStrokeWidth: AppSizes.spacing2.toInt(),

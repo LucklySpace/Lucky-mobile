@@ -18,7 +18,7 @@ import '../../widgets/icon/icon_font.dart';
 /// 用户资料页面
 /// 支持查看和编辑个人信息
 class UserProfilePage extends GetView<UserController> {
-  const UserProfilePage({super.key});
+  UserProfilePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -52,22 +52,22 @@ class UserProfilePage extends GetView<UserController> {
         }
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppColors.themed.pageBackground,
           appBar: _buildAppBar(isEditing),
           body: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
             child: Column(
               children: [
-                const SizedBox(height: AppSizes.spacing24),
+                SizedBox(height: AppSizes.spacing24),
 
                 /// 头像区域
                 _buildAvatarSection(context, avatarUrl.value, isEditing),
 
-                const SizedBox(height: AppSizes.spacing32),
+                SizedBox(height: AppSizes.spacing32),
 
                 /// 基本信息列表
                 Container(
-                  color: AppColors.surface,
+                  color: AppColors.themed.cardSurface,
                   child: Column(
                     children: [
                       _buildInfoTile(
@@ -75,8 +75,8 @@ class UserProfilePage extends GetView<UserController> {
                         content: _buildTextField(usernameController, isEditing,
                             hint: '设置名字'),
                       ),
-                      const Divider(
-                          height: 1, indent: 20, color: AppColors.divider),
+                      Divider(
+                          height: 1, indent: 20, color: AppColors.themed.divider),
                       _buildInfoTile(
                         label: '性别',
                         content: isEditing
@@ -84,8 +84,8 @@ class UserProfilePage extends GetView<UserController> {
                             : Text(_getGenderText(gender.value),
                                 style: _contentStyle),
                       ),
-                      const Divider(
-                          height: 1, indent: 20, color: AppColors.divider),
+                      Divider(
+                          height: 1, indent: 20, color: AppColors.themed.divider),
                       _buildInfoTile(
                         label: '生日',
                         content: isEditing
@@ -97,8 +97,8 @@ class UserProfilePage extends GetView<UserController> {
                                     : birthdayController.text,
                                 style: _contentStyle),
                       ),
-                      const Divider(
-                          height: 1, indent: 20, color: AppColors.divider),
+                      Divider(
+                          height: 1, indent: 20, color: AppColors.themed.divider),
                       _buildInfoTile(
                         label: '地区',
                         content: _buildTextField(locationController, isEditing,
@@ -108,42 +108,42 @@ class UserProfilePage extends GetView<UserController> {
                   ),
                 ),
 
-                const SizedBox(height: AppSizes.spacing12),
+                SizedBox(height: AppSizes.spacing12),
 
                 /// 个性签名区域
                 Container(
                   width: double.infinity,
-                  color: AppColors.surface,
+                  color: AppColors.themed.cardSurface,
                   padding: const EdgeInsets.all(AppSizes.spacing20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('个性签名',
+                      Text('个性签名',
                           style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textPrimary)),
-                      const SizedBox(height: AppSizes.spacing12),
+                              color: AppColors.themed.textPrimary)),
+                      SizedBox(height: AppSizes.spacing12),
                       isEditing
                           ? TextField(
                               controller: signatureController,
                               maxLines: 3,
                               maxLength: 50,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 15,
                                   height: 1.5,
-                                  color: AppColors.textPrimary),
+                                  color: AppColors.themed.textPrimary),
                               decoration: InputDecoration(
                                 hintText: '写点什么吧...',
                                 hintStyle:
-                                    const TextStyle(color: AppColors.textHint),
+                                    TextStyle(color: AppColors.themed.textHint),
                                 border: OutlineInputBorder(
                                   borderRadius:
                                       BorderRadius.circular(AppSizes.radius8),
                                   borderSide: BorderSide.none,
                                 ),
                                 filled: true,
-                                fillColor: AppColors.background,
+                                fillColor: AppColors.themed.pageBackground,
                                 contentPadding: const EdgeInsets.all(12),
                                 counterText: "",
                               ),
@@ -156,8 +156,8 @@ class UserProfilePage extends GetView<UserController> {
                                 fontSize: 15,
                                 height: 1.5,
                                 color: signatureController.text.isEmpty
-                                    ? AppColors.textHint
-                                    : AppColors.textSecondary,
+                                    ? AppColors.themed.textHint
+                                    : AppColors.themed.textSecondary,
                               ),
                             ),
                     ],
@@ -165,7 +165,7 @@ class UserProfilePage extends GetView<UserController> {
                 ),
 
                 if (isEditing) ...[
-                  const SizedBox(height: AppSizes.spacing40),
+                  SizedBox(height: AppSizes.spacing40),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: AppSizes.spacing32),
@@ -179,7 +179,7 @@ class UserProfilePage extends GetView<UserController> {
                     ),
                   ),
                 ],
-                const SizedBox(height: AppSizes.spacing40),
+                SizedBox(height: AppSizes.spacing40),
               ],
             ),
           ),
@@ -189,18 +189,18 @@ class UserProfilePage extends GetView<UserController> {
   }
 
   final TextStyle _contentStyle =
-      const TextStyle(fontSize: 16, color: AppColors.textSecondary);
+      TextStyle(fontSize: 16, color: AppColors.themed.textSecondary);
 
   /// 构建 AppBar
   AppBar _buildAppBar(bool isEditing) {
     return AppBar(
       title: const Text('个人资料'),
       centerTitle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary, size: 20),
+        icon: Icon(Icons.arrow_back_ios_new,
+            color: AppColors.themed.textPrimary, size: 20),
         onPressed: () => Get.back(),
       ),
       actions: [
@@ -208,13 +208,13 @@ class UserProfilePage extends GetView<UserController> {
           onPressed: () => controller.isEditing.toggle(),
           child: Text(
             isEditing ? '取消' : '编辑',
-            style: const TextStyle(
+            style: TextStyle(
                 color: AppColors.primary,
                 fontSize: 16,
                 fontWeight: FontWeight.w500),
           ),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
       ],
     );
   }
@@ -241,7 +241,7 @@ class UserProfilePage extends GetView<UserController> {
                       offset: const Offset(0, 4),
                     ),
                   ],
-                  color: AppColors.surface,
+                  color: AppColors.themed.cardSurface,
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppSizes.radius20),
@@ -250,14 +250,14 @@ class UserProfilePage extends GetView<UserController> {
                           imageUrl: fullUrl,
                           fit: BoxFit.cover,
                           placeholder: (context, url) => Icon(Iconfont.person,
-                              size: 40, color: AppColors.textHint),
+                              size: 40, color: AppColors.themed.textHint),
                           errorWidget: (context, url, error) => Icon(
                               Iconfont.person,
                               size: 40,
-                              color: AppColors.textHint),
+                              color: AppColors.themed.textHint),
                         )
                       : Icon(Iconfont.person,
-                          size: 50, color: AppColors.textHint),
+                          size: 50, color: AppColors.themed.textHint),
                 ),
               ),
             ),
@@ -275,7 +275,7 @@ class UserProfilePage extends GetView<UserController> {
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 3),
                   ),
-                  child: const Icon(Icons.camera_alt_rounded,
+                  child: Icon(Icons.camera_alt_rounded,
                       size: 16, color: Colors.white),
                 ),
               ),
@@ -295,8 +295,8 @@ class UserProfilePage extends GetView<UserController> {
           SizedBox(
             width: 100,
             child: Text(label,
-                style: const TextStyle(
-                    fontSize: 16, color: AppColors.textPrimary)),
+                style: TextStyle(
+                    fontSize: 16, color: AppColors.themed.textPrimary)),
           ),
           Expanded(
             child: Align(
@@ -326,7 +326,7 @@ class UserProfilePage extends GetView<UserController> {
       style: _contentStyle,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.textHint),
+        hintStyle: TextStyle(color: AppColors.themed.textHint),
         border: InputBorder.none,
         isDense: true,
         contentPadding: EdgeInsets.zero,
@@ -347,12 +347,12 @@ class UserProfilePage extends GetView<UserController> {
             style: TextStyle(
               fontSize: 16,
               color: controller.text.isEmpty
-                  ? AppColors.textHint
-                  : AppColors.textSecondary,
+                  ? AppColors.themed.textHint
+                  : AppColors.themed.textSecondary,
             ),
           ),
-          const SizedBox(width: 4),
-          Icon(Iconfont.fromName('right'), size: 12, color: AppColors.textHint),
+          SizedBox(width: 4),
+          Icon(Iconfont.fromName('right'), size: 12, color: AppColors.themed.textHint),
         ],
       ),
     );
@@ -364,7 +364,7 @@ class UserProfilePage extends GetView<UserController> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildGenderChip('男', 1, gender),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             _buildGenderChip('女', 0, gender),
           ],
         ));
@@ -378,13 +378,13 @@ class UserProfilePage extends GetView<UserController> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.background,
+          color: isSelected ? AppColors.primary : AppColors.themed.pageBackground,
           borderRadius: BorderRadius.circular(AppSizes.radius20),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? Colors.white : AppColors.textSecondary,
+            color: isSelected ? Colors.white : AppColors.themed.textSecondary,
             fontSize: 14,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
@@ -490,7 +490,7 @@ class UserProfilePage extends GetView<UserController> {
       backgroundColor: Colors.transparent,
       builder: (BuildContext context) {
         return Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
@@ -498,20 +498,20 @@ class UserProfilePage extends GetView<UserController> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Container(
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
                         color: Colors.grey[300],
                         borderRadius: BorderRadius.circular(2))),
-                const SizedBox(height: 20),
+                SizedBox(height: 20),
                 ListTile(
                   leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                           color: Colors.blue[50], shape: BoxShape.circle),
-                      child: const Icon(Icons.camera_alt, color: Colors.blue)),
+                      child: Icon(Icons.camera_alt, color: Colors.blue)),
                   title: const Text('拍摄照片',
                       style: TextStyle(fontWeight: FontWeight.w500)),
                   onTap: () {
@@ -524,7 +524,7 @@ class UserProfilePage extends GetView<UserController> {
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                           color: Colors.purple[50], shape: BoxShape.circle),
-                      child: const Icon(Icons.photo_library,
+                      child: Icon(Icons.photo_library,
                           color: Colors.purple)),
                   title: const Text('从相册选取',
                       style: TextStyle(fontWeight: FontWeight.w500)),
@@ -533,7 +533,7 @@ class UserProfilePage extends GetView<UserController> {
                     chooseImage();
                   },
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: 20),
               ],
             ),
           ),

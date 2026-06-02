@@ -23,7 +23,7 @@ import '../../../services/event_bus_service.dart';
 /// - 全屏方案: https://dev59.com/_bTma4cB1Zd3GeqP-a-c
 /// - 屏幕常亮: https://juejin.cn/post/7226745855033540666
 class VideoCallPage extends StatefulWidget {
-  const VideoCallPage({Key? key}) : super(key: key);
+  VideoCallPage({Key? key}) : super(key: key);
 
   @override
   State<VideoCallPage> createState() => _VideoCallPageState();
@@ -97,7 +97,7 @@ class _VideoCallPageState extends State<VideoCallPage>
 
   void _handleCallTermination(String message) {
     Get.snackbar('提示', message,
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.themed.cardSurface,
         duration: const Duration(seconds: 2));
   }
 
@@ -109,7 +109,7 @@ class _VideoCallPageState extends State<VideoCallPage>
         callback: (bool res) {
           if (!res) {
             Get.snackbar('提示', '远程视频连接失败',
-                backgroundColor: AppColors.surface,
+                backgroundColor: AppColors.themed.cardSurface,
                 duration: const Duration(seconds: 2));
           }
         },
@@ -132,7 +132,7 @@ class _VideoCallPageState extends State<VideoCallPage>
 
       if (!cameraStatus.isGranted || !micStatus.isGranted) {
         Get.snackbar('权限提示', '需要相机和麦克风权限才能进行视频通话',
-            backgroundColor: AppColors.surface,
+            backgroundColor: AppColors.themed.cardSurface,
             duration: const Duration(seconds: 2));
         Get.back();
         return;
@@ -147,7 +147,7 @@ class _VideoCallPageState extends State<VideoCallPage>
         callback: (bool res) {
           if (!res) {
             Get.snackbar('提示', '开启本地视频失败',
-                backgroundColor: AppColors.surface,
+                backgroundColor: AppColors.themed.cardSurface,
                 duration: const Duration(seconds: 2));
           }
         },
@@ -162,7 +162,7 @@ class _VideoCallPageState extends State<VideoCallPage>
     } catch (e) {
       Get.log('初始化视频失败: $e');
       Get.snackbar('错误', '视频初始化失败',
-          backgroundColor: AppColors.surface,
+          backgroundColor: AppColors.themed.cardSurface,
           duration: const Duration(seconds: 2));
     }
   }
@@ -263,7 +263,7 @@ class _VideoCallPageState extends State<VideoCallPage>
 
   /// 构建加载指示器
   Widget _buildLoadingIndicator() {
-    return const Center(
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -300,7 +300,7 @@ class _VideoCallPageState extends State<VideoCallPage>
   Widget _buildRemoteVideoPreview() {
     return Obx(() {
       if (controller.rtcList.length < 2) {
-        return const Center(
+        return Center(
           child: Text(
             '等待连接...',
             style: TextStyle(

@@ -11,7 +11,7 @@ import '../../widgets/icon/icon_font.dart';
 /// 通讯录页面
 /// 展示好友列表、新的朋友、群聊等入口
 class ContactsPage extends GetView<ContactController> {
-  const ContactsPage({super.key});
+  ContactsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -21,11 +21,11 @@ class ContactsPage extends GetView<ContactController> {
     });
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(context),
       body: Obx(() {
         if (controller.isLoading.value && controller.contactsList.isEmpty) {
-          return const Center(
+          return Center(
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
@@ -43,7 +43,7 @@ class ContactsPage extends GetView<ContactController> {
               /// 顶部功能项
               SliverToBoxAdapter(
                 child: Container(
-                  color: AppColors.surface,
+                  color: AppColors.themed.cardSurface,
                   child: Column(
                     children: [
                       _buildFuncItem(
@@ -54,23 +54,20 @@ class ContactsPage extends GetView<ContactController> {
                         onTap: () => Get.toNamed(
                             "${Routes.HOME}${Routes.FRIEND_REQUESTS}"),
                       ),
-                      const Divider(
-                          height: 1, indent: 60, color: AppColors.divider),
+                      Divider(
+                          height: 1, indent: 60, color: AppColors.themed.divider),
                       _buildFuncItem(
                         icon: Iconfont.contacts,
                         color: Colors.green,
                         title: '群聊',
-                        onTap: () {
-                          Get.snackbar('提示', '功能开发中',
-                              snackPosition: SnackPosition.BOTTOM);
-                        },
+                        onTap: () => Get.toNamed("${Routes.HOME}${Routes.GROUPS_LIST}")
                       ),
                     ],
                   ),
                 ),
               ),
 
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                   child: SizedBox(height: AppSizes.spacing12)),
 
               /// 好友列表
@@ -79,7 +76,7 @@ class ContactsPage extends GetView<ContactController> {
                   (context, index) {
                     final friend = controller.contactsList[index];
                     return Container(
-                      color: AppColors.surface,
+                      color: AppColors.themed.cardSurface,
                       child: Column(
                         children: [
                           UserAvatarName(
@@ -92,10 +89,10 @@ class ContactsPage extends GetView<ContactController> {
                             },
                           ),
                           if (index < controller.contactsList.length - 1)
-                            const Divider(
+                            Divider(
                                 height: 1,
                                 indent: 60,
-                                color: AppColors.divider),
+                                color: AppColors.themed.divider),
                         ],
                       ),
                     );
@@ -112,8 +109,8 @@ class ContactsPage extends GetView<ContactController> {
                     alignment: Alignment.center,
                     child: Text(
                       '${controller.contactsList.length} 位联系人',
-                      style: const TextStyle(
-                          color: AppColors.textHint, fontSize: AppSizes.font14),
+                      style: TextStyle(
+                          color: AppColors.themed.textHint, fontSize: AppSizes.font14),
                     ),
                   ),
                 ),
@@ -129,20 +126,20 @@ class ContactsPage extends GetView<ContactController> {
     return AppBar(
       title: const Text('通讯录'),
       centerTitle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       automaticallyImplyLeading: false,
       // 移除返回箭头
       actions: [
         IconButton(
-          icon: Icon(Iconfont.search, color: AppColors.textPrimary, size: 22),
+          icon: Icon(Iconfont.search, color: AppColors.themed.textPrimary, size: 22),
           onPressed: () => Get.toNamed("${Routes.HOME}${Routes.SEARCH}"),
         ),
         IconButton(
-          icon: Icon(Iconfont.add, color: AppColors.textPrimary, size: 22),
+          icon: Icon(Iconfont.add, color: AppColors.themed.textPrimary, size: 22),
           onPressed: () => Get.toNamed("${Routes.HOME}${Routes.ADD_FRIEND}"),
         ),
-        const SizedBox(width: AppSizes.spacing8),
+        SizedBox(width: AppSizes.spacing8),
       ],
     );
   }
@@ -171,13 +168,13 @@ class ContactsPage extends GetView<ContactController> {
               ),
               child: Icon(icon, color: Colors.white, size: 24),
             ),
-            const SizedBox(width: AppSizes.spacing12),
+            SizedBox(width: AppSizes.spacing12),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: AppSizes.font16,
-                  color: AppColors.textPrimary,
+                  color: AppColors.themed.textPrimary,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -191,15 +188,15 @@ class ContactsPage extends GetView<ContactController> {
                 ),
                 child: Text(
                   '$badgeCount',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Colors.white,
                       fontSize: 10,
                       fontWeight: FontWeight.bold),
                 ),
               ),
-            const SizedBox(width: 4),
+            SizedBox(width: 4),
             Icon(Iconfont.fromName('right'),
-                size: 14, color: AppColors.textHint),
+                size: 14, color: AppColors.themed.textHint),
           ],
         ),
       ),

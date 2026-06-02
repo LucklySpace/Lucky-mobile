@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../config/app_config.dart';
+
 /// 全局异常基类
 ///
 /// 所有自定义异常的基类，提供统一的异常处理接口
@@ -90,11 +92,7 @@ class NetworkException extends AppException {
         );
 
       case DioExceptionType.connectionError:
-        return NetworkException(
-          '网络连接失败，请检查网络设置',
-          code: -1006,
-          details: error.message,
-        );
+        return _connectionError(error);
 
       case DioExceptionType.badCertificate:
         return NetworkException(
@@ -110,6 +108,24 @@ class NetworkException extends AppException {
           details: error.toString(),
         );
     }
+  }
+
+  static NetworkException _connectionError(DioException error) {
+    final detail = error.error?.toString() ?? error.message ?? '';
+    final refused = detail.contains('Connection refused') ||
+        detail.contains('connection refused');
+    if (refused) {
+      return NetworkException(
+        AppConfig.backendUnreachableHint,
+        code: -1006,
+        details: error.requestOptions.uri.toString(),
+      );
+    }
+    return NetworkException(
+      '网络连接失败，请检查网络设置',
+      code: -1006,
+      details: error.message,
+    );
   }
 
   /// 处理错误响应

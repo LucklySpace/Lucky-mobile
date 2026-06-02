@@ -9,7 +9,7 @@ import '../../../controller/wallet_controller.dart';
 import '../../../models/wallet_model.dart';
 
 class WalletTransactionDetailPage extends GetView<WalletController> {
-  const WalletTransactionDetailPage({Key? key}) : super(key: key);
+  WalletTransactionDetailPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -31,19 +31,19 @@ class WalletTransactionDetailPage extends GetView<WalletController> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const SizedBox(height: AppSizes.spacing20),
+            SizedBox(height: AppSizes.spacing20),
             Icon(
               _getTransactionIcon(transaction, isReceive),
               size: AppSizes.spacing64,
               color: isReceive ? AppColors.success : AppColors.error,
             ),
-            const SizedBox(height: AppSizes.spacing16),
+            SizedBox(height: AppSizes.spacing16),
             Text(
               _getTransactionTitle(transaction, isReceive),
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: AppSizes.font18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: AppSizes.spacing8),
+            SizedBox(height: AppSizes.spacing8),
             Text(
               '${isReceive ? '+' : '-'}${transaction.amount} COIN',
               style: TextStyle(
@@ -52,7 +52,7 @@ class WalletTransactionDetailPage extends GetView<WalletController> {
                 color: isReceive ? AppColors.success : AppColors.error,
               ),
             ),
-            const SizedBox(height: AppSizes.spacing8),
+            SizedBox(height: AppSizes.spacing8),
             Container(
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSizes.spacing12, vertical: AppSizes.spacing4),
@@ -68,7 +68,7 @@ class WalletTransactionDetailPage extends GetView<WalletController> {
                 ),
               ),
             ),
-            const SizedBox(height: AppSizes.spacing40),
+            SizedBox(height: AppSizes.spacing40),
             _buildDetailItem('交易时间', _formatDate(transaction.timestamp)),
             _buildDetailItem('交易类型', transaction.typeEnum.description),
             _buildDetailItem('手续费', '${transaction.fee} COIN'),
@@ -80,7 +80,7 @@ class WalletTransactionDetailPage extends GetView<WalletController> {
                 transaction.blockHash!.isNotEmpty)
               _buildDetailItem('区块哈希', transaction.blockHash!, copyable: true),
 
-            const SizedBox(height: AppSizes.spacing40),
+            SizedBox(height: AppSizes.spacing40),
 
             // 操作按钮：仅当我是接收方时显示
             if (isReceive) ...[
@@ -102,7 +102,7 @@ class WalletTransactionDetailPage extends GetView<WalletController> {
                     child: const Text('确认收款'),
                   ),
                 ),
-              const SizedBox(height: AppSizes.spacing16),
+              SizedBox(height: AppSizes.spacing16),
               if (_canReturn(transaction))
                 SizedBox(
                   width: double.infinity,
@@ -138,13 +138,13 @@ class WalletTransactionDetailPage extends GetView<WalletController> {
             width: AppSizes.spacing80,
             child: Text(
               label,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: AppColors.themed.textSecondary),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontWeight: FontWeight.w500),
+              style: TextStyle(fontWeight: FontWeight.w500),
             ),
           ),
           if (copyable)
@@ -207,7 +207,7 @@ class WalletTransactionDetailPage extends GetView<WalletController> {
       case TransactionStatus.expired:
         return AppColors.error;
       default:
-        return AppColors.textHint;
+        return AppColors.themed.textHint;
     }
   }
 

@@ -79,13 +79,11 @@ Map<String, dynamic> _safeMap(dynamic maybeMap) {
 }
 
 /// 把 google.protobuf.Any 转为 JSON 可序列化的 Map
-Map<String, dynamic> _anyToJson(Any any) {
+dynamic _anyToJson(Any any) {
   // 首选使用 toProto3Json（若生成的 Any 提供该方法）
   try {
     final dynamic proto3 = any.toProto3Json();
-    // toProto3Json 可能返回 Map / List / primitive
-    if (proto3 is Map<String, dynamic>) return proto3;
-    return {'@type': any.typeUrl, 'value': proto3};
+    return _unwrapAnyJson(proto3, any.typeUrl);
   } catch (e) {
     debugPrint('Any.toProto3Json failed: $e — try Struct fallback');
   }
@@ -98,7 +96,7 @@ Map<String, dynamic> _anyToJson(Any any) {
       // Struct 提供 toProto3Json() 或者 fields 转换
       try {
         final dynamic structJson = s.toProto3Json();
-        if (structJson is Map<String, dynamic>) return structJson;
+        return _unwrapAnyJson(structJson, any.typeUrl);
       } catch (_) {
         // 退到手动转换 fields
         final Map<String, dynamic> converted = {};
@@ -110,7 +108,7 @@ Map<String, dynamic> _anyToJson(Any any) {
             converted[k] = v.toString();
           }
         });
-        return converted;
+        return _unwrapAnyJson(converted, any.typeUrl);
       }
     }
   } catch (e) {
@@ -127,4 +125,26 @@ Map<String, dynamic> _anyToJson(Any any) {
     debugPrint('Any fallback base64Encode failed: $e');
     return {'@type': any.typeUrl};
   }
+}
+
+/// 解包 Struct 常见的 { value: {...} } 包装层
+dynamic _unwrapAnyJson(dynamic proto3, String typeUrl) {
+  if (proto3 is Map) {
+    final map = Map<String, dynamic>.from(proto3);
+    final nestedValue = map['value'];
+    if (nestedValue is Map) {
+      final inner = Map<String, dynamic>.from(nestedValue);
+      if (inner.containsKey('fromId') ||
+          inner.containsKey('messageId') ||
+          inner.containsKey('messageContentType') ||
+          inner.containsKey('messageBody')) {
+        return inner;
+      }
+    }
+    if (map.length == 1 && map.containsKey('value')) {
+      return map['value'];
+    }
+    return map;
+  }
+  return {'@type': typeUrl, 'value': proto3};
 }

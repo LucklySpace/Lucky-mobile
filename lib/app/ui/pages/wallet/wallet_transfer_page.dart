@@ -8,7 +8,7 @@ import '../../../../routes/app_routes.dart';
 import '../../../controller/wallet_controller.dart';
 
 class WalletTransferPage extends GetView<WalletController> {
-  const WalletTransferPage({Key? key}) : super(key: key);
+  WalletTransferPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +32,7 @@ class WalletTransferPage extends GetView<WalletController> {
             title: const Text('转账'),
             elevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new),
+              icon: Icon(Icons.arrow_back_ios_new),
               onPressed: () => Get.toNamed('${Routes.HOME}'),
             ),
           ),
@@ -44,10 +44,10 @@ class WalletTransferPage extends GetView<WalletController> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Obx(() => _buildBalanceInfo(context)),
-                  const SizedBox(height: AppSizes.spacing30),
-                  const Text('接收地址',
+                  SizedBox(height: AppSizes.spacing30),
+                  Text('接收地址',
                       style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: AppSizes.spacing10),
+                  SizedBox(height: AppSizes.spacing10),
                   TextFormField(
                     controller: toAddressController,
                     decoration: InputDecoration(
@@ -55,9 +55,9 @@ class WalletTransferPage extends GetView<WalletController> {
                       border: OutlineInputBorder(
                           borderRadius:
                               BorderRadius.circular(AppSizes.radius12)),
-                      prefixIcon: const Icon(Icons.wallet),
+                      prefixIcon: Icon(Icons.wallet),
                       suffixIcon: IconButton(
-                        icon: const Icon(Icons.paste),
+                        icon: Icon(Icons.paste),
                         onPressed: () async {
                           final data =
                               await Clipboard.getData(Clipboard.kTextPlain);
@@ -70,10 +70,10 @@ class WalletTransferPage extends GetView<WalletController> {
                     validator: (v) =>
                         v == null || v.length != 40 ? '请输入有效的40位地址' : null,
                   ),
-                  const SizedBox(height: AppSizes.spacing24),
-                  const Text('转账金额',
+                  SizedBox(height: AppSizes.spacing24),
+                  Text('转账金额',
                       style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: AppSizes.spacing10),
+                  SizedBox(height: AppSizes.spacing10),
                   TextFormField(
                     controller: amountController,
                     keyboardType:
@@ -84,7 +84,7 @@ class WalletTransferPage extends GetView<WalletController> {
                       border: OutlineInputBorder(
                           borderRadius:
                               BorderRadius.circular(AppSizes.radius12)),
-                      prefixIcon: const Icon(Icons.attach_money),
+                      prefixIcon: Icon(Icons.attach_money),
                     ),
                     onChanged: (v) => controller.computeEstimatedFee(v),
                     validator: (v) {
@@ -102,17 +102,17 @@ class WalletTransferPage extends GetView<WalletController> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: AppSizes.spacing12),
+                  SizedBox(height: AppSizes.spacing12),
                   Obx(() {
                     final feeText = controller.estimatedFee.value;
                     return Text(
                       '预计手续费: $feeText COIN',
-                      style: const TextStyle(
-                          color: AppColors.textSecondary,
+                      style: TextStyle(
+                          color: AppColors.themed.textSecondary,
                           fontSize: AppSizes.font12),
                     );
                   }),
-                  const SizedBox(height: AppSizes.spacing40),
+                  SizedBox(height: AppSizes.spacing40),
                   SizedBox(
                     width: double.infinity,
                     height: AppSizes.spacing50,
@@ -157,10 +157,10 @@ class WalletTransferPage extends GetView<WalletController> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text('当前可用余额'),
+          Text('当前可用余额'),
           Text(
             '${controller.wallet.value?.balance ?? "0.00"} COIN',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.primary,
               fontWeight: FontWeight.bold,
               fontSize: AppSizes.font18,

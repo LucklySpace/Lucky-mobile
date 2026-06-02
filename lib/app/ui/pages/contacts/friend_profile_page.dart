@@ -22,7 +22,7 @@ class FriendProfilePage extends StatelessWidget {
   static const _avatarBorderRadius = AppSizes.radius12;
   static const _keyUserId = 'userId';
 
-  const FriendProfilePage({super.key});
+  FriendProfilePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -34,13 +34,13 @@ class FriendProfilePage extends StatelessWidget {
             '';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.themed.cardSurface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
-              color: AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back_ios_new,
+              color: AppColors.themed.textPrimary),
           onPressed: Get.back,
         ),
         actions: [
@@ -52,7 +52,7 @@ class FriendProfilePage extends StatelessWidget {
         future: _getFriendInfo(userId, friendId),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
             return _buildErrorState(context, snapshot.error.toString());
@@ -66,11 +66,11 @@ class FriendProfilePage extends StatelessWidget {
               children: [
                 /// 用户信息头部
                 _buildHeader(context, friend),
-                const SizedBox(height: AppSizes.spacing12),
+                SizedBox(height: AppSizes.spacing12),
 
                 /// 信息列表
                 _buildInfoSection(context, friend),
-                const SizedBox(height: AppSizes.spacing12),
+                SizedBox(height: AppSizes.spacing12),
 
                 /// 操作按钮区域
                 _buildActions(context, userId, friend),
@@ -89,14 +89,14 @@ class FriendProfilePage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 60, color: AppColors.textHint),
-          const SizedBox(height: AppSizes.spacing16),
+              size: 60, color: AppColors.themed.textHint),
+          SizedBox(height: AppSizes.spacing16),
           Text(
             '加载失败: $error',
-            style: const TextStyle(
-                color: AppColors.textSecondary, fontSize: AppSizes.font14),
+            style: TextStyle(
+                color: AppColors.themed.textSecondary, fontSize: AppSizes.font14),
           ),
-          const SizedBox(height: AppSizes.spacing24),
+          SizedBox(height: AppSizes.spacing24),
           ElevatedButton(
             onPressed: () => Get.forceAppUpdate(), // 简单的重试逻辑
             child: const Text('重试'),
@@ -110,7 +110,7 @@ class FriendProfilePage extends StatelessWidget {
   Widget _buildPopupMenuButton(
       BuildContext context, String userId, String friendId) {
     return PopupMenuButton<String>(
-      icon: Icon(Iconfont.fromName('sandian'), color: AppColors.textPrimary),
+      icon: Icon(Iconfont.fromName('sandian'), color: AppColors.themed.textPrimary),
       onSelected: (String value) async {
         switch (value) {
           case 'delete':
@@ -138,7 +138,7 @@ class FriendProfilePage extends StatelessWidget {
         horizontal: AppSizes.spacing20,
         vertical: AppSizes.spacing24,
       ),
-      color: AppColors.surface,
+      color: AppColors.themed.cardSurface,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -153,19 +153,19 @@ class FriendProfilePage extends StatelessWidget {
                 height: _avatarSize,
                 fit: BoxFit.cover,
                 placeholder: (context, url) => Container(
-                  color: AppColors.background,
+                  color: AppColors.themed.pageBackground,
                   child: Icon(Iconfont.person,
-                      size: AppSizes.spacing40, color: AppColors.textHint),
+                      size: AppSizes.spacing40, color: AppColors.themed.textHint),
                 ),
                 errorWidget: (context, url, error) => Container(
-                  color: AppColors.background,
+                  color: AppColors.themed.pageBackground,
                   child: Icon(Iconfont.person,
-                      size: AppSizes.spacing40, color: AppColors.textHint),
+                      size: AppSizes.spacing40, color: AppColors.themed.textHint),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: AppSizes.spacing20),
+          SizedBox(width: AppSizes.spacing20),
 
           /// 用户信息
           Expanded(
@@ -174,18 +174,18 @@ class FriendProfilePage extends StatelessWidget {
               children: [
                 Text(
                   friend.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: AppSizes.font22,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: AppColors.themed.textPrimary,
                   ),
                 ),
-                const SizedBox(height: AppSizes.spacing8),
+                SizedBox(height: AppSizes.spacing8),
                 Text(
                   'ID: ${friend.friendId}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: AppSizes.font14,
-                    color: AppColors.textSecondary,
+                    color: AppColors.themed.textSecondary,
                   ),
                 ),
               ],
@@ -199,7 +199,7 @@ class FriendProfilePage extends StatelessWidget {
   /// 构建信息详情区域（地区等）
   Widget _buildInfoSection(BuildContext context, Friend friend) {
     return Container(
-      color: AppColors.surface,
+      color: AppColors.themed.cardSurface,
       child: Column(
         children: [
           _buildInfoTile(
@@ -228,22 +228,22 @@ class FriendProfilePage extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font16,
-              color: AppColors.textPrimary,
+              color: AppColors.themed.textPrimary,
             ),
           ),
-          const SizedBox(width: AppSizes.spacing24),
+          SizedBox(width: AppSizes.spacing24),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: AppSizes.font16,
-                color: AppColors.textSecondary,
+                color: AppColors.themed.textSecondary,
               ),
             ),
           ),
-          Icon(icon, size: AppSizes.iconSmall, color: AppColors.textHint),
+          Icon(icon, size: AppSizes.iconSmall, color: AppColors.themed.textHint),
         ],
       ),
     );
@@ -264,7 +264,7 @@ class FriendProfilePage extends StatelessWidget {
         ),
       );
       actionButtons
-          .add(const Divider(height: 1, indent: 60, color: AppColors.divider));
+          .add(Divider(height: 1, indent: 60, color: AppColors.themed.divider));
       actionButtons.add(
         _buildActionButton(
           text: '音视频通话',
@@ -285,7 +285,7 @@ class FriendProfilePage extends StatelessWidget {
     }
 
     return Container(
-      color: AppColors.surface,
+      color: AppColors.themed.cardSurface,
       child: Column(children: actionButtons),
     );
   }
@@ -305,10 +305,10 @@ class FriendProfilePage extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: AppSizes.iconMedium, color: AppColors.primary),
-            const SizedBox(width: AppSizes.spacing12),
+            SizedBox(width: AppSizes.spacing12),
             Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: AppSizes.font16,
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary,

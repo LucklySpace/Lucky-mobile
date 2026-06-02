@@ -12,7 +12,7 @@ class MessageInput extends StatefulWidget {
   final TextEditingController textController; // 外部传入的文本控制器
   final ChatController controller; // 聊天控制器
 
-  const MessageInput({
+  MessageInput({
     super.key,
     required this.textController,
     required this.controller,
@@ -310,7 +310,7 @@ class _MessageInputState extends State<MessageInput> {
                     .titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: AppSizes.spacing16),
+              SizedBox(height: AppSizes.spacing16),
               Expanded(
                 child: ListView.builder(
                   controller: scrollController,
@@ -337,9 +337,9 @@ class _MessageInputState extends State<MessageInput> {
     return Container(
       height: _inputHeight,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.themed.cardSurface,
         borderRadius: BorderRadius.circular(_inputBorderRadius),
-        border: Border.all(color: AppColors.border, width: AppSizes.spacing1),
+        border: Border.all(color: AppColors.themed.border, width: AppSizes.spacing1),
       ),
       child: TextField(
         controller: _richTextController,
@@ -354,7 +354,7 @@ class _MessageInputState extends State<MessageInput> {
           hintStyle: Theme.of(context)
               .textTheme
               .bodyMedium
-              ?.copyWith(color: AppColors.textHint),
+              ?.copyWith(color: AppColors.themed.textHint),
           border: InputBorder.none,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
@@ -363,7 +363,7 @@ class _MessageInputState extends State<MessageInput> {
         style: Theme.of(context)
             .textTheme
             .bodyMedium
-            ?.copyWith(color: AppColors.textSecondary),
+            ?.copyWith(color: AppColors.themed.textSecondary),
         maxLines: 1,
         textAlignVertical: TextAlignVertical.center,
       ),
@@ -416,7 +416,7 @@ class _MessageInputState extends State<MessageInput> {
                     onPressed: _toggleEmojiPicker,
                     icon: Icon(
                       Icons.emoji_emotions_outlined,
-                      color: AppColors.textSecondary,
+                      color: AppColors.themed.textSecondary,
                       size: _iconSize,
                     ),
                     padding: EdgeInsets.zero,
@@ -425,7 +425,7 @@ class _MessageInputState extends State<MessageInput> {
                         minHeight: AppSizes.spacing36),
                   ),
                 ),
-                const SizedBox(width: AppSizes.spacing2),
+                SizedBox(width: AppSizes.spacing2),
                 SizedBox(
                   width: _buttonWidth,
                   child: IconButton(
@@ -434,7 +434,7 @@ class _MessageInputState extends State<MessageInput> {
                     },
                     icon: Icon(
                       Icons.add_circle_outline,
-                      color: AppColors.textSecondary,
+                      color: AppColors.themed.textSecondary,
                       size: _iconSize,
                     ),
                     padding: EdgeInsets.zero,
@@ -475,11 +475,11 @@ class _MessageInputState extends State<MessageInput> {
         Container(
           padding: const EdgeInsets.symmetric(
               horizontal: AppSizes.spacing16, vertical: AppSizes.spacing4),
-          color: AppColors.surface,
+          color: AppColors.themed.cardSurface,
           child: Row(
             children: [
               Expanded(child: _buildInputField()),
-              const SizedBox(width: AppSizes.spacing8),
+              SizedBox(width: AppSizes.spacing8),
               _buildButtons(),
             ],
           ),

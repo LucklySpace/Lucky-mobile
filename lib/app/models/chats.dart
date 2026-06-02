@@ -1,6 +1,8 @@
 import 'package:floor/floor.dart';
 
 import '../../config/app_config.dart';
+import '../../utils/chat_preview_text.dart';
+import '../../utils/session_id_cache.dart';
 import 'base_object.dart';
 import 'message_receive.dart';
 
@@ -45,6 +47,9 @@ class Chats extends BaseObject {
   /// 最后一条消息内容
   String? message;
 
+  /// 最后一条消息内容类型
+  int? messageContentType;
+
   /// 最后一条消息时间戳（毫秒）
   int messageTime;
 
@@ -64,6 +69,7 @@ class Chats extends BaseObject {
     required this.avatar,
     required this.unread,
     this.message,
+    this.messageContentType,
     required this.messageTime,
     this.draft,
   });
@@ -84,13 +90,17 @@ class Chats extends BaseObject {
       'avatar': avatar,
       'unread': unread,
       'message': message,
+      'messageContentType': messageContentType,
       'messageTime': messageTime,
       'draft': draft,
     };
   }
 
   factory Chats.fromJson(Map<String, dynamic> json) {
-    return Chats(
+    final messageContentType = json['messageContentType'] != null
+        ? _parseIntSafely(json['messageContentType'])
+        : null;
+    final chat = Chats(
       id: json['id']?.toString() ?? '',
       chatId: json['chatId']?.toString() ?? '',
       chatType: _parseIntSafely(json['chatType']),
@@ -98,14 +108,61 @@ class Chats extends BaseObject {
       toId: json['toId']?.toString() ?? '',
       isMute: _parseIntSafely(json['isMute']),
       isTop: _parseIntSafely(json['isTop']),
-      sequence: json['sequence'] != null ? json['sequence'] as int : 0,
+      sequence: _parseIntSafely(json['sequence']),
       name: json['name']?.toString() ?? '',
-      avatar: json['avatar'].toString(),
+      avatar: json['avatar']?.toString() ?? '',
       unread: _parseIntSafely(json['unread']),
-      message: json['message']?.toString(),
-      messageTime: json['messageTime'] != null ? json['messageTime'] as int : 0,
+      message: ChatPreviewText.parse(
+        _rawPreviewMessage(json['message']),
+        messageContentType: messageContentType,
+      ),
+      messageContentType: messageContentType,
+      messageTime: _parseMessageTime(json['messageTime']),
       draft: json['draft']?.toString(),
     );
+
+    final sessionId = json['sessionId']?.toString();
+    if (sessionId != null &&
+        sessionId.isNotEmpty &&
+        chat.chatId.isNotEmpty) {
+      SessionIdCache.set(chat.chatId, sessionId);
+    }
+
+    return chat;
+  }
+
+  static String? _rawPreviewMessage(dynamic message) {
+    if (message == null) return null;
+    if (message is String) return message;
+    if (message is Map) {
+      final text = message['text'];
+      if (text != null) return text.toString();
+      try {
+        return message.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+    return message.toString();
+  }
+
+  /// 列表展示用摘要（兼容本地仍存 JSON 的旧数据）
+  String get displayMessage => ChatPreviewText.format(
+        message,
+        messageContentType: messageContentType,
+      );
+
+  static int _parseMessageTime(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final asInt = int.tryParse(value);
+      if (asInt != null) return asInt;
+      final dt = DateTime.tryParse(value);
+      if (dt != null) return dt.millisecondsSinceEpoch;
+    }
+    return 0;
   }
 
   // 添加安全的整数解析方法
@@ -118,17 +175,8 @@ class Chats extends BaseObject {
     return 0;
   }
 
-  static String toChatMessage(IMessage dto) {
-    String message = '';
-    if (dto.messageBody is TextMessageBody) {
-      message = (dto.messageBody as TextMessageBody).text ?? '';
-    } else if (dto.messageBody is ImageMessageBody) {
-      message = '[图片]';
-    } else if (dto.messageBody is VideoMessageBody) {
-      message = '[视频]';
-    } else if (dto.messageBody is SystemMessageBody) {
-      message = '[系统消息]';
-    }
-    return message;
-  }
+  static String? toChatMessage(IMessage dto) => ChatPreviewText.parse(
+        dto.getMessageBodyText(),
+        messageContentType: dto.messageContentType,
+      );
 }

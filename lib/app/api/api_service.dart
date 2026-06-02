@@ -1,22 +1,22 @@
 import 'package:dio/dio.dart' as dio;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_im/app/controller/user_controller.dart';
 import 'package:flutter_im/app/models/models.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:flutter_im/constants/app_message.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' hide MessageType;
 import 'package:get/get.dart';
 
 import '../../config/app_config.dart';
 import '../../exceptions/app_exception.dart';
+import '../../utils/api_response.dart';
+import '../../utils/api_signer.dart';
 import '../../utils/http.dart';
 
-/// **🌐 统一 API 服务**
 class ApiService extends GetxService {
-  /// 单例访问
   static ApiService get to => Get.find();
 
-  /// HTTP 工具类实例
   late final Http _http;
 
-  /// 当前用户 Token（从 UserController 获取）
   String? get _token => Get.find<UserController>().token.value;
 
   @override
@@ -25,7 +25,6 @@ class ApiService extends GetxService {
     _initHttp();
   }
 
-  /// 初始化 HTTP 配置
   void _initHttp() {
     _http = Http();
     _http.init(HttpConfig(
@@ -40,91 +39,110 @@ class ApiService extends GetxService {
         return headers;
       },
       onGlobalError: (message) {
-        print('🚨 API错误: $message');
+        debugPrint('API: $message');
       },
       enableLogging: AppConfig.isDebug,
-      ignoreBadCertInDebug: true,
     ));
+
+    if (AppConfig.apiSigningEnabled) {
+      _http.addRequestInterceptor((options) async {
+        final body = options.data;
+        final bizParams = body is Map<String, dynamic>
+            ? Map<String, dynamic>.from(body)
+            : body is Map
+                ? Map<String, dynamic>.from(body)
+                : <String, dynamic>{};
+        final signed = ApiSigner.buildSignedParams(
+          bizParams,
+          AppConfig.appId,
+          AppConfig.appSecret,
+        );
+        options.queryParameters = {
+          ...options.queryParameters ?? {},
+          ...signed,
+        };
+        return options;
+      });
+    }
   }
 
   // ========================================
-  // 🔐 认证相关 API
+  // 认证相关 API (Gateway: /auth/** → im-auth)
+  // 路径对齐 lucky-client 与 im-auth security ignore: /api/v1/auth/**
   // ========================================
 
-  /// 登录
+  static const _authPrefix = '/api/auth';
+
   Future<Result<LoginResponse>> login(Map<String, dynamic> data) {
     return _http.post<LoginResponse>(
-      '/auth/login',
+      '$_authPrefix/login',
       service: 'auth',
       data: data,
       fromJson: (json) => LoginResponse.fromJson(json),
     );
   }
 
-  /// 退出登录
   Future<Result<dynamic>> logout() {
-    return _http.post('/auth/logout', service: 'auth');
+    return _http.get('$_authPrefix/logout', service: 'auth');
   }
 
-  /// 刷新 Token
-  Future<Result<LoginResponse>> refreshToken() {
+  Future<Result<LoginResponse>> refreshToken(String refreshTokenValue) {
     return _http.get<LoginResponse>(
-      '/auth/refresh/token',
+      '$_authPrefix/refresh/token',
       service: 'auth',
+      params: {'refreshToken': refreshTokenValue},
+      options: dio.Options(
+        headers: {'X-Refresh-Token': refreshTokenValue},
+        extra: const {'skipAuth': true},
+      ),
       fromJson: (json) => LoginResponse.fromJson(json),
     );
   }
 
-  /// 发送短信验证码
   Future<Result<dynamic>> sendSms(Map<String, dynamic> params) {
-    return _http.get('/auth/sms', service: 'auth', params: params);
+    return _http.get('$_authPrefix/sms', service: 'auth', params: params);
   }
 
-  /// 获取二维码
   Future<Result<QRCodeResponse>> getQRCode(Map<String, dynamic> params) {
     return _http.get<QRCodeResponse>(
-      '/auth/qrcode',
+      '$_authPrefix/qrcode',
       service: 'auth',
       params: params,
       fromJson: (json) => QRCodeResponse.fromJson(json),
     );
   }
 
-  /// 扫码登录
   Future<Result<QRCodeStatusResponse>> scanQRCode(Map<String, dynamic> data) {
     return _http.post<QRCodeStatusResponse>(
-      '/auth/qrcode/scan',
+      '$_authPrefix/qrcode/scan',
       service: 'auth',
       data: data,
       fromJson: (json) => QRCodeStatusResponse.fromJson(json),
     );
   }
 
-  /// 检查二维码状态
   Future<Result<QRCodeStatusResponse>> checkQRCodeStatus(
       Map<String, dynamic> params) {
     return _http.get<QRCodeStatusResponse>(
-      '/auth/qrcode/status',
+      '$_authPrefix/qrcode/status',
       service: 'auth',
       params: params,
       fromJson: (json) => QRCodeStatusResponse.fromJson(json),
     );
   }
 
-  /// 获取公钥
   Future<Result<Map<String, dynamic>>> getPublicKey() {
-    return _http.get<Map<String, dynamic>>('/auth/publickey', service: 'auth');
+    return _http.get<Map<String, dynamic>>('$_authPrefix/publickey',
+        service: 'auth');
   }
 
-  /// 获取在线状态
   Future<Result<dynamic>> getOnlineStatus(Map<String, dynamic> params) {
-    return _http.get('/auth/online', service: 'auth', params: params);
+    return _http.get('$_authPrefix/online', service: 'auth', params: params);
   }
 
-  /// 获取个人信息
   Future<Result<User>> getUserInfo(Map<String, dynamic> params) {
     return _http.get<User>(
-      '/auth/info',
+      '$_authPrefix/info',
       service: 'auth',
       params: params,
       fromJson: (json) => User.fromJson(json),
@@ -132,322 +150,450 @@ class ApiService extends GetxService {
   }
 
   // ========================================
-  // 👤 用户 / 好友相关 API
+  // 用户 / 好友相关 API (Gateway: /business/** → im-business)
   // ========================================
 
-  /// 更新用户信息
-  Future<Result<User>> updateUserInfo(Map<String, dynamic> data) {
-    return _http.post<User>(
-      '/user/update',
-      service: 'service',
+  Future<Result<bool>> updateUserInfo(Map<String, dynamic> data) {
+    return _http.post<bool>(
+      '/api/user/update',
+      service: 'business',
       data: data,
-      fromJson: (json) => User.fromJson(json),
+      fromJson: (json) {
+        if (json is Map<String, dynamic>) {
+          return json['success'] == true;
+        }
+        return true;
+      },
     );
   }
 
-  /// 获取好友列表
   Future<Result<List<Friend>>> getFriendList(Map<String, dynamic> params) {
-    return _http.get<List<Friend>>('/relationship/contacts/list',
-        service: 'service',
+    return _http.get<List<Friend>>('/api/relationship/contacts/list',
+        service: 'business',
         params: params,
         fromJson: (json) =>
-            (json as List).map((e) => Friend.fromJson(e)).toList());
+            ApiResponse.parseList(json, Friend.fromJson));
   }
 
-  /// 获取群列表
-  Future<Result<List<Group>>> getGroupList() {
-    return _http.get<List<Group>>('/relationship/groups/list',
-        service: 'service',
+  Future<Result<List<Group>>> getGroupList(Map<String, dynamic> params) {
+    return _http.get<List<Group>>('/api/relationship/groups/list',
+        service: 'business',
+        params: params,
         fromJson: (json) =>
-            (json as List).map((e) => Group.fromJson(e)).toList());
+            ApiResponse.parseList(json, Group.fromJson));
   }
 
-  /// 获取好友添加请求列表
   Future<Result<List<FriendRequest>>> getRequestFriendList(
       Map<String, dynamic> params) {
-    return _http.get<List<FriendRequest>>('/relationship/newFriends/list',
-        service: 'service',
+    return _http.get<List<FriendRequest>>('/api/relationship/newFriends/list',
+        service: 'business',
         params: params,
         fromJson: (json) =>
-            (json as List).map((e) => FriendRequest.fromJson(e)).toList());
+            ApiResponse.parseList(json, FriendRequest.fromJson));
   }
 
-  /// 获取好友信息
   Future<Result<Friend>> getFriendInfo(Map<String, dynamic> data) {
     return _http.post<Friend>(
-      '/relationship/getFriendInfo',
-      service: 'service',
+      '/api/relationship/getFriendInfo',
+      service: 'business',
       data: data,
       fromJson: (json) => Friend.fromJson(json),
     );
   }
 
-  /// 搜索好友信息
   Future<Result<List<Friend>>> searchFriendInfoList(Map<String, dynamic> data) {
     return _http.post<List<Friend>>(
-      '/relationship/search/getFriendInfoList',
-      service: 'service',
+      '/api/relationship/search/getFriendInfoList',
+      service: 'business',
       data: data,
       fromJson: (json) =>
-          (json as List).map((e) => Friend.fromJson(e)).toList(),
+          ApiResponse.parseList(json, Friend.fromJson),
     );
   }
 
-  /// 请求添加好友
   Future<Result<dynamic>> requestContact(Map<String, dynamic> data) {
-    return _http.post('/relationship/requestContact',
-        service: 'service', data: data);
+    return _http.post('/api/relationship/requestContact',
+        service: 'business', data: data);
   }
 
-  /// 同意或拒绝好友请求
   Future<Result<dynamic>> approveContact(Map<String, dynamic> data) {
-    return _http.post('/relationship/approveContact',
-        service: 'service', data: data);
+    return _http.post('/api/relationship/approveContact',
+        service: 'business', data: data);
   }
 
-  /// 删除好友
   Future<Result<dynamic>> deleteContact(Map<String, dynamic> data) {
-    return _http.post('/relationship/deleteFriendById',
-        service: 'service', data: data);
+    return _http.post('/api/relationship/deleteFriendById',
+        service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> updateFriendRemark(Map<String, dynamic> data) {
+    return _http.post('/api/relationship/updateFriendRemark',
+        service: 'business', data: data);
   }
 
   // ========================================
-  // 🚩 群组相关 API
+  // 群组相关 API (Gateway: /business/** → im-business)
   // ========================================
 
-  /// 获取群成员
   Future<Result<Map<String, GroupMember>>> getGroupMembers(
       Map<String, dynamic> data) {
-    return _http.post<Map<String, GroupMember>>('/group/member',
-        service: 'service', data: data, fromJson: (json) {
-      if (json is Map) {
-        return json.map((key, value) =>
-            MapEntry(key.toString(), GroupMember.fromJson(value)));
-      }
-      return {};
-    });
+    return _http.post<Map<String, GroupMember>>('/api/group/member',
+        service: 'business', data: data,
+        fromJson: GroupMember.parseMembersResponse);
   }
 
-  /// 同意或拒绝群聊邀请
   Future<Result<dynamic>> approveGroup(Map<String, dynamic> data) {
-    return _http.post('/group/approve', service: 'service', data: data);
+    return _http.post('/api/group/approve', service: 'business', data: data);
   }
 
-  /// 退出群聊
   Future<Result<dynamic>> quitGroup(Map<String, dynamic> data) {
-    return _http.post('/group/quit', service: 'service', data: data);
+    return _http.post('/api/group/quit', service: 'business', data: data);
   }
 
-  /// 邀请群成员
-  Future<Result<dynamic>> inviteGroupMember(Map<String, dynamic> data) {
-    return _http.post('/group/invite', service: 'service', data: data);
+  /// 创建群聊
+  Future<Result<dynamic>> createGroup(Map<String, dynamic> data) {
+    return _http.post('/api/group/create', service: 'business', data: data);
   }
 
-  // ========================================
-  // 💬 会话相关 API
-  // ========================================
-
-  /// 获取会话列表
-  Future<Result<List<Chats>>> getChatList() {
-    return _http.post<List<Chats>>('/chat/list',
-        service: 'service',
-        fromJson: (json) =>
-            (json as List).map((e) => Chats.fromJson(e)).toList());
+  /// 邀请用户加入已有群聊
+  Future<Result<dynamic>> inviteGroupMembers(Map<String, dynamic> data) {
+    return _http.post('/api/group/invite', service: 'business', data: data);
   }
 
-  /// 获取单个会话
-  Future<Result<Chats>> getChat(Map<String, dynamic> params) {
-    return _http.get<Chats>(
-      '/chat/one',
-      service: 'service',
-      params: params,
-      fromJson: (json) => Chats.fromJson(json),
-    );
-  }
-
-  /// 标记会话已读
-  Future<Result<dynamic>> readChat(Map<String, dynamic> data) {
-    return _http.post('/chat/read', service: 'service', data: data);
-  }
-
-  /// 创建会话
-  Future<Result<Chats>> createChat(Map<String, dynamic> data) {
-    return _http.post<Chats>('/chat/create',
-        service: 'service',
-        data: data,
-        fromJson: (json) => Chats.fromJson(json));
-  }
-
-  // ========================================
-  // 📩 消息相关 API
-  // ========================================
-
-  /// 发送单聊消息
-  Future<Result<IMessage>> sendSingleMessage(Map<String, dynamic> data) {
-    return _http.post<IMessage>(
-      '/message/single',
-      service: 'service',
-      data: data,
-      fromJson: (json) => IMessage.fromJson(json),
-    );
-  }
-
-  /// 发送群聊消息
-  Future<Result<IMessage>> sendGroupMessage(Map<String, dynamic> data) {
-    return _http.post<IMessage>(
-      '/message/group',
-      service: 'service',
-      data: data,
-      fromJson: (json) => IMessage.fromJson(json),
-    );
-  }
-
-  /// 撤回消息
-  Future<Result<dynamic>> recallMessage(Map<String, dynamic> data) {
-    return _http.post('/message/recall', service: 'service', data: data);
-  }
-
-  /// 获取消息列表
-  Future<Result<Map<String, dynamic>>> getMessageList(
+  Future<Result<List<GroupInviteRequest>>> getGroupInviteList(
       Map<String, dynamic> data) {
-    return _http.post<Map<String, dynamic>>('/message/list',
-        service: 'service', data: data);
+    return _http.post<List<GroupInviteRequest>>(
+      '/api/group/invite/list',
+      service: 'business',
+      data: data,
+      fromJson: (json) =>
+          ApiResponse.parseList(json, GroupInviteRequest.fromJson),
+    );
   }
 
-  /// 检查单聊消息
-  Future<Result<dynamic>> checkSingleMessage(Map<String, dynamic> data) {
-    return _http.post('/message/singleCheck', service: 'service', data: data);
+  Future<Result<Group>> getGroupInfo(Map<String, dynamic> data) {
+    return _http.post<Group>(
+      '/api/group/info',
+      service: 'business',
+      data: data,
+      fromJson: (json) => Group.fromJson(json),
+    );
   }
 
-  /// 发送视频消息
-  Future<Result<dynamic>> sendCallMessage(Map<String, dynamic> data) {
-    return _http.post('/message/media/video', service: 'service', data: data);
+  Future<Result<dynamic>> updateGroupInfo(Map<String, dynamic> data) {
+    return _http.post('/api/group/update', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> kickGroupMember(Map<String, dynamic> data) {
+    return _http.post('/api/group/member/kick', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> setGroupAdmin(Map<String, dynamic> data) {
+    return _http.post('/api/group/member/setAdmin', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> transferGroupOwner(Map<String, dynamic> data) {
+    return _http.post('/api/group/transferOwner', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> muteGroupMember(Map<String, dynamic> data) {
+    return _http.post('/api/group/member/mute', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> muteGroupAll(Map<String, dynamic> data) {
+    return _http.post('/api/group/muteAll', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> dismissGroup(Map<String, dynamic> data) {
+    return _http.post('/api/group/dismiss', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> setGroupAnnouncement(Map<String, dynamic> data) {
+    return _http.post('/api/group/announcement', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> setGroupJoinMode(Map<String, dynamic> data) {
+    return _http.post('/api/group/setJoinMode', service: 'business', data: data);
+  }
+
+  Future<Result<dynamic>> updateGroupMember(Map<String, dynamic> data) {
+    return _http.post('/api/group/member/update', service: 'business', data: data);
   }
 
   // ========================================
-  // 💰 钱包 / 支付相关 API
+  // 会话相关 API (Gateway: /business/** → im-business)
   // ========================================
 
-  /// 创建钱包
+  Future<Result<List<Chats>>> getChatList(Map<String, dynamic> data) {
+    return _http.post<List<Chats>>('/api/chat/list',
+        service: 'business',
+        data: _normalizeChatCommand(data),
+        fromJson: (json) =>
+            ApiResponse.parseList(json, Chats.fromJson));
+  }
+
+  Future<Result<Chats>> getChat(Map<String, dynamic> params) {
+    final normalized = Map<String, dynamic>.from(params);
+    for (final key in ['ownerId', 'sessionId']) {
+      final value = normalized[key];
+      if (value != null) {
+        normalized[key] = int.tryParse(value.toString()) ?? value;
+      }
+    }
+    return _http.get<Chats>(
+      '/api/chat/one',
+      service: 'business',
+      params: normalized,
+      fromJson: (json) => Chats.fromJson(_unwrapChatSession(json)),
+    );
+  }
+
+  Future<Result<dynamic>> readChat(Map<String, dynamic> data) {
+    return _http.post('/api/chat/read',
+        service: 'business', data: _normalizeChatCommand(data));
+  }
+
+  Future<Result<Chats>> createChat(Map<String, dynamic> data) {
+    return _http.post<Chats>('/api/chat/create',
+        service: 'business',
+        data: _normalizeChatCommand(data),
+        fromJson: (json) {
+          final chat = Chats.fromJson(_unwrapChatSession(json));
+          if (chat.chatId.isEmpty) {
+            throw FormatException('服务端返回的会话缺少 chatId');
+          }
+          return chat;
+        });
+  }
+
+  /// 更新会话设置（置顶、免打扰），与后端 POST /api/chat/update 对齐
+  Future<Result<Chats>> updateChatSettings(Map<String, dynamic> data) {
+    return _http.post<Chats>(
+      '/api/chat/update',
+      service: 'business',
+      data: _normalizeChatCommand(data),
+      fromJson: (json) => Chats.fromJson(_unwrapChatSession(json)),
+    );
+  }
+
+  /// 清空会话未读并推进已读游标（用户侧清空，不删服务端消息存档）
+  Future<Result<void>> clearChatHistory(Map<String, dynamic> data) {
+    return _http.post<void>(
+      '/api/chat/clear',
+      service: 'business',
+      data: _normalizeChatCommand(data),
+    );
+  }
+
+  static Map<String, dynamic> _normalizeChatCommand(Map<String, dynamic> data) {
+    final payload = Map<String, dynamic>.from(data);
+    for (final key in ['fromId', 'toId', 'sessionId', 'sequence']) {
+      final value = payload[key];
+      if (value == null) continue;
+      payload[key] = int.tryParse(value.toString()) ?? value;
+    }
+    return payload;
+  }
+
+  static Map<String, dynamic> _unwrapChatSession(dynamic json) {
+    if (json is Map) {
+      return Map<String, dynamic>.from(json);
+    }
+    throw FormatException('无效的会话响应: $json');
+  }
+
+  // ========================================
+  // 消息相关 API (Gateway: /message/** → im-message)
+  // ========================================
+
+  Future<Result<IMessage>> sendSingleMessage(Map<String, dynamic> message) {
+    return _http.post<IMessage>(
+      '/api/message/single',
+      service: 'message',
+      data: {'message': message},
+      fromJson: (json) => IMessage.fromPayload(json),
+    );
+  }
+
+  Future<Result<IMessage>> sendGroupMessage(Map<String, dynamic> message) {
+    return _http.post<IMessage>(
+      '/api/message/group',
+      service: 'message',
+      data: {'message': message},
+      fromJson: (json) => IMessage.fromPayload(json),
+    );
+  }
+
+  Future<Result<dynamic>> recallMessage(Map<String, dynamic> data) {
+    return _http.post('/api/message/recall',
+        service: 'message', data: data);
+  }
+
+  Future<Result<List<IMessage>>> getSingleMessageList(
+      Map<String, dynamic> data) {
+    return _http.post<List<IMessage>>('/api/message/single/list',
+        service: 'message',
+        data: data,
+        fromJson: (json) => ApiResponse.parseList(
+              json,
+              (item) => IMessage.fromRecordVo(
+                item,
+                chatMessageType: MessageType.singleMessage.code,
+              ),
+            ));
+  }
+
+  Future<Result<List<IMessage>>> getGroupMessageList(
+      Map<String, dynamic> data) {
+    return _http.post<List<IMessage>>('/api/message/group/list',
+        service: 'message',
+        data: data,
+        fromJson: (json) => ApiResponse.parseList(
+              json,
+              (item) => IMessage.fromRecordVo(
+                item,
+                chatMessageType: MessageType.groupMessage.code,
+              ),
+            ));
+  }
+
+  Future<Result<dynamic>> replayOfflineMessages(Map<String, dynamic> data) {
+    return _http.post('/api/message/offline/replay',
+        service: 'message', data: data);
+  }
+
+  Future<Result<dynamic>> acknowledgeMessage(Map<String, dynamic> data) {
+    return _http.post('/api/message/ack', service: 'message', data: data);
+  }
+
+  Future<Result<dynamic>> sendVideoMessage(Map<String, dynamic> message) {
+    return _http.post('/api/message/media/video',
+        service: 'message', data: {'message': message});
+  }
+
+  // ========================================
+  // 钱包 / 支付相关 API (Gateway: /wallet/** → im-wallet)
+  // ========================================
+
   Future<Result<WalletVo>> createWallet(Map<String, dynamic> data) {
     return _http.post<WalletVo>(
-      '/wallet/create',
+      '/api/wallet/create',
       service: 'wallet',
       data: data,
       fromJson: (json) => WalletVo.fromJson(json),
     );
   }
 
-  /// 为用户创建钱包
   Future<Result<WalletVo>> createUserWallet(String userId) {
     return _http.post<WalletVo>(
-      '/wallet/user/$userId/create',
+      '/api/wallet/user/$userId/create',
       service: 'wallet',
       fromJson: (json) => WalletVo.fromJson(json),
     );
   }
 
-  /// 获取钱包信息（按地址）
   Future<Result<WalletVo>> getWalletByAddress(String address) {
     return _http.get<WalletVo>(
-      '/wallet/$address',
+      '/api/wallet/$address',
       service: 'wallet',
       fromJson: (json) => WalletVo.fromJson(json),
     );
   }
 
-  /// 获取钱包信息（按用户）
   Future<Result<WalletVo>> getWalletByUser(String userId) {
     return _http.get<WalletVo>(
-      '/user/$userId',
+      '/api/wallet/user/$userId',
       service: 'wallet',
       fromJson: (json) => WalletVo.fromJson(json),
     );
   }
 
-  /// 获取交易历史（按地址）
   Future<Result<List<TransactionVo>>> getTransactionsByAddress(
     String address,
     Map<String, dynamic> params,
   ) {
     return _http.get<List<TransactionVo>>(
-      '/$address/history',
+      '/api/wallet/$address/history',
       service: 'wallet',
       params: params,
       fromJson: (json) =>
-          (json as List).map((e) => TransactionVo.fromJson(e)).toList(),
+          ApiResponse.parseList(json, TransactionVo.fromJson),
     );
   }
 
-  /// 获取交易历史（按用户）
   Future<Result<List<TransactionVo>>> getTransactionsByUser(
     String userId,
     Map<String, dynamic> params,
   ) {
     return _http.get<List<TransactionVo>>(
-      '/user/$userId/history',
+      '/api/wallet/user/$userId/history',
       service: 'wallet',
       params: params,
       fromJson: (json) =>
-          (json as List).map((e) => TransactionVo.fromJson(e)).toList(),
+          ApiResponse.parseList(json, TransactionVo.fromJson),
     );
   }
 
-  /// 获取手续费
   Future<Result<FeeVo>> fee() {
     return _http.get<FeeVo>(
-      '/payment/fee',
+      '/api/payment/fee',
       service: 'wallet',
       fromJson: (json) => FeeVo.fromJson(json),
     );
   }
 
-  /// 直接付款
   Future<Result<dynamic>> pay(Map<String, dynamic> data) {
-    return _http.post('/payment/pay', service: 'wallet', data: data);
+    return _http.post('/api/payment/pay', service: 'wallet', data: data);
   }
 
-  /// 发起转账
   Future<Result<dynamic>> transfer(Map<String, dynamic> data) {
-    return _http.post('/payment/transfer', service: 'wallet', data: data);
+    return _http.post('/api/payment/transfer', service: 'wallet', data: data);
   }
 
-  /// 确认收款
   Future<Result<dynamic>> confirmPayment(Map<String, dynamic> data) {
-    return _http.post('/payment/confirm', service: 'wallet', data: data);
+    return _http.post('/api/payment/confirm', service: 'wallet', data: data);
   }
 
-  /// 退回转账
   Future<Result<dynamic>> returnPayment(Map<String, dynamic> data) {
-    return _http.post('/payment/return', service: 'wallet', data: data);
+    return _http.post('/api/payment/return', service: 'wallet', data: data);
   }
 
-  /// 取消转账
   Future<Result<dynamic>> cancelPayment(Map<String, dynamic> data) {
-    return _http.post('/payment/cancel', service: 'wallet', data: data);
+    return _http.post('/api/payment/cancel', service: 'wallet', data: data);
   }
 
   // ========================================
-  // 📂 文件相关 API
+  // 文件相关 API (Gateway: /oss/** → im-oss)
   // ========================================
 
-  /// 图片上传
-  Future<Result<Map<String, dynamic>>> uploadImage(dio.FormData data) {
-    return _http.post<Map<String, dynamic>>('/media/image',
-        service: 'upload', data: data);
+  Future<Result<Map<String, dynamic>>> uploadImage(
+      String identifier, dio.FormData data) {
+    return _http.post<Map<String, dynamic>>(
+        '/api/media/image/upload?identifier=$identifier',
+        service: 'oss',
+        data: data);
   }
 
-  /// 文件上传
-  Future<Result<Map<String, dynamic>>> uploadFile(dio.FormData data) {
-    return _http.post<Map<String, dynamic>>('/file/formUpload',
-        service: 'upload', data: data);
+  Future<Result<Map<String, dynamic>>> uploadAvatar(
+      String identifier, dio.FormData data) {
+    return _http.post<Map<String, dynamic>>(
+        '/api/media/avatar/upload?identifier=$identifier',
+        service: 'oss',
+        data: data);
+  }
+
+  Future<Result<Map<String, dynamic>>> uploadFile(
+      String identifier, dio.FormData data) {
+    return _http.post<Map<String, dynamic>>(
+        '/api/file/upload?identifier=$identifier',
+        service: 'oss',
+        data: data);
   }
 
   // ========================================
-  // 📹 WebRTC 相关 API
+  // WebRTC 相关 API
   // ========================================
 
-  /// WebRTC 握手
   Future<RTCSessionDescription> webRtcHandshake(
     String baseUrl,
     String webrtcUrl,
@@ -489,4 +635,6 @@ class ApiService extends GetxService {
       throw NetworkException('请求推流服务器信令验证失败', code: response.code);
     }
   }
+
+  Future<void> sendCallMessage(Map<String, Object> map) async {}
 }

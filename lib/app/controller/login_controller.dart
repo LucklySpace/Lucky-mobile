@@ -7,7 +7,6 @@ import 'package:get/get.dart';
 import '../../routes/app_routes.dart';
 import '../../utils/validator.dart';
 import '../core/base/base_controller.dart';
-import '../core/handlers/error_handler.dart';
 import 'user_controller.dart';
 
 /// 登录类型枚举
@@ -128,7 +127,7 @@ class LoginController extends BaseController
 
     try {
       await _userController.sendVerificationCode(principalController.text);
-      ErrorHandler.showSuccess('验证码已发送');
+      showSuccess('验证码已发送');
       _startCountdown();
     } catch (e) {
       showError(e);
@@ -258,9 +257,4 @@ class LoginController extends BaseController
     return true;
   }
 
-  /// 显示错误提示
-  @override
-  void showError(dynamic error) {
-    ErrorHandler.handle(error);
-  }
 }

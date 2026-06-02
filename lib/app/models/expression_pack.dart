@@ -73,18 +73,23 @@ class Expression {
   /// JSON 转 Dart 对象
   factory Expression.fromJson(Map<String, dynamic> json) {
     return Expression(
-      id: json['id'] ?? '',
-      name: json['name'] ?? '',
-      // type: expressionTypeFromString(json['type'] ?? 'emoji'),
-      unicode: json['unicode'],
-      imageURL: json['imageURL'],
-      description: json['description'],
-      category: json['category'],
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      unicode: _parseUnicode(json['unicode']),
+      imageURL: json['imageURL']?.toString(),
+      description: json['description']?.toString(),
+      category: json['category']?.toString(),
       tags: json['tags'] != null ? List<String>.from(json['tags']) : null,
       extra: json['extra'] != null
           ? Map<String, dynamic>.from(json['extra'])
           : null,
     );
+  }
+
+  static String? _parseUnicode(dynamic value) {
+    if (value == null) return null;
+    if (value is String) return value;
+    return value.toString();
   }
 
   /// Dart 对象转 JSON

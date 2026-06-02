@@ -17,7 +17,7 @@ class DialogCommonStyle extends StatelessWidget {
   final bool backVisible;
   final bool nextVisible;
 
-  const DialogCommonStyle({
+  DialogCommonStyle({
     Key? key,
     this.title = '',
     this.content = '',
@@ -36,13 +36,13 @@ class DialogCommonStyle extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          const SizedBox(height: AppSizes.spacing16),
+          SizedBox(height: AppSizes.spacing16),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font18,
               fontWeight: FontWeight.w500,
-              color: AppColors.textPrimary,
+              color: AppColors.themed.textPrimary,
             ),
           ),
           Padding(
@@ -50,14 +50,14 @@ class DialogCommonStyle extends StatelessWidget {
                 horizontal: AppSizes.spacing16, vertical: AppSizes.spacing12),
             child: Text(
               content,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: AppSizes.font16,
-                color: AppColors.textSecondary,
+                color: AppColors.themed.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
           ),
-          const Divider(height: AppSizes.spacing1, color: AppColors.divider),
+          Divider(height: AppSizes.spacing1, color: AppColors.themed.divider),
           SizedBox(
             height: AppSizes.spacing48,
             child: Row(
@@ -70,12 +70,12 @@ class DialogCommonStyle extends StatelessWidget {
                       context,
                       backTap ?? () => Get.back(),
                       backText ?? '取消',
-                      AppColors.textSecondary,
+                      AppColors.themed.textSecondary,
                     ),
                   ),
                 if (backVisible && nextVisible)
-                  const VerticalDivider(
-                      width: AppSizes.spacing1, color: AppColors.divider),
+                  VerticalDivider(
+                      width: AppSizes.spacing1, color: AppColors.themed.divider),
                 if (nextVisible)
                   Expanded(
                     child: _buildTextButton(

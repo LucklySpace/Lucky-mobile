@@ -1,35 +1,22 @@
 import 'package:get/get.dart';
-import 'package:get_it/get_it.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../../constants/app_constant.dart';
 import '../../exceptions/app_exception.dart';
 import '../../utils/performance.dart';
+import '../core/auth/session_user_mixin.dart';
 import '../core/base/base_controller.dart';
-import '../core/handlers/error_handler.dart';
 import '../database/app_database.dart';
 import '../models/chats.dart';
 import '../models/friend.dart';
 import '../models/search_message_result.dart';
 
-/// 搜索控制器
-///
-/// 功能：
-/// - 消息搜索（单聊、群聊）
-/// - 搜索历史管理
-/// - 搜索结果缓存
-/// - 搜索防抖优化
-class SearchController extends BaseController {
-  // ==================== 常量定义 ====================
-
+class SearchController extends BaseController with SessionUserMixin {
   static const String _searchHistoryKey = 'search_history';
-  static const String _keyUserId = 'userId';
   static const int _maxHistoryCount = 10;
 
-  // ==================== 依赖注入 ====================
-
   final _storage = GetStorage();
-  final _db = GetIt.instance<AppDatabase>();
+  final _db = Get.find<AppDatabase>();
 
   /// 搜索防抖控制器
   late final DebounceController _searchDebounce;
@@ -77,10 +64,7 @@ class SearchController extends BaseController {
         Get.log('✅ 已加载 ${searchHistory.length} 条搜索历史');
       }
     } catch (e) {
-      ErrorHandler.handle(
-        AppException('加载搜索历史失败', details: e),
-        silent: true,
-      );
+      Get.log('⚠️ 加载搜索历史失败: $e');
     }
   }
 
@@ -90,25 +74,14 @@ class SearchController extends BaseController {
     if (trimmedKeyword.isEmpty) return;
 
     try {
-      // 移除已存在的相同关键词
       searchHistory.remove(trimmedKeyword);
-
-      // 插入到顶部
       searchHistory.insert(0, trimmedKeyword);
-
-      // 限制历史记录数量
       if (searchHistory.length > _maxHistoryCount) {
         searchHistory.removeRange(_maxHistoryCount, searchHistory.length);
       }
-
-      // 持久化到本地存储
       await _storage.write(_searchHistoryKey, searchHistory);
-      Get.log('✅ 搜索历史已保存: $trimmedKeyword');
     } catch (e) {
-      ErrorHandler.handle(
-        AppException('保存搜索历史失败', details: e),
-        silent: true,
-      );
+      Get.log('⚠️ 保存搜索历史失败: $e');
     }
   }
 
@@ -116,7 +89,7 @@ class SearchController extends BaseController {
   void clearSearchHistory() {
     searchHistory.clear();
     _storage.remove(_searchHistoryKey);
-    ErrorHandler.showSuccess('搜索历史已清除');
+    showSuccess('搜索历史已清除');
     Get.log('🗑️ 搜索历史已清除');
   }
 
@@ -155,35 +128,36 @@ class SearchController extends BaseController {
     currentKeyword.value = trimmedKeyword;
     _clearAllResults();
 
-    final storedUserId = _storage.read(_keyUserId);
-    if (storedUserId == null) {
+    if (!ensureLoggedIn(showMessage: false)) {
       isSearching.value = false;
       return;
     }
 
+    final ownerId = currentUserId;
+
     try {
       // 1. 搜索联系人
       final friends =
-          await _db.friendDao.searchFriends(storedUserId, trimmedKeyword);
+          await _db.friendDao.searchFriends(ownerId, trimmedKeyword);
       contactResults.addAll(friends);
 
       // 2. 搜索群组 (根据名称搜索本地群组会话)
       final groups =
-          await _db.chatsDao.searchGroupChats(storedUserId, trimmedKeyword);
+          await _db.chatsDao.searchGroupChats(ownerId, trimmedKeyword);
       groupResults.addAll(groups);
 
       // 3. 搜索聊天记录
       final results = await Future.wait([
-        _db.singleMessageDao.searchMessages(trimmedKeyword, storedUserId),
-        _db.groupMessageDao.searchMessages(trimmedKeyword, storedUserId),
+        _db.singleMessageDao.searchMessages(trimmedKeyword, ownerId),
+        _db.groupMessageDao.searchMessages(trimmedKeyword, ownerId),
       ]);
 
       final Map<String, SearchMessageResult> resultMap = {};
       if (results[0].isNotEmpty) {
-        await _processSingleMessages(results[0], storedUserId, resultMap);
+        await _processSingleMessages(results[0], ownerId, resultMap);
       }
       if (results[1].isNotEmpty) {
-        await _processGroupMessages(results[1], storedUserId, resultMap);
+        await _processGroupMessages(results[1], ownerId, resultMap);
       }
       messageResults.value = resultMap.values.toList();
 
@@ -199,7 +173,7 @@ class SearchController extends BaseController {
         saveSearch(trimmedKeyword);
       }
     } catch (e) {
-      ErrorHandler.handle(AppException('搜索失败', details: e));
+      showError(AppException('搜索失败', details: e));
     } finally {
       isSearching.value = false;
     }
@@ -230,16 +204,14 @@ class SearchController extends BaseController {
             id: groupId,
             name: chat.name,
             avatar: chat.avatar,
-            messageCount: 0,
             messages: [],
-            type: '',
+            type: 'group',
           );
         }
       }
 
       if (resultMap.containsKey(groupId)) {
         resultMap[groupId]!.messages.add(message);
-        resultMap[groupId]!.messageCount;
       }
     }
   }
@@ -261,22 +233,23 @@ class SearchController extends BaseController {
             id: chatId,
             name: localFriend.name ?? "未知用户",
             avatar: localFriend.avatar ?? "",
-            messageCount: 0,
             messages: [],
-            type: '',
+            type: 'user',
           );
         } else {
           // 本地没有再尝试从网络获取
-          final response = await apiService.getFriendInfo({'friendId': chatId});
+          final response = await apiService.getFriendInfo({
+            'fromId': userId,
+            'toId': chatId,
+          });
           handleApiResponse(response, onSuccess: (data) {
             final user = data;
             resultMap[chatId] = SearchMessageResult(
               id: chatId,
               name: user.name,
               avatar: user.avatar,
-              messageCount: 0,
               messages: [],
-              type: '',
+              type: 'user',
             );
           }, onError: (code, message) {
             Get.log('⚠️ 获取好友信息失败 ($chatId): $message');
@@ -285,9 +258,8 @@ class SearchController extends BaseController {
               id: chatId,
               name: "用户($chatId)",
               avatar: "",
-              messageCount: 0,
               messages: [],
-              type: '',
+              type: 'user',
             );
           }, silent: true);
         }
@@ -296,7 +268,6 @@ class SearchController extends BaseController {
       // 添加消息到结果
       if (resultMap.containsKey(chatId)) {
         resultMap[chatId]!.messages.add(message);
-        resultMap[chatId]!.messageCount;
       }
     }
   }

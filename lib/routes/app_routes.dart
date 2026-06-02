@@ -51,6 +51,9 @@ abstract class Routes {
   /// 好友信息
   static const FRIEND_PROFILE = '/friend_profile';
 
+  /// 好友表单（请求/审批/备注）
+  static const FRIEND_FORM = '/friend_form';
+
   /// 用户资料
   static const USER_PROFILE = '/user_profile';
 
@@ -77,4 +80,20 @@ abstract class Routes {
 
   /// 图片预览
   static const PHOTO_PREVIEW = '/photo_preview';
+
+  /// 群聊列表
+  static const GROUPS_LIST = '/groups_list';
+
+  /// 创建群聊
+  static const CREATE_GROUP = '/create_group';
+
+  /// 群聊详情
+  static const GROUP_CHAT_INFO = '/group_chat_info';
+  static const GROUP_ANNOUNCEMENT = '/group_announcement';
+
+  /// 邀请群成员
+  static const INVITE_GROUP_MEMBERS = '/invite_group_members';
+
+  /// 搜索分类结果
+  static const SEARCH_CATEGORY = '/search_category';
 }

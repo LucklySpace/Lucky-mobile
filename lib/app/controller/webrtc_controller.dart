@@ -41,13 +41,6 @@ class WebRtcController extends BaseController {
   List<RTCRtpSender> senders = []; // WebRTC 发送器列表
   List<webrtc.MediaDeviceInfo> devices = []; // 设备信息列表
 
-  @override
-  void onInit() {
-    super.onInit();
-
-    /// 初始化 WebRTC 控制器
-  }
-
   // --- 视频流管理 ---
 
   /// 添加远程视频流
@@ -198,7 +191,7 @@ class WebRtcController extends BaseController {
     try {
       final index = rtcList.indexWhere((item) => item['renderId'] == renderId);
       if (index == -1) {
-        showError(AppException('视频流不存在: $renderId'), silent: true);
+        ErrorHandler.handle(AppException('视频流不存在: $renderId'), silent: true);
         return;
       }
 
@@ -208,7 +201,7 @@ class WebRtcController extends BaseController {
       await item['renderer']?.dispose();
       rtcList.removeAt(index);
     } catch (e) {
-      showError(AppException('关闭视频流失败', details: e), silent: true);
+      ErrorHandler.handle(AppException('关闭视频流失败', details: e), silent: true);
     }
   }
 
@@ -225,20 +218,20 @@ class WebRtcController extends BaseController {
         try {
           await item['pc']?.close();
         } catch (e) {
-          showError(AppException('关闭 PeerConnection 时出错', details: e),
+          ErrorHandler.handle(AppException('关闭 PeerConnection 时出错', details: e),
               silent: true);
         }
 
         try {
           await item['renderer']?.srcObject?.dispose();
         } catch (e) {
-          showError(AppException('释放渲染器源对象时出错', details: e), silent: true);
+          ErrorHandler.handle(AppException('释放渲染器源对象时出错', details: e), silent: true);
         }
 
         try {
           await item['renderer']?.dispose();
         } catch (e) {
-          showError(AppException('释放渲染器时出错', details: e), silent: true);
+          ErrorHandler.handle(AppException('释放渲染器时出错', details: e), silent: true);
         }
       }
 
@@ -249,7 +242,7 @@ class WebRtcController extends BaseController {
 
       Get.log('所有视频流和资源已成功关闭');
     } catch (e) {
-      showError(AppException('关闭所有视频流失败', details: e), silent: true);
+      ErrorHandler.handle(AppException('关闭所有视频流失败', details: e), silent: true);
     }
   }
 
@@ -373,12 +366,6 @@ class WebRtcController extends BaseController {
   }
 
   // --- 辅助方法 ---
-
-  /// 显示错误提示
-  @override
-  void showError(dynamic error, {bool silent = false}) {
-    ErrorHandler.handle(error, silent: silent);
-  }
 
   /// 创建 PeerConnection
   Future<RTCPeerConnection> _createPeerConnection() async {

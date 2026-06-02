@@ -7,6 +7,7 @@ import 'package:get_storage/get_storage.dart';
 
 import '../../constants/app_constant.dart';
 import '../core/handlers/error_handler.dart';
+import 'contact_controller.dart';
 
 /// 主页控制器
 ///
@@ -60,6 +61,18 @@ class HomeController extends GetxController {
     if (currentIndex.value != index) {
       currentIndex.value = index;
       Get.log('📍 切换到导航栏: $index');
+      _onTabChanged(index);
+    }
+  }
+
+  void _onTabChanged(int index) {
+    if (index != 1) return;
+    try {
+      final contact = Get.find<ContactController>();
+      contact.fetchContacts();
+      contact.fetchFriendRequests();
+    } catch (_) {
+      // ContactController 尚未注册
     }
   }
 

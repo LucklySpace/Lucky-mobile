@@ -7,7 +7,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 多语言设置页面
 class LanguageSettingPage extends StatefulWidget {
-  const LanguageSettingPage({super.key});
+  LanguageSettingPage({super.key});
 
   @override
   State<LanguageSettingPage> createState() => _LanguageSettingPageState();
@@ -29,7 +29,7 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
         physics: const BouncingScrollPhysics(),
@@ -45,11 +45,11 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
     return AppBar(
       title: const Text('多语言设置'),
       centerTitle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary, size: 20),
+        icon: Icon(Icons.arrow_back_ios_new,
+            color: AppColors.themed.textPrimary, size: 20),
         onPressed: () => Get.back(),
       ),
     );
@@ -59,7 +59,7 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.themed.cardSurface,
         borderRadius: BorderRadius.circular(AppSizes.radius12),
       ),
       child: Column(
@@ -72,7 +72,7 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
             children: [
               _buildLanguageItem(language, isSelected),
               if (index < _languages.length - 1)
-                const Divider(height: 1, indent: 20, color: AppColors.divider),
+                Divider(height: 1, indent: 20, color: AppColors.themed.divider),
             ],
           );
         }).toList(),
@@ -94,7 +94,7 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
                 language['name']!,
                 style: TextStyle(
                   fontSize: AppSizes.font16,
-                  color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                  color: isSelected ? AppColors.primary : AppColors.themed.textPrimary,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),
@@ -121,8 +121,8 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
       '提示',
       '语言已切换',
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.surface.withOpacity(0.9),
-      colorText: AppColors.textPrimary,
+      backgroundColor: AppColors.themed.cardSurface.withOpacity(0.9),
+      colorText: AppColors.themed.textPrimary,
     );
   }
 }

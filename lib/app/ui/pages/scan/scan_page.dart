@@ -71,12 +71,12 @@ class _ScanPageState extends State<ScanPage>
     switch (state) {
       case AppLifecycleState.resumed:
         // 应用恢复时启动相机
-        if (!_controller.isStarting) _controller.start();
+        if (!_controller.autoStart) _controller.start();
         break;
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
         // 应用暂停时停止相机
-        if (_controller.isStarting) _controller.stop();
+        if (_controller.autoStart) _controller.stop();
         break;
       default:
         break;

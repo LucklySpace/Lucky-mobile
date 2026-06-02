@@ -7,7 +7,7 @@ import 'package:get/get.dart';
 import '../../../../routes/app_routes.dart';
 
 class WalletResultPage extends StatelessWidget {
-  const WalletResultPage({Key? key}) : super(key: key);
+  WalletResultPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -22,15 +22,15 @@ class WalletResultPage extends StatelessWidget {
     FocusManager.instance.primaryFocus?.unfocus();
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.close),
+          icon: Icon(Icons.close),
           onPressed: () => Get.toNamed('${Routes.HOME}'),
         ),
         elevation: 0,
         backgroundColor: Colors.transparent,
-        foregroundColor: AppColors.textPrimary,
+        foregroundColor: AppColors.themed.textPrimary,
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSizes.spacing30),
@@ -38,7 +38,7 @@ class WalletResultPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Spacer(flex: 1),
+            Spacer(flex: 1),
             // Status Icon
             Container(
               width: AppSizes.spacing80,
@@ -55,55 +55,55 @@ class WalletResultPage extends StatelessWidget {
                 color: isSuccess ? AppColors.success : AppColors.error,
               ),
             ),
-            const SizedBox(height: AppSizes.spacing24),
+            SizedBox(height: AppSizes.spacing24),
             // Title
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: AppSizes.font20,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: AppSizes.spacing8),
+            SizedBox(height: AppSizes.spacing8),
             // Amount or Error Message
             if (isSuccess) ...[
               Text(
                 '-$amount',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: AppSizes.font32,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.themed.textPrimary,
                 ),
               ),
             ] else ...[
               Text(
                 errorMessage ?? '未知错误',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: AppSizes.font16,
-                  color: AppColors.textSecondary,
+                  color: AppColors.themed.textSecondary,
                 ),
               ),
             ],
-            const SizedBox(height: AppSizes.spacing48),
+            SizedBox(height: AppSizes.spacing48),
 
             // Details Card (Only if success)
             if (isSuccess) ...[
               Container(
                 padding: const EdgeInsets.all(AppSizes.spacing16),
-                // decoration: const BoxDecoration(
-                //     // color: AppColors.background,
+                // decoration: BoxDecoration(
+                //     // color: AppColors.themed.pageBackground,
                 //     // borderRadius: BorderRadius.circular(AppSizes.radius16),
-                //     // border: Border.all(color: AppColors.border),
+                //     // border: Border.all(color: AppColors.themed.border),
                 //     ),
                 child: Column(
                   children: [
                     if (toAddress != null)
                       _buildDetailRow('接收方:', toAddress, copyable: true),
                     if (toAddress != null && transactionId != null)
-                      const SizedBox(height: AppSizes.spacing16),
-                    const Divider(height: AppSizes.spacing24),
-                    const SizedBox(height: AppSizes.spacing16),
+                      SizedBox(height: AppSizes.spacing16),
+                    Divider(height: AppSizes.spacing24),
+                    SizedBox(height: AppSizes.spacing16),
                     if (transactionId != null)
                       _buildDetailRow('交易ID:', transactionId, copyable: true),
                   ],
@@ -111,7 +111,7 @@ class WalletResultPage extends StatelessWidget {
               ),
             ],
 
-            const Spacer(flex: 2),
+            Spacer(flex: 2),
 
             // Done Button
             SizedBox(
@@ -134,7 +134,7 @@ class WalletResultPage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: AppSizes.spacing40),
+            SizedBox(height: AppSizes.spacing40),
           ],
         ),
       ),
@@ -149,17 +149,17 @@ class WalletResultPage extends StatelessWidget {
           width: AppSizes.spacing70,
           child: Text(
             label,
-            style: const TextStyle(
-                color: AppColors.textSecondary, fontSize: AppSizes.font14),
+            style: TextStyle(
+                color: AppColors.themed.textSecondary, fontSize: AppSizes.font14),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font14,
               fontWeight: FontWeight.w500,
-              color: AppColors.textPrimary,
+              color: AppColors.themed.textPrimary,
             ),
           ),
         ),

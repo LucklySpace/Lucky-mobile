@@ -14,9 +14,6 @@ class SearchMessageResult {
   /// 类型 (user, group)
   final String type;
 
-  /// 相关消息数量
-  final int messageCount;
-
   /// 消息列表
   final List<dynamic> messages;
 
@@ -25,9 +22,11 @@ class SearchMessageResult {
     required this.name,
     this.avatar,
     required this.type,
-    required this.messageCount,
     required this.messages,
   });
+
+  /// 相关消息数量
+  int get messageCount => messages.length;
 
   factory SearchMessageResult.fromJson(Map<String, dynamic> json) {
     return SearchMessageResult(
@@ -35,9 +34,6 @@ class SearchMessageResult {
       name: json['name']?.toString() ?? '',
       avatar: json['avatar']?.toString(),
       type: json['type']?.toString() ?? 'user',
-      messageCount: json['messageCount'] is int
-          ? json['messageCount']
-          : int.tryParse(json['messageCount']?.toString() ?? '0') ?? 0,
       messages: json['messages'] as List<dynamic>? ?? [],
     );
   }
@@ -51,7 +47,6 @@ class SearchMessageResult {
       'name': name,
       'avatar': avatar,
       'type': type,
-      'messageCount': messageCount,
       'messages': messages,
     };
   }

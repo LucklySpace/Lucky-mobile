@@ -10,14 +10,14 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 个人中心页面，展示用户信息和功能入口
 class MyPage extends StatelessWidget {
-  const MyPage({super.key});
+  MyPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final userController = Get.find<UserController>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
@@ -25,17 +25,17 @@ class MyPage extends StatelessWidget {
             /// 用户信息头部
             _buildHeader(context, userController),
 
-            const SizedBox(height: AppSizes.spacing12),
+            SizedBox(height: AppSizes.spacing12),
 
             /// 功能列表区域
             _buildListSection(context),
 
-            const SizedBox(height: AppSizes.spacing12),
+            SizedBox(height: AppSizes.spacing12),
 
             /// 退出登录
             _buildLogoutButton(context),
 
-            const SizedBox(height: AppSizes.spacing32),
+            SizedBox(height: AppSizes.spacing32),
           ],
         ),
       ),
@@ -46,8 +46,8 @@ class MyPage extends StatelessWidget {
   Widget _buildHeader(BuildContext context, UserController controller) {
     return Obx(() {
       final userInfo = controller.userInfo.value;
-      final username = userInfo?.name ?? '未登录';
-      final signature = userInfo?.selfSignature ?? '连接你我，沟通无限';
+      final username = userInfo?.name ?? 'me.not_logged_in'.tr;
+      final signature = userInfo?.selfSignature ?? '';
       final avatarUrl = userInfo?.avatar ?? '';
       final gender = userInfo?.gender?.toString();
 
@@ -58,7 +58,7 @@ class MyPage extends StatelessWidget {
           AppSizes.spacing20,
           AppSizes.spacing32,
         ),
-        color: AppColors.surface,
+        color: AppColors.themed.cardSurface,
         child: Row(
           children: [
             /// 头像
@@ -67,23 +67,23 @@ class MyPage extends StatelessWidget {
               child: Container(
                 width: 72,
                 height: 72,
-                color: AppColors.background,
+                color: AppColors.themed.pageBackground,
                 child: avatarUrl.isNotEmpty
                     ? CachedNetworkImage(
                         imageUrl: avatarUrl,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => Icon(Iconfont.person,
-                            size: 36, color: AppColors.textHint),
+                            size: 36, color: AppColors.themed.textHint),
                         errorWidget: (context, url, error) => Icon(
                             Iconfont.person,
                             size: 36,
-                            color: AppColors.textHint),
+                            color: AppColors.themed.textHint),
                       )
                     : Icon(Iconfont.person,
-                        size: 36, color: AppColors.textHint),
+                        size: 36, color: AppColors.themed.textHint),
               ),
             ),
-            const SizedBox(width: AppSizes.spacing16),
+            SizedBox(width: AppSizes.spacing16),
 
             /// 用户名和个性签名
             Expanded(
@@ -99,24 +99,24 @@ class MyPage extends StatelessWidget {
                         Flexible(
                           child: Text(
                             username,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: AppSizes.font22,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
+                              color: AppColors.themed.textPrimary,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: AppSizes.spacing8),
+                        SizedBox(width: AppSizes.spacing8),
                         _buildGenderIcon(gender),
                       ],
                     ),
-                    const SizedBox(height: AppSizes.spacing8),
+                    SizedBox(height: AppSizes.spacing8),
                     Text(
                       signature,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: AppSizes.font14,
-                        color: AppColors.textSecondary,
+                        color: AppColors.themed.textSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -129,12 +129,12 @@ class MyPage extends StatelessWidget {
             /// 二维码入口
             IconButton(
               icon:
-                  Icon(Iconfont.scan, size: 24, color: AppColors.textSecondary),
+                  Icon(Iconfont.scan, size: 24, color: AppColors.themed.textSecondary),
               onPressed: () =>
                   Get.toNamed('${Routes.HOME}${Routes.MY_QR_CODE}'),
             ),
             Icon(Iconfont.fromName('right'),
-                size: 14, color: AppColors.textHint),
+                size: 14, color: AppColors.themed.textHint),
           ],
         ),
       );
@@ -144,9 +144,9 @@ class MyPage extends StatelessWidget {
   /// 构建性别图标
   Widget _buildGenderIcon(String? gender) {
     if (gender == '1') {
-      return const Icon(Icons.male, color: AppColors.primary, size: 18);
+      return Icon(Icons.male, color: AppColors.primary, size: 18);
     } else if (gender == '2' || gender == '0') {
-      return const Icon(Icons.female, color: AppColors.female, size: 18);
+      return Icon(Icons.female, color: AppColors.female, size: 18);
     }
     return const SizedBox.shrink();
   }
@@ -154,7 +154,7 @@ class MyPage extends StatelessWidget {
   /// 构建功能列表区域
   Widget _buildListSection(BuildContext context) {
     return Container(
-      color: AppColors.surface,
+      color: AppColors.themed.cardSurface,
       child: Column(
         children: [
           _buildListItem(
@@ -163,14 +163,14 @@ class MyPage extends StatelessWidget {
             title: '钱包',
             onTap: () => Get.toNamed('${Routes.HOME}${Routes.WALLET}'),
           ),
-          const Divider(height: 1, indent: 56, color: AppColors.divider),
+          Divider(height: 1, indent: 56, color: AppColors.themed.divider),
           _buildListItem(
             icon: Iconfont.scan,
             iconColor: Colors.green,
             title: '扫一扫',
             onTap: () => Get.toNamed('${Routes.HOME}${Routes.SCAN}'),
           ),
-          const Divider(height: 1, indent: 56, color: AppColors.divider),
+          Divider(height: 1, indent: 56, color: AppColors.themed.divider),
           _buildListItem(
             icon: Iconfont.setting,
             iconColor: AppColors.primary,
@@ -182,19 +182,24 @@ class MyPage extends StatelessWidget {
     );
   }
 
-  /// 构建退出登录按钮
+  /// 构建退出登录按钮（未登录时不展示）
   Widget _buildLogoutButton(BuildContext context) {
-    return Container(
-      color: AppColors.surface,
-      child: _buildListItem(
-        icon: Icons.power_settings_new_rounded,
-        iconColor: AppColors.error,
-        title: '退出登录',
-        showArrow: false,
-        centerTitle: true,
-        onTap: () => _handleLogout(context),
-      ),
-    );
+    return Obx(() {
+      if (!Get.find<UserController>().isLoggedIn) {
+        return const SizedBox.shrink();
+      }
+      return Container(
+        color: AppColors.themed.cardSurface,
+        child: _buildListItem(
+          icon: Icons.power_settings_new_rounded,
+          iconColor: AppColors.error,
+          title: 'me.logout'.tr,
+          showArrow: false,
+          centerTitle: true,
+          onTap: () => _handleLogout(context),
+        ),
+      );
+    });
   }
 
   /// 构建单个列表项
@@ -219,7 +224,7 @@ class MyPage extends StatelessWidget {
               icon is IconData
                   ? Icon(icon, size: 22, color: iconColor)
                   : Icon(icon as IconData, size: 22, color: iconColor),
-              const SizedBox(width: AppSizes.spacing16),
+              SizedBox(width: AppSizes.spacing16),
             ],
             Expanded(
               child: Text(
@@ -227,14 +232,14 @@ class MyPage extends StatelessWidget {
                 textAlign: centerTitle ? TextAlign.center : TextAlign.start,
                 style: TextStyle(
                   fontSize: AppSizes.font16,
-                  color: centerTitle ? AppColors.error : AppColors.textPrimary,
+                  color: centerTitle ? AppColors.error : AppColors.themed.textPrimary,
                   fontWeight: centerTitle ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),
             ),
             if (showArrow)
               Icon(Iconfont.fromName('right'),
-                  size: 14, color: AppColors.textHint),
+                  size: 14, color: AppColors.themed.textHint),
           ],
         ),
       ),
@@ -260,8 +265,7 @@ class MyPage extends StatelessWidget {
     );
 
     if (confirm == true) {
-      Get.find<UserController>().logout();
-      Get.offAllNamed(Routes.LOGIN);
+      await Get.find<UserController>().logout();
     }
   }
 }

@@ -7,9 +7,11 @@ import '../../../../constants/app_message.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../../utils/date.dart';
+import '../../../controller/chat/chat_group_controller.dart';
 import '../../../controller/chat_controller.dart';
 import '../../../controller/user_controller.dart';
 import '../../../models/message_receive.dart';
+import '../../../services/message_normalizer.dart';
 import '../../widgets/bubble/file_bubble.dart';
 import '../../widgets/bubble/image_bubble.dart';
 import '../../widgets/bubble/system_bubble.dart';
@@ -25,19 +27,19 @@ import 'message_input.dart';
 /// - 提供返回按钮和聊天信息跳转功能。
 class MessagePage extends GetView<ChatController> {
   // 常量定义
-  static const _appBarTitleStyle = TextStyle(
+  static final _appBarTitleStyle = TextStyle(
     fontSize: AppSizes.font16,
     fontWeight: FontWeight.w600,
   );
   static const _loadingPadding = EdgeInsets.all(AppSizes.spacing10);
   static const _noMoreMessagesPadding =
       EdgeInsets.symmetric(vertical: AppSizes.spacing16);
-  static const _noMoreMessagesStyle = TextStyle(
+  static final _noMoreMessagesStyle = TextStyle(
     fontSize: AppSizes.font12,
-    color: AppColors.textHint,
+    color: AppColors.themed.textHint,
   );
-  static const _timeStyle =
-      TextStyle(fontSize: AppSizes.font12, color: AppColors.textHint); // 时间标签样式
+  static final _timeStyle =
+      TextStyle(fontSize: AppSizes.font12, color: AppColors.themed.textHint); // 时间标签样式
   static const _defaultName = '未知用户'; // 默认用户名
   static const _defaultAvatar = ''; // 默认头像 URL
   static const _timeDiffThreshold = Duration(minutes: 5); // 时间差阈值（5分钟）
@@ -68,7 +70,7 @@ class MessagePage extends GetView<ChatController> {
     User userInfo = Get.find<UserController>().userInfo.value as User;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(userInfo),
       resizeToAvoidBottomInset: true, // 确保键盘弹出时正确调整布局
       body: Column(
@@ -99,7 +101,7 @@ class MessagePage extends GetView<ChatController> {
       elevation: 0,
       centerTitle: true,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new),
+        icon: Icon(Icons.arrow_back_ios_new),
         onPressed: () => Get.toNamed('${Routes.HOME}'),
       ),
       title: Obx(() => Text(
@@ -108,15 +110,30 @@ class MessagePage extends GetView<ChatController> {
           )),
       actions: [
         IconButton(
-          icon: const Icon(Icons.more_vert),
+          icon: Icon(Icons.more_vert),
           onPressed: () {
             final chat = controller.currentChat.value;
-            if (chat != null) {
+            if (chat == null) return;
+
+            final isGroup =
+                chat.chatType == MessageType.groupMessage.code;
+            if (isGroup) {
+              Get.toNamed(
+                '${Routes.HOME}${Routes.GROUP_CHAT_INFO}',
+                arguments: {'chat': chat},
+              )?.then((_) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  controller.group.refreshMessageMemberUiIfNeeded();
+                });
+              });
+            } else {
               Get.toNamed(
                 '${Routes.HOME}${Routes.CHAT_INFO}',
                 arguments: {
-                  'avatar': chat.avatar ?? _defaultAvatar,
-                  'name': chat.name ?? _defaultName
+                  'avatar': chat.fullAvatar,
+                  'name': chat.name.isNotEmpty ? chat.name : _defaultName,
+                  'friendId': chat.toId,
+                  'chat': chat,
                 },
               );
             }
@@ -128,7 +145,16 @@ class MessagePage extends GetView<ChatController> {
 
   /// 构建消息列表
   Widget _buildMessageList(User userInfo) {
-    return Obx(() => NotificationListener<ScrollNotification>(
+    return Obx(() {
+      final messages = controller.message.messageList;
+      final isLoadingMore = controller.isLoadingMore.value;
+      final hasMoreMessages = controller.hasMoreMessages.value;
+
+      // 群成员用 GetBuilder 手动刷新，不订阅 RxMap，避免群设置页改昵称时后台 Obx 崩溃
+      return GetBuilder<ChatGroupController>(
+        tag: 'chat_group',
+        id: ChatGroupController.groupMembersUiId,
+        builder: (_) => NotificationListener<ScrollNotification>(
           onNotification: (scrollInfo) {
             if (scrollInfo.metrics.pixels ==
                     scrollInfo.metrics.maxScrollExtent &&
@@ -144,39 +170,46 @@ class MessagePage extends GetView<ChatController> {
           child: ListView.builder(
             controller: _scrollController,
             reverse: true,
-            itemCount: controller.messageList.length + 1,
+            itemCount: messages.length + 1,
             itemBuilder: (context, index) {
-              if (index == controller.messageList.length) {
-                return _buildListFooter();
+              if (index == messages.length) {
+                return _buildListFooter(
+                  isLoadingMore: isLoadingMore,
+                  hasMoreMessages: hasMoreMessages,
+                  messageCount: messages.length,
+                );
               }
               return _buildMessageItem(index, userInfo);
             },
           ),
-        ));
+        ),
+      );
+    });
   }
 
   /// 构建列表底部（加载状态或无更多消息提示）
-  Widget _buildListFooter() {
-    return Obx(() {
-      if (controller.isLoadingMore.value) {
-        return const Center(
-          child: Padding(
-            padding: _loadingPadding,
-            child: CircularProgressIndicator(),
-          ),
-        );
-      }
-      if (!controller.hasMoreMessages.value &&
-          controller.messageList.length >= controller.pageSize) {
-        return const Center(
-          child: Padding(
-            padding: _noMoreMessagesPadding,
-            child: Text('没有更多消息了', style: _noMoreMessagesStyle),
-          ),
-        );
-      }
-      return const SizedBox();
-    });
+  Widget _buildListFooter({
+    required bool isLoadingMore,
+    required bool hasMoreMessages,
+    required int messageCount,
+  }) {
+    if (isLoadingMore) {
+      return const Center(
+        child: Padding(
+          padding: _loadingPadding,
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+    if (!hasMoreMessages && messageCount >= controller.pageSize) {
+      return Center(
+        child: Padding(
+          padding: _noMoreMessagesPadding,
+          child: Text('没有更多消息了', style: _noMoreMessagesStyle),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
   }
 
   /// 构建消息项（包括时间标签和气泡）
@@ -186,9 +219,7 @@ class MessagePage extends GetView<ChatController> {
     final myId = controller.userId.value;
 
     // 严谨判断是否为“我”发送
-    final isMe = message.fromId != null &&
-        myId.isNotEmpty &&
-        message.fromId.toString() == myId;
+    final isMe = MessageNormalizer.isFromUser(message, myId);
 
     // 默认值：防止出现完全空白
     String? name = _defaultName;
@@ -206,18 +237,16 @@ class MessagePage extends GetView<ChatController> {
           avatar = chat.avatar;
         }
       } else if (chat.chatType == MessageType.groupMessage.code) {
-        // 群聊：从群成员缓存中获取
         if (isMe) {
           name = userInfo.name ?? _defaultName;
           avatar = userInfo.avatar ?? _defaultAvatar;
         } else {
-          // 局部监听群成员变化
-          final groupMembers = controller.group.groupMembers[chat.toId];
-          final member = groupMembers?[message.fromId];
-          if (member != null) {
-            name = member.name;
-            avatar = member.avatar;
-          }
+          final sender = controller.resolveGroupMessageSender(
+            groupId: chat.toId,
+            senderId: message.fromId ?? '',
+          );
+          name = sender.name;
+          avatar = sender.avatarUrl;
         }
       }
     }
@@ -228,17 +257,20 @@ class MessagePage extends GetView<ChatController> {
     // 构建消息气泡
     final contentType =
         MessageContentType.fromCode(message.messageContentType ?? 1);
-    final bubble = _messageBubbleMap[contentType]?.call(
+    final bubbleBuilder = contentType.isGroupOperationType
+        ? _buildSystemBubble
+        : _messageBubbleMap[contentType];
+    final bubble = bubbleBuilder?.call(
           message: message,
           isMe: isMe,
-          name: name ?? "",
-          avatar: avatar ?? "",
+          name: name ?? '',
+          avatar: avatar ?? '',
         ) ??
         _buildTextBubble(
           message: message,
           isMe: isMe,
-          name: name ?? "",
-          avatar: avatar ?? "",
+          name: name ?? '',
+          avatar: avatar ?? '',
         );
 
     return Column(

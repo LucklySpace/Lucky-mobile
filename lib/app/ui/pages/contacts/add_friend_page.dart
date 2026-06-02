@@ -22,15 +22,15 @@ class AddFriendPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: AppBar(
         title: const Text('添加好友'),
         elevation: 0,
         centerTitle: true,
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.themed.cardSurface,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
-              color: AppColors.textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new,
+              color: AppColors.themed.textPrimary, size: 20),
           onPressed: () => Get.back(),
         ),
       ),
@@ -42,7 +42,7 @@ class AddFriendPage extends StatelessWidget {
           /// 我的 ID 展示
           _buildMyIdSection(),
 
-          const SizedBox(height: AppSizes.spacing12),
+          SizedBox(height: AppSizes.spacing12),
 
           /// 搜索结果列表
           Expanded(
@@ -68,7 +68,7 @@ class AddFriendPage extends StatelessWidget {
   /// 构建搜索区域
   Widget _buildSearchSection(BuildContext context) {
     return Container(
-      color: AppColors.surface,
+      color: AppColors.themed.cardSurface,
       padding: const EdgeInsets.fromLTRB(
         AppSizes.spacing16,
         AppSizes.spacing10,
@@ -78,7 +78,7 @@ class AddFriendPage extends StatelessWidget {
       child: Container(
         height: 44,
         decoration: BoxDecoration(
-          color: AppColors.background,
+          color: AppColors.themed.pageBackground,
           borderRadius: BorderRadius.circular(AppSizes.radius8),
         ),
         child: TextField(
@@ -88,15 +88,15 @@ class AddFriendPage extends StatelessWidget {
           decoration: InputDecoration(
             isDense: true,
             hintText: '输入用户ID或手机号搜索',
-            hintStyle: const TextStyle(
-                color: AppColors.textHint, fontSize: AppSizes.font14),
-            prefixIcon:
-                Icon(Iconfont.search, color: AppColors.textHint, size: 18),
+            hintStyle: TextStyle(
+                color: AppColors.themed.textHint, fontSize: AppSizes.font14),
+            prefixIcon: Icon(Iconfont.search,
+                color: AppColors.themed.textHint, size: 18),
             suffixIcon: Obx(() => _searchController.text.isNotEmpty ||
                     controller.isSearching.value
                 ? IconButton(
-                    icon: const Icon(Icons.cancel,
-                        color: AppColors.textHint, size: 18),
+                    icon: Icon(Icons.cancel,
+                        color: AppColors.themed.textHint, size: 18),
                     onPressed: () {
                       _searchController.clear();
                       controller.searchResults.clear();
@@ -123,7 +123,7 @@ class AddFriendPage extends StatelessWidget {
   /// 构建“我的 ID”展示区
   Widget _buildMyIdSection() {
     return Container(
-      color: AppColors.surface,
+      color: AppColors.themed.cardSurface,
       padding: const EdgeInsets.only(bottom: AppSizes.spacing16),
       child: Center(
         child: Row(
@@ -131,19 +131,23 @@ class AddFriendPage extends StatelessWidget {
           children: [
             Text(
               '我的 ID: ',
-              style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: AppSizes.font14),
+              style: TextStyle(
+                  color: AppColors.themed.textSecondary,
+                  fontSize: AppSizes.font14),
             ),
             Obx(() => Text(
                   controller.userId.value,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.themed.textPrimary,
                     fontSize: AppSizes.font14,
                     fontWeight: FontWeight.bold,
                   ),
                 )),
-            const SizedBox(width: AppSizes.spacing8),
-            Icon(Iconfont.scan, size: 16, color: AppColors.primary),
+            SizedBox(width: AppSizes.spacing8),
+            IconButton(
+              icon: Icon(Iconfont.scan, size: 16, color: AppColors.primary),
+              onPressed: () => Get.toNamed('${Routes.HOME}${Routes.MY_QR_CODE}')
+            ),
           ],
         ),
       ),
@@ -152,7 +156,7 @@ class AddFriendPage extends StatelessWidget {
 
   /// 加载中状态
   Widget _buildSearchingWidget() {
-    return const Center(
+    return Center(
       child: CircularProgressIndicator(
         strokeWidth: 2,
         valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
@@ -167,12 +171,13 @@ class AddFriendPage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 70, color: AppColors.textHint.withOpacity(0.5)),
-          const SizedBox(height: AppSizes.spacing16),
-          const Text(
+              size: 70, color: AppColors.themed.textHint.withOpacity(0.5)),
+          SizedBox(height: AppSizes.spacing16),
+          Text(
             '没有找到相关用户',
             style: TextStyle(
-                color: AppColors.textSecondary, fontSize: AppSizes.font15),
+                color: AppColors.themed.textSecondary,
+                fontSize: AppSizes.font15),
           ),
         ],
       ),
@@ -182,11 +187,11 @@ class AddFriendPage extends StatelessWidget {
   /// 搜索结果用户列表
   Widget _buildUserList() {
     return Container(
-      color: AppColors.surface,
+      color: AppColors.themed.cardSurface,
       child: ListView.separated(
         itemCount: controller.searchResults.length,
         separatorBuilder: (context, index) =>
-            const Divider(height: 1, indent: 72, color: AppColors.divider),
+            Divider(height: 1, indent: 72, color: AppColors.themed.divider),
         itemBuilder: (context, index) {
           final user = controller.searchResults[index];
           return ListTile(
@@ -197,37 +202,38 @@ class AddFriendPage extends StatelessWidget {
               child: Container(
                 width: 44,
                 height: 44,
-                color: AppColors.background,
+                color: AppColors.themed.pageBackground,
                 child: (user.avatar != null && user.avatar!.isNotEmpty)
                     ? CachedNetworkImage(
                         imageUrl: user.fullAvatar,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => Icon(Iconfont.person,
-                            color: AppColors.textHint, size: 24),
+                            color: AppColors.themed.textHint, size: 24),
                         errorWidget: (context, url, error) => Icon(
                             Iconfont.person,
-                            color: AppColors.textHint,
+                            color: AppColors.themed.textHint,
                             size: 24),
                       )
                     : Icon(Iconfont.person,
-                        color: AppColors.textHint, size: 24),
+                        color: AppColors.themed.textHint, size: 24),
               ),
             ),
             title: Text(
               user.name,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: AppSizes.font16,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: AppColors.themed.textPrimary,
               ),
             ),
             subtitle: Text(
               'ID: ${user.friendId}',
-              style: const TextStyle(
-                  fontSize: AppSizes.font13, color: AppColors.textSecondary),
+              style: TextStyle(
+                  fontSize: AppSizes.font13,
+                  color: AppColors.themed.textSecondary),
             ),
             trailing: Icon(Iconfont.fromName('right'),
-                size: 14, color: AppColors.textHint),
+                size: 14, color: AppColors.themed.textHint),
             onTap: () {
               Get.toNamed("${Routes.HOME}${Routes.FRIEND_PROFILE}",
                   arguments: {'userId': user.friendId});

@@ -7,7 +7,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 声音与振动设置页面
 class SoundSettingPage extends StatefulWidget {
-  const SoundSettingPage({super.key});
+  SoundSettingPage({super.key});
 
   @override
   State<SoundSettingPage> createState() => _SoundSettingPageState();
@@ -25,7 +25,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
         physics: const BouncingScrollPhysics(),
@@ -47,7 +47,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
               (value) => setState(() => _callSound = value),
             ),
           ]),
-          const SizedBox(height: AppSizes.spacing20),
+          SizedBox(height: AppSizes.spacing20),
           _buildSection('铃声选择', [
             _buildSettingTile(
               '消息铃声',
@@ -55,7 +55,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
               _showRingtoneSelector,
             ),
           ]),
-          const SizedBox(height: AppSizes.spacing20),
+          SizedBox(height: AppSizes.spacing20),
           _buildSection('振动设置', [
             _buildSwitchTile(
               '启用振动',
@@ -64,7 +64,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
             ),
             if (_vibrate) _buildVibrateIntensitySelector(),
           ]),
-          const SizedBox(height: AppSizes.spacing32),
+          SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -74,11 +74,11 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
     return AppBar(
       title: const Text('声音与振动'),
       centerTitle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary, size: 20),
+        icon: Icon(Icons.arrow_back_ios_new,
+            color: AppColors.themed.textPrimary, size: 20),
         onPressed: () => Get.back(),
       ),
     );
@@ -93,9 +93,9 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
               AppSizes.spacing16, AppSizes.spacing20, AppSizes.spacing8),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font13,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -103,7 +103,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
         Container(
           margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.themed.cardSurface,
             borderRadius: BorderRadius.circular(AppSizes.radius12),
           ),
           child: Column(
@@ -114,8 +114,8 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
                 children: [
                   child,
                   if (index < children.length - 1)
-                    const Divider(
-                        height: 1, indent: 20, color: AppColors.divider),
+                    Divider(
+                        height: 1, indent: 20, color: AppColors.themed.divider),
                 ],
               );
             }).toList(),
@@ -138,8 +138,8 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                  fontSize: AppSizes.font16, color: AppColors.textPrimary),
+              style: TextStyle(
+                  fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
             ),
           ),
           Switch(
@@ -168,20 +168,20 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                    fontSize: AppSizes.font16, color: AppColors.textPrimary),
+                style: TextStyle(
+                    fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
               ),
             ),
             Text(
               value,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.themed.textSecondary,
                 fontSize: AppSizes.font14,
               ),
             ),
-            const SizedBox(width: AppSizes.spacing4),
+            SizedBox(width: AppSizes.spacing4),
             Icon(Iconfont.fromName('right'),
-                size: 14, color: AppColors.textHint),
+                size: 14, color: AppColors.themed.textHint),
           ],
         ),
       ),
@@ -198,10 +198,10 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
             '振动强度',
             style: TextStyle(
               fontSize: AppSizes.font14,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
             ),
           ),
-          const SizedBox(height: AppSizes.spacing16),
+          SizedBox(height: AppSizes.spacing16),
           Row(
             children: List.generate(5, (index) {
               final intensity = index + 1;
@@ -219,7 +219,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
                           ? const LinearGradient(
                               colors: [AppColors.primary, Color(0xFF64B5F6)])
                           : null,
-                      color: isSelected ? null : AppColors.background,
+                      color: isSelected ? null : AppColors.themed.pageBackground,
                       borderRadius: BorderRadius.circular(AppSizes.radius16),
                       boxShadow: isSelected
                           ? [
@@ -236,7 +236,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
                         intensity.toString(),
                         style: TextStyle(
                           color:
-                              isSelected ? AppColors.white : AppColors.textHint,
+                              isSelected ? AppColors.white : AppColors.themed.textHint,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                         ),
@@ -271,26 +271,26 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
     Get.bottomSheet(
       Container(
         padding: const EdgeInsets.all(AppSizes.spacing20),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
+        decoration: BoxDecoration(
+          color: AppColors.themed.cardSurface,
           borderRadius:
               BorderRadius.vertical(top: Radius.circular(AppSizes.radius20)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               '选择铃声',
               style: TextStyle(
                   fontSize: AppSizes.font18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: AppSizes.spacing16),
+            SizedBox(height: AppSizes.spacing16),
             ...['default', 'silent', 'classic', 'modern'].map((type) {
               final isSelected = _ringtone == type;
               return ListTile(
                 title: Text(_getRingtoneName(type)),
                 trailing: isSelected
-                    ? const Icon(Icons.check_circle, color: AppColors.primary)
+                    ? Icon(Icons.check_circle, color: AppColors.primary)
                     : null,
                 onTap: () {
                   setState(() => _ringtone = type);
@@ -298,7 +298,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
                 },
               );
             }).toList(),
-            const SizedBox(height: AppSizes.spacing20),
+            SizedBox(height: AppSizes.spacing20),
           ],
         ),
       ),

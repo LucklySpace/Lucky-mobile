@@ -2,12 +2,71 @@ import 'dart:io';
 
 import 'package:dio/dio.dart' as dio;
 import 'package:dio/io.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_im/constants/app_constant.dart';
-import 'package:flutter_im/exceptions/app_exception.dart'; // 假设此文件存在，包含 NetworkException
+import 'package:flutter_im/exceptions/app_exception.dart';
 
 import '../../config/app_config.dart';
 
-// HTTP 配置类（简化版，参考 Axios 配置）
+/// 统一解析 HTTP 响应体
+Result<T> _normalizeResponse<T>(dynamic responseData, T Function(dynamic)? fromJson) {
+  final timestamp = DateTime.now().millisecondsSinceEpoch;
+
+  if (responseData is Map<String, dynamic>) {
+    final hasResultEnvelope = responseData.containsKey('code') &&
+        (responseData.containsKey('data') || responseData.containsKey('message'));
+
+    if (hasResultEnvelope) {
+      final result = Result<T>.fromJson(responseData, fromJson);
+      if (result.code != AppConstants.httpStatusSuccess) {
+        // 预留：401 等全局业务拦截
+      }
+      return result;
+    }
+
+    // im-message 等：直接返回 VO（如 { items: [...] }）
+    try {
+      final parsed = fromJson != null ? fromJson(responseData) : responseData as T?;
+      return Result<T>(
+        code: AppConstants.httpStatusSuccess,
+        message: 'success',
+        data: parsed,
+        timestamp: timestamp,
+      );
+    } catch (e) {
+      return Result<T>(
+        code: -1,
+        message: '响应解析失败: $e',
+        timestamp: timestamp,
+      );
+    }
+  }
+
+  if (fromJson != null && responseData != null) {
+    try {
+      return Result<T>(
+        code: AppConstants.httpStatusSuccess,
+        message: 'success',
+        data: fromJson(responseData),
+        timestamp: timestamp,
+      );
+    } catch (e) {
+      return Result<T>(
+        code: -1,
+        message: '响应解析失败: $e',
+        timestamp: timestamp,
+      );
+    }
+  }
+
+  return Result<T>(
+    code: AppConstants.httpStatusSuccess,
+    message: 'success',
+    data: responseData is T ? responseData : null,
+    timestamp: timestamp,
+  );
+}
+
 class HttpConfig {
   final String baseUrl;
   final Map<String, String>? serviceBaseUrls;
@@ -15,7 +74,6 @@ class HttpConfig {
   final Future<Map<String, String>> Function()? dynamicHeaderBuilder;
   final Function(String message)? onGlobalError;
   final bool enableLogging;
-  final bool ignoreBadCertInDebug; // 新增：是否忽略调试模式下的证书验证
 
   HttpConfig({
     required this.baseUrl,
@@ -24,7 +82,6 @@ class HttpConfig {
     this.dynamicHeaderBuilder,
     this.onGlobalError,
     this.enableLogging = true,
-    this.ignoreBadCertInDebug = true,
   });
 }
 
@@ -67,9 +124,8 @@ class Http {
     _setupInterceptors();
   }
 
-  // 设置忽略坏证书（调试模式）
   void _setupSSL() {
-    if (_config?.ignoreBadCertInDebug == true && AppConfig.isDebug) {
+    if (kDebugMode) {
       (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
         final client = HttpClient();
         client.badCertificateCallback =
@@ -88,8 +144,9 @@ class Http {
           options = await interceptor(options);
         }
 
-        // 内置：动态 header
-        if (_config?.dynamicHeaderBuilder != null) {
+        // 内置：动态 header（可通过 extra.skipAuth 跳过，如 refresh token）
+        if (_config?.dynamicHeaderBuilder != null &&
+            options.extra['skipAuth'] != true) {
           final dynamicHeaders = await _config!.dynamicHeaderBuilder!();
           options.headers.addAll(dynamicHeaders);
         }
@@ -99,7 +156,7 @@ class Http {
 
         // 内置：日志
         if (_config?.enableLogging ?? false) {
-          print('📡 请求: ${options.method} ${options.uri}');
+          debugPrint('📡 请求: ${options.method} ${options.uri}');
         }
 
         return handler.next(options);
@@ -112,7 +169,7 @@ class Http {
 
         // 内置：日志
         if (_config?.enableLogging ?? false) {
-          print('✅ 响应: ${response.statusCode} ${response.requestOptions.uri}');
+          debugPrint('✅ 响应: ${response.statusCode} ${response.requestOptions.uri}');
         }
 
         return handler.next(response);
@@ -126,7 +183,7 @@ class Http {
         // 内置：日志和全局错误回调
         final message = e.message ?? 'Unknown error';
         if (_config?.enableLogging ?? false) {
-          print('❌ 错误: $message [${e.requestOptions.uri}]');
+          debugPrint('❌ 错误: $message [${e.requestOptions.uri}]');
         }
         _config?.onGlobalError?.call(message);
 
@@ -180,26 +237,7 @@ class Http {
         options: requestOptions,
       );
 
-      final responseData = response.data;
-
-      // 统一响应解析
-      if (responseData is Map<String, dynamic>) {
-        final result = Result<T>.fromJson(responseData, fromJson);
-
-        // 示例全局业务拦截：401 处理（可外部扩展拦截器处理更多）
-        if (result.code != AppConstants.httpStatusSuccess) {
-          // 可以在这里添加自定义逻辑，如登出
-        }
-
-        return result;
-      }
-
-      return Result<T>(
-        code: response.statusCode ?? 200,
-        message: 'success',
-        data: responseData is T ? responseData : null,
-        timestamp: DateTime.now().millisecondsSinceEpoch,
-      );
+      return _normalizeResponse<T>(response.data, fromJson);
     } on dio.DioException catch (e) {
       final appEx = NetworkException.fromDioError(e);
       return Result<T>(
@@ -326,6 +364,10 @@ class Result<T> {
   /// 是否成功
   bool get isSuccess => code == 200 || code == 0;
 
+  /// 连接层失败（超时、拒绝连接等），非业务错误。
+  bool get isConnectionFailure =>
+      code == -1001 || code == -1006 || code == -1000;
+
   /// 从 JSON 转换，支持泛型转换函数
   factory Result.fromJson(Map<String, dynamic> json,
       [T Function(dynamic)? fromJsonT]) {
@@ -336,7 +378,11 @@ class Result<T> {
       try {
         parsedData = fromJsonT(dataJson);
       } catch (e) {
-        print('Error parsing data: $e');
+        return Result<T>(
+          code: -1,
+          message: '响应解析失败: $e',
+          timestamp: json['timestamp'] ?? DateTime.now().millisecondsSinceEpoch,
+        );
       }
     } else if (dataJson is T) {
       parsedData = dataJson;

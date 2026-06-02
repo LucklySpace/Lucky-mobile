@@ -34,29 +34,29 @@ class ShareArticleDialog extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              const SizedBox(height: AppSizes.spacing20),
-              const Text(
+              SizedBox(height: AppSizes.spacing20),
+              Text(
                 '分享文章',
                 style: TextStyle(
                   fontSize: AppSizes.font16,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
+                  color: AppColors.themed.textPrimary,
                 ),
               ),
-              const SizedBox(height: AppSizes.spacing20),
+              SizedBox(height: AppSizes.spacing20),
               Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSizes.spacing20),
                   child: Text(
                     url,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: AppSizes.font16,
                       color: AppColors.warning,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   )),
-              const SizedBox(height: AppSizes.spacing20),
+              SizedBox(height: AppSizes.spacing20),
               Container(
                   height: AppSizes.spacing36,
                   padding: const EdgeInsets.symmetric(
@@ -67,16 +67,16 @@ class ShareArticleDialog extends StatelessWidget {
                     textAlign: TextAlign.left,
                     autofocus: true,
                     maxLines: 1,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: AppSizes.font14,
-                        color: AppColors.textSecondary),
+                        color: AppColors.themed.textSecondary),
                     decoration: InputDecoration(
-                        fillColor: AppColors.background,
+                        fillColor: AppColors.themed.pageBackground,
                         filled: true,
                         hintText: '请输入标题',
-                        hintStyle: const TextStyle(
+                        hintStyle: TextStyle(
                             fontSize: AppSizes.font14,
-                            color: AppColors.textHint),
+                            color: AppColors.themed.textHint),
                         border: _getEditBorder(false),
                         focusedBorder: _getEditBorder(true),
                         enabledBorder: _getEditBorder(false),
@@ -84,7 +84,7 @@ class ShareArticleDialog extends StatelessWidget {
                             left: AppSizes.spacing10,
                             right: AppSizes.spacing10)),
                   )),
-              const SizedBox(height: AppSizes.spacing20),
+              SizedBox(height: AppSizes.spacing20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -113,7 +113,7 @@ class ShareArticleDialog extends StatelessWidget {
                       ))
                 ],
               ),
-              const SizedBox(height: AppSizes.spacing20),
+              SizedBox(height: AppSizes.spacing20),
             ]));
   }
 
@@ -121,7 +121,7 @@ class ShareArticleDialog extends StatelessWidget {
     return OutlineInputBorder(
       borderRadius: const BorderRadius.all(Radius.circular(AppSizes.radius30)),
       borderSide: BorderSide(
-        color: isEdit ? AppColors.wechat : AppColors.border,
+        color: isEdit ? AppColors.wechat : AppColors.themed.border,
         width: AppSizes.spacing1,
       ),
     );

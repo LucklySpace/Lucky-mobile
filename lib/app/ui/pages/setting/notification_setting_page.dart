@@ -7,12 +7,12 @@ import '../../../services/notification_service.dart';
 
 /// 消息通知设置页面
 class NotificationSettingPage extends GetView<LocalNotificationService> {
-  const NotificationSettingPage({super.key});
+  NotificationSettingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: Obx(() => ListView(
             physics: const BouncingScrollPhysics(),
@@ -29,7 +29,7 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
               ]),
 
               if (controller.enableNotification.value) ...[
-                const SizedBox(height: AppSizes.spacing20),
+                SizedBox(height: AppSizes.spacing20),
 
                 // 通知内容显示
                 _buildSettingGroup('内容显示', [
@@ -41,7 +41,7 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
                   ),
                 ]),
 
-                const SizedBox(height: AppSizes.spacing20),
+                SizedBox(height: AppSizes.spacing20),
 
                 // 提醒方式
                 _buildSettingGroup('提醒方式', [
@@ -57,7 +57,7 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
                   ),
                 ]),
               ],
-              const SizedBox(height: AppSizes.spacing32),
+              SizedBox(height: AppSizes.spacing32),
             ],
           )),
     );
@@ -67,11 +67,11 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
     return AppBar(
       title: Text('settings.notification'.tr),
       centerTitle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary, size: 20),
+        icon: Icon(Icons.arrow_back_ios_new,
+            color: AppColors.themed.textPrimary, size: 20),
         onPressed: () => Get.back(),
       ),
     );
@@ -88,9 +88,9 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
                 AppSizes.spacing16, AppSizes.spacing20, AppSizes.spacing8),
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: AppSizes.font13,
-                color: AppColors.textSecondary,
+                color: AppColors.themed.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -98,7 +98,7 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
         Container(
           margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.themed.cardSurface,
             borderRadius: BorderRadius.circular(AppSizes.radius12),
           ),
           child: Column(
@@ -107,8 +107,8 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
                 children: [
                   children[index],
                   if (index < children.length - 1)
-                    const Divider(
-                        height: 1, indent: 20, color: AppColors.divider),
+                    Divider(
+                        height: 1, indent: 20, color: AppColors.themed.divider),
                 ],
               );
             }),
@@ -135,15 +135,15 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                      fontSize: AppSizes.font16, color: AppColors.textPrimary),
+                  style: TextStyle(
+                      fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
                 ),
                 if (subtitle != null)
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: AppSizes.font12,
-                      color: AppColors.textSecondary,
+                      color: AppColors.themed.textSecondary,
                     ),
                   ),
               ],

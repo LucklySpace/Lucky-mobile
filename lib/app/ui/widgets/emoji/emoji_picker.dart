@@ -20,7 +20,7 @@ class EmojiPicker extends StatefulWidget {
   final ValueChanged<String> onEmojiSelected; // 表情选中回调
   final VoidCallback onDelete; // 删除按钮回调
 
-  const EmojiPicker({
+  EmojiPicker({
     super.key,
     required this.onEmojiSelected,
     required this.onDelete,
@@ -84,12 +84,12 @@ class _EmojiPickerState extends State<EmojiPicker> {
       height: _tabBarHeight,
       child: TabBar(
         labelColor: AppColors.primary,
-        unselectedLabelColor: AppColors.textSecondary,
+        unselectedLabelColor: AppColors.themed.textSecondary,
         indicatorWeight: 2,
         labelPadding: EdgeInsets.zero,
         tabs: _expressionPacks.isEmpty
             ? [
-                const Tab(
+                Tab(
                     child: Icon(Icons.emoji_emotions, size: AppSizes.font18))
               ]
             : List.generate(
@@ -101,7 +101,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
   /// 构建 TabBarView
   Widget _buildTabBarView() {
     if (_expressionPacks.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(AppSizes.spacing16),
           child: Text('正在加载表情...'),
@@ -129,8 +129,8 @@ class _EmojiPickerState extends State<EmojiPicker> {
             center: const Alignment(0.7, 0.7),
             radius: 1.2,
             colors: [
-              AppColors.surface.withOpacity(0.9),
-              AppColors.surface.withOpacity(0.0)
+              AppColors.themed.cardSurface.withOpacity(0.9),
+              AppColors.themed.cardSurface.withOpacity(0.0)
             ],
           ),
         ),
@@ -154,7 +154,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
                     ),
                   ],
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.backspace_rounded,
                   color: AppColors.textWhite,
                   size: _iconSize,
@@ -176,7 +176,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
           : '😀';
       return Tab(
           child:
-              Text(emoji, style: const TextStyle(fontSize: AppSizes.font18)));
+              Text(emoji, style: TextStyle(fontSize: AppSizes.font18)));
     }
     final imagePath =
         pack.expressions.isNotEmpty ? pack.expressions.first.imageURL : null;
@@ -190,12 +190,12 @@ class _EmojiPickerState extends State<EmojiPicker> {
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) {
                   _logError('加载图片表情失败: $error, 路径: $imagePath');
-                  return const Icon(Icons.error_outline,
-                      color: AppColors.textSecondary, size: AppSizes.font24);
+                  return Icon(Icons.error_outline,
+                      color: AppColors.themed.textSecondary, size: AppSizes.font24);
                 },
               ),
             )
-          : const Icon(Icons.image, size: AppSizes.font18),
+          : Icon(Icons.image, size: AppSizes.font18),
     );
   }
 
@@ -234,7 +234,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
   /// 构建最近使用表情区域
   Widget _buildRecentEmojis() {
     return _recentEmojis.isEmpty
-        ? const SizedBox(
+        ? SizedBox(
             height: 80,
             child: Center(child: Text('暂无最近使用的表情')),
           )
@@ -286,7 +286,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
       behavior: HitTestBehavior.opaque,
       child: Center(
           child: Text(expression.unicode!,
-              style: const TextStyle(fontSize: AppSizes.font24))),
+              style: TextStyle(fontSize: AppSizes.font24))),
     );
   }
 
@@ -306,8 +306,8 @@ class _EmojiPickerState extends State<EmojiPicker> {
           fit: BoxFit.contain,
           errorBuilder: (context, error, stackTrace) {
             _logError('加载图片表情失败: $error, 路径: ${expression.imageURL}');
-            return const Icon(Icons.error_outline,
-                color: AppColors.textHint, size: AppSizes.iconMedium);
+            return Icon(Icons.error_outline,
+                color: AppColors.themed.textHint, size: AppSizes.iconMedium);
           },
         ),
       ),

@@ -14,7 +14,7 @@ class BaseDialog extends StatefulWidget {
   ///左右边距
   final double horizontal;
 
-  const BaseDialog({
+  BaseDialog({
     Key? key,
     this.shape = AppSizes.radius12,
     this.horizontal = AppSizes.spacing24,
@@ -68,7 +68,7 @@ class _BaseDialogState extends State<BaseDialog>
                               horizontal: widget.horizontal),
                           child: Container(
                             decoration: ShapeDecoration(
-                              color: AppColors.surface,
+                              color: AppColors.themed.cardSurface,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.all(
                                   Radius.circular(widget.shape),

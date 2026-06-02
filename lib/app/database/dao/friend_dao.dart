@@ -30,6 +30,11 @@ abstract class FriendDao {
   Future<int?> getMaxSequence(String userId);
 
   Future<void> insertOrUpdate(Friend friend) async {
-    await insertFriend(friend);
+    final existing = await getFriendById(friend.userId, friend.friendId);
+    if (existing == null) {
+      await insertFriend(friend);
+    } else {
+      await updateFriend(friend);
+    }
   }
 }

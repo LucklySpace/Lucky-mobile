@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../../config/backend_reachability.dart';
 import '../../../constants/app_message.dart';
 import '../../../exceptions/app_exception.dart';
 import '../../../routes/app_routes.dart';
@@ -7,6 +8,9 @@ import '../../core/handlers/error_handler.dart';
 import '../../models/chats.dart';
 import '../../models/friend.dart';
 import '../../models/message_receive.dart';
+import '../../services/message_normalizer.dart';
+import '../../../utils/chat_preview_text.dart';
+import '../../../utils/session_id_cache.dart';
 import 'chat_base_controller.dart';
 
 /// 聊天会话控制器
@@ -36,16 +40,7 @@ class ChatSessionController extends ChatBaseController {
   ///
   /// 从本地数据库加载所有会话并按时间排序
   Future<void> fetchChats() async {
-    // 确保userId已加载
-    if (userId.isEmpty) {
-      getUserId();
-    }
-
-    // userId仍为空，无法继续
-    if (userId.isEmpty) {
-      showError('用户ID未初始化，无法加载会话列表');
-      return;
-    }
+    if (!ensureUserId()) return;
 
     try {
       isLoading.value = true;
@@ -55,9 +50,25 @@ class ChatSessionController extends ChatBaseController {
       final chats = await db.chatsDao.getAllChats(userId.value);
 
       if (chats != null && chats.isNotEmpty) {
-        chatList.addAll(chats);
+        final validChats = chats.where((chat) {
+          if (chat.chatType == MessageType.singleMessage.code &&
+              MessageNormalizer.isSameUser(chat.toId, userId.value)) {
+            Get.log('⚠️ 跳过无效自聊会话: chatId=${chat.chatId}');
+            return false;
+          }
+          return true;
+        }).toList();
+
+        for (final chat in validChats) {
+          final raw = chat.message;
+          ChatBaseController.normalizeChatPreview(chat);
+          if (raw != chat.message) {
+            await saveChatLocally(chat);
+          }
+        }
+        chatList.addAll(validChats);
         sortChatList();
-        Get.log('✅ 已加载 ${chats.length} 个会话');
+        Get.log('✅ 已加载 ${validChats.length} 个会话');
       } else {
         Get.log('📭 暂无会话记录');
       }
@@ -83,9 +94,14 @@ class ChatSessionController extends ChatBaseController {
     await db.chatsDao.updateChat(chat);
     chatList.refresh();
 
+    if (!ensureUserId()) return;
+
     try {
       final res = await apiService.readChat({
-        'chatId': chat.id,
+        'fromId': ChatBaseController.parseId(userId.value),
+        'toId': ChatBaseController.parseId(chat.toId),
+        'chatType': chat.chatType,
+        'sequence': chat.sequence,
       });
 
       if (res.isSuccess) {
@@ -113,6 +129,8 @@ class ChatSessionController extends ChatBaseController {
   /// 返回：
   /// - 是否成功设置会话
   Future<bool> setCurrentChatByFriend(Friend friend) async {
+    if (!ensureUserId()) return false;
+
     try {
       final chats = chatList
           .where((c) => c.ownerId == userId.value && c.toId == friend.friendId)
@@ -123,18 +141,20 @@ class ChatSessionController extends ChatBaseController {
       }
 
       final res = await apiService.createChat({
-        'targetId': friend.friendId,
-        'type': MessageType.singleMessage.code,
+        'chatType': MessageType.singleMessage.code,
+        'fromId': userId.value,
+        'toId': friend.friendId,
       });
 
-      if (res.isSuccess && res.data != null) {
+      if (res.isSuccess && res.data != null && res.data!.chatId.isNotEmpty) {
         final chat = res.data!;
-        await db.chatsDao.insertChat(chat);
+        await saveChatLocally(chat);
         chatList.add(chat);
         await setCurrentChat(chat);
         return true;
       } else {
-        throw BusinessException(res.message);
+        throw BusinessException(
+            res.message.isNotEmpty ? res.message : '创建会话失败');
       }
     } catch (e) {
       showError('创建会话失败: $e');
@@ -166,18 +186,41 @@ class ChatSessionController extends ChatBaseController {
   Future<void> handleCreateOrUpdateChat(
     IMessage dto,
     String targetId,
-    bool isMe,
-  ) async {
+    bool isMe, {
+    bool fromHistorySync = false,
+  }) async {
+    if (!ensureUserId()) return;
+
     final chats = await db.chatsDao.getChatByOwnerIdAndToId(
       userId.value,
       targetId,
     );
 
     if (chats != null && chats.isNotEmpty) {
-      await _updateChat(chats.first, dto, isMe);
-    } else {
+      await _updateChat(
+        chats.first,
+        dto,
+        isMe,
+        fromHistorySync: fromHistorySync,
+      );
+    } else if (!fromHistorySync) {
       await _createChat(userId.value, targetId, dto);
     }
+  }
+
+  /// 按目标 ID 查找本地会话
+  Future<Chats?> findChatByTargetId(String targetId, int chatType) async {
+    final cached = chatList.where(
+      (c) => c.toId == targetId && c.chatType == chatType,
+    );
+    if (cached.isNotEmpty) return cached.first;
+
+    final rows =
+        await db.chatsDao.getChatByOwnerIdAndToId(userId.value, targetId);
+    if (rows != null && rows.isNotEmpty) {
+      return rows.firstWhere((c) => c.chatType == chatType, orElse: () => rows.first);
+    }
+    return null;
   }
 
   /// 跳转到聊天详情页
@@ -205,45 +248,238 @@ class ChatSessionController extends ChatBaseController {
     }
   }
 
-  // ==================== 私有方法 ====================
+  /// 更新会话设置（免打扰、置顶），先同步服务端再写本地
+  ///
+  /// 返回是否同步成功；失败时调用方应回滚 UI 状态
+  Future<bool> updateChatSettings(
+    Chats chat, {
+    bool? isMute,
+    bool? isTop,
+  }) async {
+    if (isMute == null && isTop == null) {
+      return true;
+    }
 
-  /// 更新现有会话
-  Future<void> _updateChat(Chats chat, IMessage dto, bool isMe) async {
-    chat
-      ..message = Chats.toChatMessage(dto)
-      ..unread = !isMe && currentChat.value?.toId != chat.toId
-          ? chat.unread + 1
-          : chat.unread
-      ..sequence = dto.sequence
-      ..messageTime = dto.messageTime;
+    if (!ensureUserId()) {
+      return false;
+    }
+
+    final payload = <String, dynamic>{
+      'fromId': ChatBaseController.parseId(userId.value),
+      'toId': ChatBaseController.parseId(chat.toId),
+      'chatType': chat.chatType,
+    };
+
+    final sessionId = SessionIdCache.get(chat.chatId);
+    if (sessionId != null && sessionId.isNotEmpty) {
+      payload['sessionId'] = ChatBaseController.parseId(sessionId);
+    }
+    if (isMute != null) {
+      payload['isMute'] = isMute ? 1 : 0;
+    }
+    if (isTop != null) {
+      payload['isTop'] = isTop ? 1 : 0;
+    }
+
+    try {
+      final response = await apiService.updateChatSettings(payload);
+      if (!response.isSuccess || response.data == null) {
+        Get.log('❌ 更新会话设置失败: ${response.message}');
+        return false;
+      }
+
+      final updated = response.data!;
+      if (isMute != null) {
+        chat.isMute = updated.isMute;
+      }
+      if (isTop != null) {
+        chat.isTop = updated.isTop;
+      }
+    } catch (e) {
+      ErrorHandler.handle(
+        AppException('更新会话设置失败', details: e),
+        silent: true,
+      );
+      return false;
+    }
 
     await db.chatsDao.updateChat(chat);
 
-    // 优化：移除旧会话并插入到顶部，避免全量排序
+    final index = chatList.indexWhere((c) => c.chatId == chat.chatId);
+    if (index != -1) {
+      chatList[index] = chat;
+    }
+    if (isTop != null) {
+      sortChatList();
+    } else {
+      chatList.refresh();
+    }
+    return true;
+  }
+
+  /// 清空聊天记录：同步服务端未读/已读游标，并清除本地消息与摘要
+  Future<bool> clearChatHistory(Chats chat) async {
+    if (!ensureUserId()) return false;
+
+    final payload = <String, dynamic>{
+      'fromId': ChatBaseController.parseId(userId.value),
+      'toId': ChatBaseController.parseId(chat.toId),
+      'chatType': chat.chatType,
+    };
+    final sessionId = SessionIdCache.get(chat.chatId);
+    if (sessionId != null && sessionId.isNotEmpty) {
+      payload['sessionId'] = ChatBaseController.parseId(sessionId);
+    }
+
+    try {
+      final response = await apiService.clearChatHistory(payload);
+      if (!response.isSuccess) {
+        Get.log('❌ 清空聊天记录失败: ${response.message}');
+        return false;
+      }
+    } catch (e) {
+      ErrorHandler.handle(
+        AppException('清空聊天记录失败', details: e),
+        silent: true,
+      );
+      return false;
+    }
+
+    if (chat.chatType == MessageType.singleMessage.code) {
+      await db.singleMessageDao.deleteMessagesByChat(userId.value, chat.toId);
+    } else if (chat.chatType == MessageType.groupMessage.code) {
+      await db.groupMessageDao.deleteMessagesByGroup(userId.value, chat.toId);
+    }
+
+    chat
+      ..message = null
+      ..messageContentType = null
+      ..unread = 0;
+
+    await db.chatsDao.updateChat(chat);
+
+    final index = chatList.indexWhere((c) => c.chatId == chat.chatId);
+    if (index != -1) {
+      chatList[index] = chat;
+      chatList.refresh();
+    }
+
+    if (currentChat.value?.chatId == chat.chatId) {
+      currentChat.value = index != -1 ? chatList[index] : chat;
+    }
+    return true;
+  }
+
+  /// 打开群聊会话
+  Future<void> openGroupChat(String groupId, {String? name, String? avatar}) async {
+    if (!ensureUserId()) return;
+
+    final existing = chatList.where(
+      (c) =>
+          c.toId == groupId &&
+          c.chatType == MessageType.groupMessage.code,
+    );
+    if (existing.isNotEmpty) {
+      await setCurrentChat(existing.first);
+      Get.toNamed('${Routes.HOME}${Routes.MESSAGE}');
+      return;
+    }
+
+    final res = await apiService.createChat({
+      'chatType': MessageType.groupMessage.code,
+      'fromId': userId.value,
+      'toId': groupId,
+    });
+
+    if (res.isSuccess && res.data != null && res.data!.chatId.isNotEmpty) {
+      final chat = res.data!;
+      if (name != null && name.isNotEmpty) {
+        chat.name = name;
+      }
+      if (avatar != null && avatar.isNotEmpty) {
+        chat.avatar = avatar;
+      }
+      await saveChatLocally(chat);
+      chatList.insert(0, chat);
+      await setCurrentChat(chat);
+      Get.toNamed('${Routes.HOME}${Routes.MESSAGE}');
+    } else {
+      throw BusinessException(
+          res.message.isNotEmpty ? res.message : '创建群聊会话失败');
+    }
+  }
+
+  // ==================== 私有方法 ====================
+
+  /// 更新现有会话
+  Future<void> _updateChat(
+    Chats chat,
+    IMessage dto,
+    bool isMe, {
+    bool fromHistorySync = false,
+  }) async {
+    final isNewer = dto.sequence > chat.sequence ||
+        (dto.sequence == chat.sequence &&
+            dto.messageTime >= chat.messageTime);
+
+    if (isNewer) {
+      chat
+        ..message = ChatPreviewText.parse(
+          MessageNormalizer.previewText(dto),
+          messageContentType: dto.messageContentType,
+        )
+        ..messageContentType = dto.messageContentType
+        ..sequence = dto.sequence
+        ..messageTime = dto.messageTime;
+    }
+
+    if (!fromHistorySync) {
+      chat.unread = !isMe && currentChat.value?.chatId != chat.chatId
+          ? chat.unread + 1
+          : chat.unread;
+    }
+
+    await db.chatsDao.updateChat(chat);
+
     final index = chatList.indexWhere((c) => c.id == chat.id);
     if (index != -1) {
-      chatList.removeAt(index);
+      chatList[index] = chat;
+    } else {
+      chatList.add(chat);
     }
-    chatList.insert(0, chat);
+    sortChatList();
 
-    // 通知外部添加消息
-    onMessageReceived?.call(dto, chat);
+    if (!fromHistorySync) {
+      await onMessageReceived?.call(dto, chat);
+    }
   }
 
   /// 创建新会话
   Future<void> _createChat(String ownerId, String id, IMessage dto) async {
+    if (dto.messageType == MessageType.singleMessage.code &&
+        MessageNormalizer.isSameUser(id, ownerId)) {
+      Get.log('⚠️ 忽略与自己创建单聊会话: ownerId=$ownerId, toId=$id');
+      return;
+    }
+
     final res = await apiService.createChat({
-      'targetId': id,
-      'type': dto.messageType,
+      'chatType': dto.messageType,
+      'fromId': ownerId,
+      'toId': id,
     });
 
-    if (res.isSuccess && res.data != null) {
+    if (res.isSuccess && res.data != null && res.data!.chatId.isNotEmpty) {
       final chat = res.data!
-        ..message = Chats.toChatMessage(dto)
+        ..message = ChatPreviewText.parse(
+          MessageNormalizer.previewText(dto),
+          messageContentType: dto.messageContentType,
+        )
+        ..messageContentType = dto.messageContentType
         ..messageTime = dto.messageTime;
       if (chat.ownerId == userId.value) {
-        await db.chatsDao.insertChat(chat);
-        chatList.insert(0, chat); // 直接插入顶部
+        await saveChatLocally(chat);
+        chatList.add(chat);
+        sortChatList();
       }
       await onMessageReceived?.call(dto, chat);
     } else {
@@ -251,9 +487,55 @@ class ChatSessionController extends ChatBaseController {
     }
   }
 
-  /// 按时间降序排序会话列表
+  /// 从服务器增量同步会话列表
+  Future<void> syncFromServer() async {
+    if (!ensureLoggedIn(showMessage: false)) return;
+
+    try {
+      final unreachable = await BackendReachability.unreachableMessage();
+      if (unreachable != null) {
+        Get.log('⚠️ 会话同步跳过: $unreachable');
+        return;
+      }
+
+      final lastChat = await db.chatsDao.getLastChat(userId.value);
+      final response = await apiService.getChatList({
+        'fromId': userId.value,
+        'sequence': lastChat?.sequence ?? 0,
+      });
+
+      handleApiResponse(response, onSuccess: (data) async {
+        if (data.isEmpty) return;
+
+        for (final chat in data) {
+          if (chat.chatId.isEmpty) continue;
+          if (chat.chatType == MessageType.singleMessage.code &&
+              MessageNormalizer.isSameUser(chat.toId, userId.value)) {
+            continue;
+          }
+          final existing =
+              await db.chatsDao.getChatByOwnerIdAndToId(userId.value, chat.toId);
+          if (existing != null && existing.isNotEmpty) {
+            chat.draft = existing.first.draft;
+          }
+          await saveChatLocally(chat);
+        }
+        Get.log('✅ 会话同步完成: ${data.length} 条');
+        await fetchChats();
+      }, silent: true);
+    } catch (e) {
+      Get.log('⚠️ 会话同步失败: $e');
+    }
+  }
+
+  /// 按置顶优先、时间降序排序会话列表
   void sortChatList() {
-    chatList.sort((a, b) => b.messageTime.compareTo(a.messageTime));
+    chatList.sort((a, b) {
+      if (a.isTop != b.isTop) {
+        return b.isTop.compareTo(a.isTop);
+      }
+      return b.messageTime.compareTo(a.messageTime);
+    });
     chatList.refresh();
   }
 

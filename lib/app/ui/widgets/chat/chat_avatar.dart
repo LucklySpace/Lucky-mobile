@@ -17,7 +17,7 @@ class ChatAvatar extends StatelessWidget {
   final BoxShape avatarShape; // 头像形状
 
   /// 构造函数
-  const ChatAvatar({
+  ChatAvatar({
     super.key,
     required this.chats,
     this.avatarShape = BoxShape.rectangle,
@@ -39,7 +39,7 @@ class ChatAvatar extends StatelessWidget {
       width: _defaultAvatarSize,
       height: _defaultAvatarSize,
       decoration: BoxDecoration(
-        color: AppColors.border, // 默认背景色
+        color: AppColors.themed.border, // 默认背景色
         shape: avatarShape,
         borderRadius: avatarShape == BoxShape.rectangle
             ? BorderRadius.circular(_defaultBorderRadius)
@@ -56,10 +56,10 @@ class ChatAvatar extends StatelessWidget {
             : null,
       ),
       child: chats.avatar.isEmpty
-          ? const Icon(
+          ? Icon(
               Icons.person,
               size: _defaultIconSize,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
             )
           : null,
     );

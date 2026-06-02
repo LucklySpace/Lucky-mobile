@@ -21,7 +21,7 @@ import '../../widgets/icon/icon_font.dart';
 /// - 分类展示结果
 /// - 历史记录管理
 class SearchPage extends GetView<search_ctrl.SearchController> {
-  const SearchPage({super.key});
+  SearchPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +38,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
     });
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(searchTextController),
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
@@ -50,7 +50,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   /// 构建顶部 AppBar
   PreferredSizeWidget _buildAppBar(TextEditingController searchTextController) {
     return AppBar(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       automaticallyImplyLeading: false,
       titleSpacing: 0,
@@ -71,7 +71,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
     return Container(
       height: 38,
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: AppColors.themed.pageBackground,
         borderRadius: BorderRadius.circular(AppSizes.radius8),
       ),
       child: TextField(
@@ -83,26 +83,26 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: I18n.t('search.placeholder'),
-          hintStyle: const TextStyle(
-              color: AppColors.textHint, fontSize: AppSizes.font14),
+          hintStyle: TextStyle(
+              color: AppColors.themed.textHint, fontSize: AppSizes.font14),
           border: InputBorder.none,
           isDense: true,
           prefixIcon:
-              Icon(Iconfont.search, color: AppColors.textHint, size: 18),
+              Icon(Iconfont.search, color: AppColors.themed.textHint, size: 18),
           prefixIconConstraints: const BoxConstraints(minWidth: 40),
           suffixIcon: Obx(() => controller.currentKeyword.isEmpty
-              ? const SizedBox()
+              ? SizedBox()
               : IconButton(
-                  icon: const Icon(Icons.cancel,
-                      color: AppColors.textHint, size: 18),
+                  icon: Icon(Icons.cancel,
+                      color: AppColors.themed.textHint, size: 18),
                   onPressed: () {
                     searchTextController.clear();
                     controller.clearResults();
                   },
                 )),
         ),
-        style: const TextStyle(
-            fontSize: AppSizes.font16, color: AppColors.textPrimary),
+        style: TextStyle(
+            fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
       ),
     );
   }
@@ -113,7 +113,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
       onPressed: () => Get.back(),
       child: Text(
         I18n.t('cancel'),
-        style: const TextStyle(
+        style: TextStyle(
             color: AppColors.primary,
             fontSize: AppSizes.font16,
             fontWeight: FontWeight.w500),
@@ -126,7 +126,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
     return Obx(() {
       if (controller.isSearching.value &&
           controller.currentKeyword.isNotEmpty) {
-        return const Center(
+        return Center(
           child: CircularProgressIndicator(
             strokeWidth: 2,
             valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
@@ -170,7 +170,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
             itemBuilder: (result) =>
                 _buildMessageResultItem(result as SearchMessageResult),
           ),
-        const SizedBox(height: AppSizes.spacing32),
+        SizedBox(height: AppSizes.spacing32),
       ],
     );
   }
@@ -193,21 +193,21 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
               AppSizes.spacing16, 16, AppSizes.spacing16, 8),
           child: Text(
             title,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: AppColors.themed.textSecondary,
               fontSize: AppSizes.font13,
               fontWeight: FontWeight.w500,
             ),
           ),
         ),
         Container(
-          color: AppColors.surface,
+          color: AppColors.themed.cardSurface,
           child: ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: displayItems.length,
             separatorBuilder: (_, __) =>
-                const Divider(height: 1, indent: 76, color: AppColors.divider),
+                Divider(height: 1, indent: 76, color: AppColors.themed.divider),
             itemBuilder: (context, index) => itemBuilder(displayItems[index]),
           ),
         ),
@@ -218,21 +218,21 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
             },
             child: Container(
               height: 48,
-              color: AppColors.surface,
+              color: AppColors.themed.cardSurface,
               padding:
                   const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
               child: Row(
                 children: [
                   Icon(Iconfont.search, size: 14, color: AppColors.primary),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Text(
                     '${I18n.t('search.more')} $title',
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppColors.primary, fontSize: AppSizes.font14),
                   ),
-                  const Spacer(),
+                  Spacer(),
                   Icon(Iconfont.fromName('right'),
-                      size: 14, color: AppColors.textHint),
+                      size: 14, color: AppColors.themed.textHint),
                 ],
               ),
             ),
@@ -283,18 +283,18 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
       leading: _buildAvatar(result.fullAvatar, Iconfont.message),
       title: Text(
         result.name,
-        style: const TextStyle(
-            color: AppColors.textPrimary,
+        style: TextStyle(
+            color: AppColors.themed.textPrimary,
             fontSize: AppSizes.font16,
             fontWeight: FontWeight.w500),
       ),
       subtitle: Text(
         '${result.messageCount} ${I18n.t('search.related_records')}',
-        style: const TextStyle(
-            color: AppColors.textHint, fontSize: AppSizes.font13),
+        style: TextStyle(
+            color: AppColors.themed.textHint, fontSize: AppSizes.font13),
       ),
       trailing:
-          Icon(Iconfont.fromName('right'), size: 14, color: AppColors.textHint),
+          Icon(Iconfont.fromName('right'), size: 14, color: AppColors.themed.textHint),
       onTap: () {
         // TODO: 跳转到该会话的消息详情搜索页
       },
@@ -308,17 +308,17 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
       child: Container(
         width: 44,
         height: 44,
-        color: AppColors.background,
+        color: AppColors.themed.pageBackground,
         child: url.isNotEmpty
             ? CachedNetworkImage(
                 imageUrl: url,
                 fit: BoxFit.cover,
                 placeholder: (_, __) =>
-                    Icon(fallback, color: AppColors.textHint, size: 24),
+                    Icon(fallback, color: AppColors.themed.textHint, size: 24),
                 errorWidget: (_, __, ___) =>
-                    Icon(fallback, color: AppColors.textHint, size: 24),
+                    Icon(fallback, color: AppColors.themed.textHint, size: 24),
               )
-            : Icon(fallback, color: AppColors.textHint, size: 24),
+            : Icon(fallback, color: AppColors.themed.textHint, size: 24),
       ),
     );
   }
@@ -327,7 +327,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   Widget _buildHighlightedText(String text, {bool isSubtitle = false}) {
     final keyword = controller.currentKeyword.value;
     final style = TextStyle(
-      color: isSubtitle ? AppColors.textHint : AppColors.textPrimary,
+      color: isSubtitle ? AppColors.themed.textHint : AppColors.themed.textPrimary,
       fontSize: isSubtitle ? AppSizes.font13 : AppSizes.font16,
       fontWeight: isSubtitle ? FontWeight.normal : FontWeight.w600,
     );
@@ -350,7 +350,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
       }
       spans.add(TextSpan(
         text: text.substring(index, index + keyword.length),
-        style: const TextStyle(
+        style: TextStyle(
             color: AppColors.primary, fontWeight: FontWeight.bold),
       ));
       start = index + keyword.length;
@@ -378,12 +378,12 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 70, color: AppColors.textHint.withOpacity(0.5)),
-          const SizedBox(height: AppSizes.spacing16),
+              size: 70, color: AppColors.themed.textHint.withOpacity(0.5)),
+          SizedBox(height: AppSizes.spacing16),
           Text(
             I18n.t('search.no_result'),
-            style: const TextStyle(
-                color: AppColors.textHint, fontSize: AppSizes.font15),
+            style: TextStyle(
+                color: AppColors.themed.textHint, fontSize: AppSizes.font15),
           ),
         ],
       ),
@@ -394,7 +394,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   Widget _buildSearchHistory(TextEditingController searchTextController) {
     return Obx(() {
       if (controller.searchHistory.isEmpty) {
-        return const SizedBox();
+        return SizedBox();
       }
       return ListView(
         padding: const EdgeInsets.symmetric(
@@ -405,20 +405,20 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
             children: [
               Text(
                 I18n.t('search.history'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: AppSizes.font15,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.themed.textPrimary,
                 ),
               ),
               GestureDetector(
                 onTap: controller.clearSearchHistory,
-                child: const Icon(Icons.delete_outline,
-                    size: 20, color: AppColors.textHint),
+                child: Icon(Icons.delete_outline,
+                    size: 20, color: AppColors.themed.textHint),
               ),
             ],
           ),
-          const SizedBox(height: AppSizes.spacing16),
+          SizedBox(height: AppSizes.spacing16),
           Wrap(
             spacing: AppSizes.spacing10,
             runSpacing: AppSizes.spacing10,
@@ -429,15 +429,15 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: AppColors.themed.cardSurface,
                     borderRadius: BorderRadius.circular(AppSizes.radius20),
-                    border: Border.all(color: AppColors.divider),
+                    border: Border.all(color: AppColors.themed.divider),
                   ),
                   child: Text(
                     keyword,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: AppSizes.font14,
-                        color: AppColors.textSecondary),
+                        color: AppColors.themed.textSecondary),
                   ),
                 ),
               );

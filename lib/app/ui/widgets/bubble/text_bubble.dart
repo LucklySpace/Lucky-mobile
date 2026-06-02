@@ -16,7 +16,7 @@ class MessageBubble extends StatefulWidget {
   final String name;
   final String avatar;
 
-  const MessageBubble({
+  MessageBubble({
     Key? key,
     required this.message,
     required this.isMe,
@@ -32,13 +32,13 @@ class _MessageBubbleState extends State<MessageBubble> {
   // 管理所有 link recognizers，以便在 dispose 时释放（避免内存泄漏）
   final List<TapGestureRecognizer> _recognizers = [];
 
-  static final _textStyle = const TextStyle(
+  static final _textStyle = TextStyle(
     fontSize: AppSizes.font16,
-    color: AppColors.textPrimary,
+    color: AppColors.themed.textPrimary,
     height: 1.25,
   );
 
-  static final _linkStyle = const TextStyle(
+  static final _linkStyle = TextStyle(
     fontSize: AppSizes.font16,
     color: AppColors.primary,
     decoration: TextDecoration.underline,
@@ -73,14 +73,14 @@ class _MessageBubbleState extends State<MessageBubble> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isMe) _buildAvatar(),
-          const SizedBox(width: AppSizes.spacing8),
+          SizedBox(width: AppSizes.spacing8),
           Flexible(
             child: Column(
               crossAxisAlignment:
                   isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
                 _buildNameRow(),
-                const SizedBox(height: AppSizes.spacing4),
+                SizedBox(height: AppSizes.spacing4),
                 GestureDetector(
                   onLongPress: () {
                     _showPopupMenu(context);
@@ -91,7 +91,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                     decoration: BoxDecoration(
                       color: isMe
                           ? AppColors.primary.withOpacity(0.2)
-                          : AppColors.surface,
+                          : AppColors.themed.cardSurface,
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(AppSizes.radius16),
                         topRight: const Radius.circular(AppSizes.radius16),
@@ -107,7 +107,7 @@ class _MessageBubbleState extends State<MessageBubble> {
               ],
             ),
           ),
-          const SizedBox(width: AppSizes.spacing8),
+          SizedBox(width: AppSizes.spacing8),
           if (isMe) _buildAvatar(),
         ],
       ),
@@ -187,7 +187,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                       width: menuWidth, // 自适应宽度
                       height: AppSizes.spacing60, // 从80减少到60以适应更小的菜单项
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: AppColors.themed.cardSurface,
                         borderRadius: BorderRadius.circular(AppSizes.radius8),
                         boxShadow: const [
                           BoxShadow(
@@ -222,7 +222,7 @@ class _MessageBubbleState extends State<MessageBubble> {
     return Container(
       width: AppSizes.spacing1,
       height: AppSizes.spacing20, // 从30减少到20以适应更小的菜单项
-      color: AppColors.divider,
+      color: AppColors.themed.divider,
     );
   }
 
@@ -259,13 +259,13 @@ class _MessageBubbleState extends State<MessageBubble> {
           children: [
             Icon(icon, size: AppSizes.iconSmall, color: AppColors.primary),
             // 图标从20减少到16
-            const SizedBox(height: AppSizes.spacing2),
+            SizedBox(height: AppSizes.spacing2),
             // 间距从3减少到2
             Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: AppSizes.font10, // 字体从12减少到10
-                color: AppColors.textPrimary,
+                color: AppColors.themed.textPrimary,
               ),
             ),
           ],
@@ -301,7 +301,7 @@ class _MessageBubbleState extends State<MessageBubble> {
   Widget _buildNameRow() {
     final nameStyle = TextStyle(
       fontSize: AppSizes.font12,
-      color: widget.isMe ? AppColors.textSecondary : AppColors.textHint,
+      color: widget.isMe ? AppColors.themed.textSecondary : AppColors.themed.textHint,
       fontWeight: FontWeight.w500,
     );
 
@@ -310,10 +310,10 @@ class _MessageBubbleState extends State<MessageBubble> {
       children: [
         if (!widget.isMe) ...[
           Text(widget.name, style: nameStyle),
-          const SizedBox(width: AppSizes.spacing8),
+          SizedBox(width: AppSizes.spacing8),
         ],
         if (widget.isMe) ...[
-          const SizedBox(width: AppSizes.spacing8),
+          SizedBox(width: AppSizes.spacing8),
           Text(widget.name, style: nameStyle),
         ],
       ],
@@ -321,8 +321,7 @@ class _MessageBubbleState extends State<MessageBubble> {
   }
 
   Widget _buildMessageContent(BuildContext context) {
-    final text =
-        TextMessageBody.fromMessageBody(widget.message.messageBody)?.text ?? '';
+    final text = widget.message.getMessageBodyText().trim();
 
     if (text.isEmpty) {
       return const SizedBox.shrink();
@@ -505,18 +504,18 @@ class _MessageBubbleState extends State<MessageBubble> {
           height: AppSizes.spacing40,
           fit: BoxFit.cover,
           placeholder: (context, url) => Container(
-            color: AppColors.border,
+            color: AppColors.themed.border,
             child: Iconfont.buildIcon(
                 icon: Iconfont.person,
                 size: AppSizes.iconMedium,
-                color: AppColors.textHint),
+                color: AppColors.themed.textHint),
           ),
           errorWidget: (context, url, error) => Container(
-            color: AppColors.border,
+            color: AppColors.themed.border,
             child: Iconfont.buildIcon(
                 icon: Iconfont.person,
                 size: AppSizes.iconMedium,
-                color: AppColors.textHint),
+                color: AppColors.themed.textHint),
           ),
         ),
       ),
@@ -548,7 +547,7 @@ class BubbleMenuPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.surface
+      ..color = AppColors.themed.cardSurface
       ..style = PaintingStyle.fill;
 
     final path = Path();

@@ -26,7 +26,6 @@ dependencies:
 
   # 状态管理与依赖注入
   get: ^4.6.6 # GetX：状态管理、路由、依赖注入
-  get_it: ^8.0.3 # 服务定位器：依赖注入
 
   # 网络与通信
   dio: ^5.3.2 # HTTP 客户端：网络请求封装
@@ -35,6 +34,7 @@ dependencies:
 
   # 存储与持久化
   get_storage: ^2.1.1 # 轻量级键值存储：GetX 专用
+  flutter_dotenv: ^5.2.1 # 环境变量管理：.env 文件支持
   flutter_secure_storage: ^9.2.4 # 安全存储：敏感数据（如 Token）
   floor: ^1.5.0 # SQLite ORM：本地数据库
 
@@ -54,12 +54,13 @@ dependencies:
   workmanager: ^0.9.0+3 # 后台任务：定时同步
 
   # 工具与实用库
+  crypto: ^3.0.3 # MD5 签名：API 鉴权
   uuid: ^4.5.1 # UUID 生成：消息 ID
   flutter_timezone: ^4.1.1 # 时区处理：跨时区消息时间
   permission_handler: ^11.2.1 # 权限管理：相机/通知等
   logger: ^2.0.2+1  # 日志记录：调试输出
   fast_rsa: ^3.7.1 # RSA 加密：消息加密
-  mobile_scanner: ^4.0.1 # 二维码扫描：登录/添加好友
+  mobile_scanner: ^7.2.0 # 二维码扫描：登录/添加好友
   qr_flutter: ^4.1.0 # 二维码生成：分享
   webview_flutter: ^4.10.0 # WebView：嵌入网页
   url_launcher: ^6.3.2 # URL 启动：打开外部链接/App
@@ -92,11 +93,13 @@ flutter:
 
   # 静态资源配置
   assets:
-    - assets/audio/ # 音频资源：消息提示音
-    - assets/icons/ # 图标资源：自定义图标
-    - assets/data/ # 数据资源：默认配置/JSON
-    - assets/logo/  # 应用 Logo：启动图标等
-    - assets/fonts/ # 字体资源：自定义字体
+    - .env
+    - assets/audio/
+    - assets/icons/
+    - assets/data/
+    - assets/json/
+    - assets/logo/
+    - assets/fonts/
 
   # 自定义字体配置
   fonts:

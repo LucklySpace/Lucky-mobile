@@ -9,12 +9,12 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 关于页面
 class AboutPage extends StatelessWidget {
-  const AboutPage({super.key});
+  AboutPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: SafeArea(
         child: LayoutBuilder(
@@ -26,11 +26,11 @@ class AboutPage extends StatelessWidget {
                 child: IntrinsicHeight(
                   child: Column(
                     children: [
-                      const SizedBox(height: AppSizes.spacing20),
+                      SizedBox(height: AppSizes.spacing20),
                       // 应用信息卡片
                       _buildAppInfoCard(),
 
-                      // const SizedBox(height: AppSizes.spacing20),
+                      // SizedBox(height: AppSizes.spacing20),
 
                       // 产品信息
                       _buildSettingGroup('', [
@@ -39,7 +39,7 @@ class AboutPage extends StatelessWidget {
                       ]),
 
                       // 自动撑开中间剩余空间
-                      const Spacer(),
+                      Spacer(),
 
                       // 底部版权信息
                       Padding(
@@ -49,9 +49,9 @@ class AboutPage extends StatelessWidget {
                           child: Text(
                             '© ${DateTime.now().year} ${AppConfig.companyName}\nAll Rights Reserved',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: AppSizes.font12,
-                              color: AppColors.textHint,
+                              color: AppColors.themed.textHint,
                               height: 1.5,
                             ),
                           ),
@@ -82,7 +82,7 @@ class AboutPage extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
       padding: const EdgeInsets.all(AppSizes.spacing24),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.themed.cardSurface,
         borderRadius: BorderRadius.circular(AppSizes.radius12),
       ),
       child: Row(
@@ -102,7 +102,7 @@ class AboutPage extends StatelessWidget {
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(AppSizes.radius12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.chat_bubble,
                     size: AppSizes.spacing36,
                     color: AppColors.white,
@@ -111,7 +111,7 @@ class AboutPage extends StatelessWidget {
               },
             ),
           ),
-          const SizedBox(width: AppSizes.spacing16),
+          SizedBox(width: AppSizes.spacing16),
 
           // 应用信息
           Expanded(
@@ -120,17 +120,17 @@ class AboutPage extends StatelessWidget {
               children: [
                 Text(
                   AppConfig.appName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: AppSizes.font18,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: AppSizes.spacing4),
+                SizedBox(height: AppSizes.spacing4),
                 Text(
                   '版本 ${AppConfig.version}',
                   style: TextStyle(
                     fontSize: AppSizes.font14,
-                    color: AppColors.textHint,
+                    color: AppColors.themed.textHint,
                   ),
                 ),
               ],
@@ -156,7 +156,7 @@ class AboutPage extends StatelessWidget {
               title,
               style: TextStyle(
                 fontSize: AppSizes.font14,
-                color: AppColors.textHint,
+                color: AppColors.themed.textHint,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -164,7 +164,7 @@ class AboutPage extends StatelessWidget {
         Container(
           margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.themed.cardSurface,
             borderRadius: BorderRadius.circular(AppSizes.radius12),
           ),
           child: Column(
@@ -175,8 +175,8 @@ class AboutPage extends StatelessWidget {
                 children: [
                   child,
                   if (index < children.length - 1)
-                    const Divider(
-                        height: 1, indent: 20, color: AppColors.divider),
+                    Divider(
+                        height: 1, indent: 20, color: AppColors.themed.divider),
                 ],
               );
             }).toList(),
@@ -206,21 +206,21 @@ class AboutPage extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                    fontSize: AppSizes.font16, color: AppColors.textPrimary),
+                style: TextStyle(
+                    fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
               ),
             ),
             if (content.isNotEmpty)
               Text(
                 content,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: AppColors.themed.textSecondary,
                   fontSize: AppSizes.font14,
                 ),
               ),
-            const SizedBox(width: AppSizes.spacing4),
+            SizedBox(width: AppSizes.spacing4),
             Icon(Iconfont.fromName('right'),
-                size: 14, color: AppColors.textHint),
+                size: 14, color: AppColors.themed.textHint),
           ],
         ),
       ),
@@ -262,7 +262,7 @@ class AboutPage extends StatelessWidget {
               style: TextStyle(
                 fontSize: AppSizes.font14,
                 height: 1.8,
-                color: AppColors.textSecondary,
+                color: AppColors.themed.textSecondary,
               ),
             ),
           ],

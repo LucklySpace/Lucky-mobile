@@ -218,10 +218,17 @@ class WebSocketService extends GetxService {
     _socketStatus.value = SocketStatus.connecting;
 
     try {
-      // 创建WebSocket连接
-      _webSocket = WebSocketChannel.connect(_requestUrl!);
+      final protocol = this.serializationType == SerializationType.protobuf
+          ? 'proto'
+          : 'json';
 
-      Get.log('🔄 WebSocket开始连接: ${AppConfig.wsServer}');
+      // 创建 WebSocket 连接（subprotocol 须与 im-connect 的 protocol 配置一致）
+      _webSocket = WebSocketChannel.connect(
+        _requestUrl!,
+        protocols: [protocol],
+      );
+
+      Get.log('🔄 WebSocket 开始连接: ${AppConfig.wsServer} [$protocol]');
 
       // 监听消息流
       _streamSubscription = _webSocket!.stream.listen(
@@ -231,18 +238,22 @@ class WebSocketService extends GetxService {
         cancelOnError: false,
       );
 
-      // 连接成功
-      _socketStatus.value = SocketStatus.connected;
-      _reconnectAttempts = 0;
-      _isConnecting = false;
-
-      // 清理重连定时器
-      _cancelReconnectTimer();
-
-      Get.log('✅ WebSocket连接成功');
-
-      // 触发回调
-      onOpen?.call();
+      // 等待握手完成后再注册/心跳
+      _webSocket!.ready.then((_) {
+        _socketStatus.value = SocketStatus.connected;
+        _reconnectAttempts = 0;
+        _isConnecting = false;
+        _cancelReconnectTimer();
+        Get.log('✅ WebSocket 连接成功 [$protocol]');
+        onOpen?.call();
+      }).catchError((Object e, StackTrace stackTrace) {
+        Get.log('❌ WebSocket 握手失败: $e');
+        Get.log(stackTrace.toString());
+        _isConnecting = false;
+        _socketStatus.value = SocketStatus.failed;
+        onError?.call('握手失败: $e');
+        _scheduleReconnect();
+      });
     } catch (e, stackTrace) {
       Get.log('❌ WebSocket连接异常: $e');
       Get.log(stackTrace.toString());
@@ -281,8 +292,8 @@ class WebSocketService extends GetxService {
         onMessage?.call(latestMessage.value);
       } else if (data is List<int>) {
         final message = IMConnectMessage.fromBuffer(Uint8List.fromList(data));
-        latestMessage.value = message.toString();
-        onMessage?.call(message);
+        latestMessage.value = jsonEncode(message.toJson());
+        onMessage?.call(latestMessage.value);
       } else {
         Get.log('⚠️ Protobuf模式下收到非二进制数据: ${data.runtimeType}');
         latestMessage.value = data.toString();
@@ -387,19 +398,15 @@ class WebSocketService extends GetxService {
       final token = Get.find<UserController>().token.value;
 
       if (serializationType == SerializationType.protobuf) {
-        // Protobuf 序列化心跳
         final heartbeatMessage = IMConnectMessage(
           code: MessageType.heartBeat.code,
           token: token,
-          message: AppConstants.heartbeat,
         );
         sendMessage(heartbeatMessage.writeToBuffer());
       } else {
-        // JSON 序列化心跳
         final heartbeatMessage = {
           'code': MessageType.heartBeat.code,
           'token': token,
-          'data': AppConstants.heartbeat,
         };
         sendMessage(jsonEncode(heartbeatMessage));
       }
@@ -450,20 +457,16 @@ class WebSocketService extends GetxService {
 
     try {
       if (serializationType == SerializationType.protobuf) {
-        // Protobuf 序列化注册消息
         final registerMessage = IMConnectMessage(
           code: MessageType.register.code,
           token: token,
-          message: AppConstants.registrar,
           deviceType: AppConfig.deviceType,
         );
         sendMessage(registerMessage.writeToBuffer());
       } else {
-        // JSON 序列化注册消息
         final registerMessage = {
           'code': MessageType.register.code,
           'token': token,
-          'data': AppConstants.registrar,
           'deviceType': AppConfig.deviceType,
         };
         sendMessage(jsonEncode(registerMessage));

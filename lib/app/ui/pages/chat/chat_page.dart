@@ -12,12 +12,12 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 聊天主页面，显示会话列表并支持跳转到聊天详情
 class ChatPage extends GetView<ChatController> {
-  const ChatPage({super.key});
+  ChatPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(context),
       body: Obx(() => _buildChatList(context, controller.chatList)),
     );
@@ -26,7 +26,7 @@ class ChatPage extends GetView<ChatController> {
   /// 构建 AppBar，包含头像、用户名和操作按钮
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       automaticallyImplyLeading: false,
       title: GetX<UserController>(
@@ -41,11 +41,11 @@ class ChatPage extends GetView<ChatController> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildAvatar(avatarUrl),
-                const SizedBox(width: AppSizes.spacing12),
+                SizedBox(width: AppSizes.spacing12),
                 Text(
                   username,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: AppColors.themed.textPrimary,
                     fontSize: AppSizes.font18,
                     fontWeight: FontWeight.bold,
                   ),
@@ -57,11 +57,11 @@ class ChatPage extends GetView<ChatController> {
       ),
       actions: [
         IconButton(
-          icon: Icon(Iconfont.search, color: AppColors.textPrimary, size: 22),
+          icon: Icon(Iconfont.search, color: AppColors.themed.textPrimary, size: 22),
           onPressed: () => controller.openSearch(),
         ),
         _buildPopupMenuButton(context),
-        const SizedBox(width: AppSizes.spacing8),
+        SizedBox(width: AppSizes.spacing8),
       ],
     );
   }
@@ -77,21 +77,21 @@ class ChatPage extends GetView<ChatController> {
               height: 36,
               fit: BoxFit.cover,
               placeholder: (context, url) => Container(
-                color: AppColors.background,
+                color: AppColors.themed.pageBackground,
                 child:
-                    Icon(Iconfont.person, size: 20, color: AppColors.textHint),
+                    Icon(Iconfont.person, size: 20, color: AppColors.themed.textHint),
               ),
               errorWidget: (context, url, error) => Container(
-                color: AppColors.background,
+                color: AppColors.themed.pageBackground,
                 child:
-                    Icon(Iconfont.person, size: 20, color: AppColors.textHint),
+                    Icon(Iconfont.person, size: 20, color: AppColors.themed.textHint),
               ),
             )
           : Container(
               width: 36,
               height: 36,
-              color: AppColors.background,
-              child: Icon(Iconfont.person, size: 20, color: AppColors.textHint),
+              color: AppColors.themed.pageBackground,
+              child: Icon(Iconfont.person, size: 20, color: AppColors.themed.textHint),
             ),
     );
   }
@@ -99,7 +99,7 @@ class ChatPage extends GetView<ChatController> {
   /// 构建弹出菜单按钮
   Widget _buildPopupMenuButton(BuildContext context) {
     return PopupMenuButton<String>(
-      icon: Icon(Iconfont.add, color: AppColors.textPrimary, size: 26),
+      icon: Icon(Iconfont.add, color: AppColors.themed.textPrimary, size: 26),
       tooltip: '更多操作',
       elevation: 3,
       position: PopupMenuPosition.under,
@@ -123,9 +123,9 @@ class ChatPage extends GetView<ChatController> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 20, color: AppColors.textPrimary),
-          const SizedBox(width: AppSizes.spacing12),
-          Text(text, style: const TextStyle(fontSize: AppSizes.font15)),
+          Icon(icon, size: 20, color: AppColors.themed.textPrimary),
+          SizedBox(width: AppSizes.spacing12),
+          Text(text, style: TextStyle(fontSize: AppSizes.font15)),
         ],
       ),
     );
@@ -140,17 +140,21 @@ class ChatPage extends GetView<ChatController> {
     return ListView.separated(
       physics: const BouncingScrollPhysics(),
       itemCount: chatList.length,
-      separatorBuilder: (context, index) => const Divider(
+      separatorBuilder: (context, index) => Divider(
         height: 1,
         indent: 72,
-        color: AppColors.divider,
+        color: AppColors.themed.divider,
       ),
       itemBuilder: (context, index) {
         final chat = chatList[index];
+        final isPinned = chat.isTop == 1;
+        final colors = AppColors.themed;
         return InkWell(
           onTap: () => controller.changeCurrentChat(chat),
           child: Container(
-            color: AppColors.surface,
+            color: isPinned
+                ? ChatItem.pinnedListTileColor(colors)
+                : colors.cardSurface,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSizes.spacing12,
               vertical: AppSizes.spacing4,
@@ -169,13 +173,13 @@ class ChatPage extends GetView<ChatController> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('liaotian'),
-              size: 80, color: AppColors.textHint.withOpacity(0.3)),
-          const SizedBox(height: AppSizes.spacing16),
-          const Text(
+              size: 80, color: AppColors.themed.textHint.withOpacity(0.3)),
+          SizedBox(height: AppSizes.spacing16),
+          Text(
             '暂无聊天记录',
             style: TextStyle(
               fontSize: AppSizes.font16,
-              color: AppColors.textHint,
+              color: AppColors.themed.textHint,
             ),
           ),
         ],

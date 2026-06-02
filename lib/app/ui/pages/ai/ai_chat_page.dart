@@ -4,7 +4,7 @@ import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 
 class AIChatPage extends StatelessWidget {
-  const AIChatPage({super.key});
+  AIChatPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -29,15 +29,15 @@ class AIChatPage extends StatelessWidget {
             padding: const EdgeInsets.all(AppSizes.spacing8),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: '输入你的消息...',
                       border: OutlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(color: AppColors.themed.border),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(color: AppColors.themed.border),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderSide: BorderSide(color: AppColors.primary),
@@ -46,7 +46,7 @@ class AIChatPage extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.send, color: AppColors.primary),
+                  icon: Icon(Icons.send, color: AppColors.primary),
                   onPressed: () {
                     // 发送消息的逻辑
                   },

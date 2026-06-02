@@ -14,7 +14,7 @@ class LongPressMenu extends StatefulWidget {
   final Offset offset; // 全局偏移 (dx, dy)
   final double maxMenuWidth;
 
-  const LongPressMenu({
+  LongPressMenu({
     Key? key,
     required this.child,
     required this.items,
@@ -125,7 +125,7 @@ class _LongPressMenuState extends State<LongPressMenu>
   }
 
   Widget _buildMenuContainer(double width) {
-    final bg = widget.backgroundColor ?? AppColors.surface;
+    final bg = widget.backgroundColor ?? AppColors.themed.cardSurface;
     final shape = widget.shape ??
         RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppSizes.radius8));
@@ -161,14 +161,14 @@ class _LongPressMenuState extends State<LongPressMenu>
                     if (it.icon != null) ...[
                       Icon(it.icon,
                           size: AppSizes.iconSmall,
-                          color: AppColors.textPrimary),
-                      const SizedBox(width: AppSizes.spacing12),
+                          color: AppColors.themed.textPrimary),
+                      SizedBox(width: AppSizes.spacing12),
                     ],
                     Expanded(
                         child: Text(it.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: AppSizes.font16,
-                                color: AppColors.textPrimary))),
+                                color: AppColors.themed.textPrimary))),
                   ],
                 ),
               ),
@@ -227,5 +227,5 @@ class MenuItem {
   final String title;
   final VoidCallback? onTap;
 
-  const MenuItem({this.icon, required this.title, this.onTap});
+  MenuItem({this.icon, required this.title, this.onTap});
 }

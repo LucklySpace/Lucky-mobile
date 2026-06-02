@@ -14,6 +14,18 @@ abstract class SingleMessageDao {
   @insert
   Future<void> insertMessage(SingleMessage message);
 
+  @Insert(onConflict: OnConflictStrategy.replace)
+  Future<void> upsertMessage(SingleMessage message);
+
+  @Query('DELETE FROM single_message WHERE messageId = :messageId')
+  Future<void> deleteByMessageId(String messageId);
+
+  @Query('''
+    SELECT COALESCE(MAX(sequence), 0) FROM single_message
+    WHERE ((fromId = :fromId AND toId = :toId) OR (fromId = :toId AND toId = :fromId))
+  ''')
+  Future<int> getMaxSequence(String fromId, String toId);
+
   @Query('''
     SELECT * FROM single_message 
     WHERE ((fromId = :fromId AND toId = :toId) OR (fromId = :toId AND toId = :fromId))
@@ -38,6 +50,12 @@ abstract class SingleMessageDao {
     ORDER BY messageTime DESC
   ''')
   Future<List<SingleMessage>> searchMessages(String keyword, String userId);
+
+  @Query('''
+    DELETE FROM single_message
+    WHERE ((fromId = :fromId AND toId = :toId) OR (fromId = :toId AND toId = :fromId))
+  ''')
+  Future<void> deleteMessagesByChat(String fromId, String toId);
 }
 
 // @Insert(onConflict: OnConflictStrategy.replace)

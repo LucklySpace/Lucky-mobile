@@ -1,21 +1,22 @@
 import 'dart:convert';
 
+import 'package:flutter_im/app/core/auth/session_user_mixin.dart';
 import 'package:flutter_im/app/core/base/base_controller.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
 
 import '../models/wallet_model.dart';
-import 'user_controller.dart';
 
 /// 钱包控制器
-class WalletController extends BaseController {
+class WalletController extends BaseController with SessionUserMixin {
   // ==================== 常量定义 ====================
   static const String _walletKeyPrefix = 'wallet_info_';
   static const int _decimalPlaces = 8;
 
   // ==================== 依赖注入 ====================
-  final UserController _userController = Get.find<UserController>();
   final _secureStorage = const FlutterSecureStorage();
+
+  AuthEventSubscription? _authSubscription;
 
   // ==================== 响应式状态 ====================
   final Rx<WalletVo?> wallet = Rx<WalletVo?>(null);
@@ -27,16 +28,35 @@ class WalletController extends BaseController {
   @override
   void onInit() {
     super.onInit();
-    if (_userController.userId.isNotEmpty) {
-      loadWalletData();
-    }
     fetchFeeInfo();
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
+    _authSubscription = bindAuthEvents(
+      onSessionReady: (_) => loadWalletData(),
+      onSessionCleared: _resetWalletState,
+    );
+  }
+
+  @override
+  void onClose() {
+    _authSubscription?.cancel();
+    super.onClose();
+  }
+
+  void _resetWalletState() {
+    wallet.value = null;
+    transactions.clear();
+    feeInfo.value = null;
+    estimatedFee.value = '0.00000000';
   }
 
   // ==================== 钱包数据管理 ====================
 
   Future<void> loadWalletData() async {
-    if (_userController.userId.isEmpty) return;
+    if (!ensureLoggedIn(showMessage: false)) return;
     if (wallet.value == null) isLoading.value = true;
 
     await _loadWalletFromCache();
@@ -55,7 +75,7 @@ class WalletController extends BaseController {
 
   Future<void> fetchWalletInfo() async {
     final response =
-        await apiService.getWalletByUser(_userController.userId.value);
+        await apiService.getWalletByUser(userId.value);
     handleApiResponse(response, onSuccess: (data) async {
       wallet.value = data;
       await _saveWalletToCache();
@@ -175,28 +195,34 @@ class WalletController extends BaseController {
 
   Future<void> _loadWalletFromCache() async {
     try {
-      final key = '$_walletKeyPrefix${_userController.userId.value}';
+      final key = '$_walletKeyPrefix${userId.value}';
       final cachedJson = await _secureStorage.read(key: key);
       if (cachedJson != null) {
         wallet.value = WalletVo.fromJson(jsonDecode(cachedJson));
       }
-    } catch (e) {}
+    } catch (e) {
+      Get.log('⚠️ 加载钱包缓存失败: $e');
+    }
   }
 
   Future<void> _saveWalletToCache() async {
     if (wallet.value == null) return;
     try {
-      final key = '$_walletKeyPrefix${_userController.userId.value}';
+      final key = '$_walletKeyPrefix${userId.value}';
       final json = jsonEncode(wallet.value!.toJson());
       await _secureStorage.write(key: key, value: json);
-    } catch (e) {}
+    } catch (e) {
+      Get.log('⚠️ 保存钱包缓存失败: $e');
+    }
   }
 
   Future<void> clearWalletCache() async {
     try {
-      final key = '$_walletKeyPrefix${_userController.userId.value}';
+      final key = '$_walletKeyPrefix${userId.value}';
       await _secureStorage.delete(key: key);
-    } catch (e) {}
+    } catch (e) {
+      Get.log('⚠️ 清除钱包缓存失败: $e');
+    }
   }
 
   // ==================== 便捷方法 ====================
@@ -218,15 +244,54 @@ class WalletController extends BaseController {
 
   bool get hasWallet => wallet.value != null;
 
-  void openTransactionDetail(TransactionVo tx) {}
+  // ==================== 页面导航（由 UI 层调用） ====================
 
-  void openReceivePage() {}
+  void openTransactionDetail(TransactionVo tx) {
+    // TODO: 导航到交易详情页
+  }
 
-  void openTransferPage() {}
+  void openReceivePage() {
+    // TODO: 导航到收款页
+  }
 
-  Future<void> pay({required String toAddress, required String amount}) async {}
+  void openTransferPage() {
+    // TODO: 导航到转账页
+  }
 
-  Future confirmTransaction(String txId) async {}
+  /// 发起支付（从钱包页面调用）
+  Future<void> pay({required String toAddress, required String amount}) async {
+    await transfer(toAddress: toAddress, amount: amount);
+  }
 
-  Future returnTransaction(String txId) async {}
+  /// 确认收款，返回是否成功
+  Future<bool> confirmTransaction(String txId) async {
+    if (wallet.value == null) return false;
+    final response = await apiService.confirmPayment({
+      'txId': txId,
+      'receiverAddress': wallet.value!.address,
+    });
+    var success = false;
+    handleApiResponse(response, onSuccess: (_) async {
+      success = true;
+      showSuccess('确认收款成功');
+      await fetchTransactions(page: 0);
+    });
+    return success;
+  }
+
+  /// 退回转账，返回是否成功
+  Future<bool> returnTransaction(String txId) async {
+    if (wallet.value == null) return false;
+    final response = await apiService.returnPayment({
+      'txId': txId,
+      'receiverAddress': wallet.value!.address,
+    });
+    var success = false;
+    handleApiResponse(response, onSuccess: (_) async {
+      success = true;
+      showSuccess('转账已退回');
+      await fetchTransactions(page: 0);
+    });
+    return success;
+  }
 }

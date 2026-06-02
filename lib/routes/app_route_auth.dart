@@ -9,15 +9,12 @@ class RouteAuthMiddleware extends GetMiddleware {
   @override
   //需要实现系统的该方法
   RouteSettings? redirect(String? route) {
-    UserController userController = Get.find<UserController>();
-    String token = userController.token.value;
-    //根据条件进行判断,满足条件进行跳转,否则不进行跳转（return null）
-
-    if (token.isNotEmpty && token != '') {
-      return null; // 表示跳转到目标路由
+    final userController = Get.find<UserController>();
+    if (userController.isLoggedIn || UserController.hasPersistedSession) {
+      return null;
     }
 
-    Get.log('❌  token is empty,goto login: $token');
-    return RouteSettings(name: Routes.LOGIN); // 同时传参
+    Get.log('❌ 未登录，跳转登录页');
+    return const RouteSettings(name: Routes.LOGIN);
   }
 }

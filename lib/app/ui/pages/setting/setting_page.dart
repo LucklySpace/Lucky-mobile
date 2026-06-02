@@ -13,22 +13,22 @@ import '../../widgets/icon/icon_font.dart';
 /// - 统一的图标与列表样式
 /// - 简洁大方的布局
 class SettingPage extends StatelessWidget {
-  const SettingPage({super.key});
+  SettingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
         physics: const BouncingScrollPhysics(),
         children: [
-          const SizedBox(height: AppSizes.spacing12),
+          SizedBox(height: AppSizes.spacing12),
 
           // 设置项分组
           ..._buildSettingGroups(),
 
-          const SizedBox(height: AppSizes.spacing32),
+          SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -39,11 +39,11 @@ class SettingPage extends StatelessWidget {
     return AppBar(
       title: const Text('设置'),
       centerTitle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary, size: 20),
+        icon: Icon(Icons.arrow_back_ios_new,
+            color: AppColors.themed.textPrimary, size: 20),
         onPressed: () => Get.back(),
       ),
     );
@@ -99,15 +99,15 @@ class SettingPage extends StatelessWidget {
               AppSizes.spacing16, AppSizes.spacing20, AppSizes.spacing8),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font13,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
         ),
         Container(
-          color: AppColors.surface,
+          color: AppColors.themed.cardSurface,
           child: Column(
             children: items.asMap().entries.map((entry) {
               final index = entry.key;
@@ -116,8 +116,8 @@ class SettingPage extends StatelessWidget {
                 children: [
                   _buildSettingTile(item),
                   if (index < items.length - 1)
-                    const Divider(
-                        height: 1, indent: 20, color: AppColors.divider),
+                    Divider(
+                        height: 1, indent: 20, color: AppColors.themed.divider),
                 ],
               );
             }).toList(),
@@ -139,14 +139,14 @@ class SettingPage extends StatelessWidget {
             Expanded(
               child: Text(
                 item.title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: AppSizes.font16,
-                  color: AppColors.textPrimary,
+                  color: AppColors.themed.textPrimary,
                 ),
               ),
             ),
             Icon(Iconfont.fromName('right'),
-                size: 14, color: AppColors.textHint),
+                size: 14, color: AppColors.themed.textHint),
           ],
         ),
       ),

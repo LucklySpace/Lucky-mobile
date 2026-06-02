@@ -1,11 +1,19 @@
+import 'dart:io';
+
 import 'package:get/get.dart';
 
+import '../../core/auth/session_user_mixin.dart';
+import '../../../config/backend_reachability.dart';
 import '../../../constants/app_message.dart';
+import '../../../constants/group_operation_type.dart';
 import '../../../routes/app_routes.dart';
 import '../../models/chats.dart';
 import '../../models/friend.dart';
 import '../../models/group_member.dart';
 import '../../models/message_receive.dart';
+import '../../services/group_operation_handler.dart';
+import '../../services/message_action_handler.dart';
+import '../../services/message_normalizer.dart';
 import '../../services/notification_service.dart';
 import 'chat_base_controller.dart';
 import 'chat_group_controller.dart';
@@ -62,10 +70,6 @@ class ChatCoordinatorController extends ChatBaseController {
   /// 当前会话（代理到session）
   Rx<Chats?> get currentChat => session.currentChat;
 
-  /// 加载状态（聚合所有子控制器的状态）
-  RxBool get isLoading =>
-      RxBool(session.isLoading.value || message.isSyncing.value);
-
   /// 加载更多状态（代理到message）
   RxBool get isLoadingMore => message.isLoadingMore;
 
@@ -74,6 +78,11 @@ class ChatCoordinatorController extends ChatBaseController {
 
   /// 分页大小（代理到message）
   int get pageSize => message.pageSize;
+
+  DateTime? _lastSyncAt;
+  bool _syncInFlight = false;
+
+  AuthEventSubscription? _authSubscription;
 
   // ==================== 生命周期 ====================
 
@@ -91,13 +100,18 @@ class ChatCoordinatorController extends ChatBaseController {
   }
 
   @override
-  void onClose() {
-    // 清理子控制器
-    session.onClose();
-    message.onClose();
-    group.onClose();
-    video.onClose();
+  void onReady() {
+    super.onReady();
+    _authSubscription = bindAuthEvents(onSessionCleared: resetOnLogout);
+  }
 
+  @override
+  void onClose() {
+    _authSubscription?.cancel();
+    Get.delete<ChatSessionController>(tag: 'chat_session');
+    Get.delete<ChatMessageController>(tag: 'chat_message');
+    Get.delete<ChatGroupController>(tag: 'chat_group');
+    Get.delete<ChatVideoController>(tag: 'chat_video');
     super.onClose();
     Get.log('✅ ChatCoordinator 已清理');
   }
@@ -106,21 +120,10 @@ class ChatCoordinatorController extends ChatBaseController {
 
   /// 初始化子控制器
   void _initControllers() {
-    // 会话控制器
-    session = ChatSessionController();
-    session.onInit();
-
-    // 消息控制器
-    message = ChatMessageController();
-    message.onInit();
-
-    // 群组控制器
-    group = ChatGroupController();
-    group.onInit();
-
-    // 视频控制器
-    video = ChatVideoController();
-    video.onInit();
+    session = Get.put(ChatSessionController(), tag: 'chat_session');
+    message = Get.put(ChatMessageController(), tag: 'chat_message');
+    group = Get.put(ChatGroupController(), tag: 'chat_group');
+    video = Get.put(ChatVideoController(), tag: 'chat_video');
   }
 
   /// 建立子控制器之间的连接
@@ -129,40 +132,33 @@ class ChatCoordinatorController extends ChatBaseController {
   void _setupConnections() {
     // 当会话切换时，通知消息控制器加载消息
     session.onChatChanged = (Chats chat) async {
-      await message.loadMessages(chat);
-
-      // 进入聊天时，清理该会话的通知
-      Get.find<LocalNotificationService>().cancelChatNotifications(chat.chatId);
-
-      // 如果是群聊，加载群成员
+      // 群聊先拉成员，避免消息列表先渲染成「未知用户」
       if (chat.chatType == MessageType.groupMessage.code) {
         await group.getGroupMembers(chat.toId);
       }
+
+      await message.loadMessages(chat);
+
+      Get.find<LocalNotificationService>().cancelChatNotifications(chat.chatId);
     };
 
-    // 当消息创建时，通知会话控制器更新
-    message.onMessageCreated =
-        (IMessage msg, String targetId, bool isMe) async {
-      await session.handleCreateOrUpdateChat(msg, targetId, isMe);
-    };
+    message.onIngest = (IMessage raw, {Chats? chatHint, bool fromHistorySync = false}) =>
+        ingestMessage(raw, chatHint: chatHint, fromHistorySync: fromHistorySync);
 
     // 当会话需要添加消息时，调用消息控制器
     session.onMessageReceived = (IMessage dto, Chats chat) async {
       await message.addMessageToList(dto, chat);
 
-      // --- 消息通知逻辑 ---
-      final isMe = dto.fromId.toString() == userId.value;
+      final isMe = MessageNormalizer.isFromUser(dto, userId.value);
       final isCurrentChat = session.currentChat.value?.chatId == chat.chatId;
 
-      // 只有不是自己发送的消息，且不在当前聊天界面时，才触发通知
       if (!isMe && !isCurrentChat) {
-        // 检查会话是否免打扰 (isMute)
         if (chat.isMute == 1) return;
 
         Get.find<LocalNotificationService>().showMessageNotification(
           chatId: chat.chatId,
           senderName: chat.name,
-          content: Chats.toChatMessage(dto),
+          content: MessageNormalizer.previewText(dto),
         );
       }
     };
@@ -186,13 +182,47 @@ class ChatCoordinatorController extends ChatBaseController {
   /// 删除会话
   Future<void> removeChat(Chats chat) => session.removeChat(chat);
 
-  /// 创建或更新会话
-  Future<void> handleCreateOrUpdateChat(
-    IMessage dto,
-    String targetId,
-    bool isMe,
-  ) =>
-      session.handleCreateOrUpdateChat(dto, targetId, isMe);
+  /// 统一消息入口：WS / 发送回包 / 历史同步
+  Future<void> ingestMessage(
+    IMessage raw, {
+    Chats? chatHint,
+    bool fromHistorySync = false,
+  }) async {
+    var targetId = MessageNormalizer.resolveTargetId(raw, userId.value);
+
+    // HTTP 发送回包或 WS 载荷缺 toId 时，用当前打开的会话补全路由
+    if ((targetId == null ||
+            targetId.isEmpty ||
+            MessageNormalizer.isSameUser(targetId, userId.value)) &&
+        chatHint != null &&
+        chatHint.toId.isNotEmpty &&
+        !MessageNormalizer.isSameUser(chatHint.toId, userId.value)) {
+      targetId = chatHint.toId;
+    }
+
+    if (targetId == null ||
+        targetId.isEmpty ||
+        MessageNormalizer.isSameUser(targetId, userId.value)) {
+      Get.log(
+        '⚠️ 忽略无效路由(to self): messageId=${raw.messageId}, from=${raw.fromId}, to=${raw.toId}',
+      );
+      return;
+    }
+
+    final chat = chatHint ??
+        await session.findChatByTargetId(targetId, raw.messageType);
+    final normalized = chat != null
+        ? MessageNormalizer.enrichWithChat(raw, chat, userId.value)
+        : raw;
+    final isMe = MessageNormalizer.isFromUser(normalized, userId.value);
+
+    await session.handleCreateOrUpdateChat(
+      normalized,
+      targetId,
+      isMe,
+      fromHistorySync: fromHistorySync,
+    );
+  }
 
   // ==================== 消息管理（代理到message） ====================
 
@@ -203,12 +233,58 @@ class ChatCoordinatorController extends ChatBaseController {
   /// 发送消息
   Future<void> sendMessage(String text) => message.sendTextMessage(text);
 
-  /// 撤回消息
-  Future<void> recallMessage(String messageId, int messageType) =>
-      message.recallMessage(messageId, messageType);
+  /// 发送图片
+  Future<void> sendImageMessage(File file) => message.sendImageMessage(file);
 
-  /// 同步消息
-  Future<void> fetchMessages() => message.syncMessages();
+  /// 撤回消息
+  Future<void> recallMessage(IMessage message) =>
+      this.message.recallMessage(message);
+
+  /// 更新会话设置
+  Future<bool> updateChatSettings(
+    Chats chat, {
+    bool? isMute,
+    bool? isTop,
+  }) =>
+      session.updateChatSettings(chat, isMute: isMute, isTop: isTop);
+
+  /// 清空聊天记录
+  Future<bool> clearChatHistory(Chats chat) async {
+    final ok = await session.clearChatHistory(chat);
+    if (ok) {
+      message.resetOpenChatAfterClear(chat);
+    }
+    return ok;
+  }
+
+  /// 打开群聊
+  Future<void> openGroupChat(String groupId, {String? name, String? avatar}) =>
+      session.openGroupChat(groupId, name: name, avatar: avatar);
+
+  /// 同步消息与会话（防抖 + 顺序：会话 → 消息）
+  Future<void> fetchMessages() async {
+    if (_syncInFlight) return;
+
+    final now = DateTime.now();
+    if (_lastSyncAt != null &&
+        now.difference(_lastSyncAt!) < const Duration(seconds: 3)) {
+      return;
+    }
+
+    _syncInFlight = true;
+    try {
+      final unreachable = await BackendReachability.unreachableMessage();
+      if (unreachable != null) {
+        Get.log('⚠️ 同步跳过: $unreachable');
+        return;
+      }
+      await session.syncFromServer();
+      await message.syncMessages();
+      _lastSyncAt = DateTime.now();
+    } finally {
+      _syncInFlight = false;
+    }
+  }
 
   /// 预览图片
   void previewImage(String currentUrl) => message.previewImage(currentUrl);
@@ -226,9 +302,20 @@ class ChatCoordinatorController extends ChatBaseController {
   GroupMember? getGroupMember(String groupId, String userId) =>
       group.getGroupMember(groupId, userId);
 
+  /// 群消息发送者展示（昵称 + 头像 URL）
+  GroupSenderDisplay resolveGroupMessageSender({
+    required String groupId,
+    required String senderId,
+  }) =>
+      group.resolveSenderDisplay(groupId, senderId);
+
   /// 加载群成员
   Future<void> fetchGroupMembers(String groupId) =>
       group.fetchGroupMembers(groupId);
+
+  /// 创建群聊
+  Future<bool> createGroup(String groupName, List<String> memberIds) =>
+      group.createGroup(groupName, memberIds);
 
   // ==================== 视频通话（代理到video） ====================
 
@@ -239,13 +326,57 @@ class ChatCoordinatorController extends ChatBaseController {
   Future<void> handleCallMessage(MessageVideoCallDto dto) =>
       video.handleCallMessage(dto);
 
+  /// WS 1006：远程撤回
+  Future<void> handleMessageOperation(dynamic data) async {
+    final recalledId = MessageActionHandler.parseRecalledMessageId(data);
+    if (recalledId == null || recalledId.isEmpty) return;
+
+    await message.applyRemoteRecall(recalledId);
+  }
+
+  /// WS 1005：群组操作
+  Future<void> handleGroupOperation(dynamic data) async {
+    GroupOperationHandler.apply(data);
+
+    if (data is! Map) return;
+    final bodyRaw = data['messageBody'];
+    if (bodyRaw is! Map) return;
+
+    final body = GroupOperationMessageBody.fromJson(
+      Map<String, dynamic>.from(bodyRaw),
+    );
+    final targetId = body.targetUserId ?? '';
+    final groupId = body.groupId;
+
+    if (body.operationType == GroupOperationType.kickFromGroup &&
+        targetId == userId.value) {
+      final chat = await session.findChatByTargetId(
+        groupId,
+        MessageType.groupMessage.code,
+      );
+      if (chat != null) {
+        await session.removeChat(chat);
+      }
+    }
+
+    if (body.operationType == GroupOperationType.removeGroup) {
+      final chat = await session.findChatByTargetId(
+        groupId,
+        MessageType.groupMessage.code,
+      );
+      if (chat != null) {
+        await session.removeChat(chat);
+      }
+    }
+  }
+
   // ==================== 页面交互 ====================
 
   /// 处理菜单选择
   void onMenuSelected(String value) {
     switch (value) {
       case 'create_group':
-        Get.snackbar('提示', '创建群聊功能待实现');
+        Get.toNamed('${Routes.HOME}${Routes.CREATE_GROUP}');
         break;
       case 'scan':
         openScan();
@@ -260,5 +391,13 @@ class ChatCoordinatorController extends ChatBaseController {
   Future<void> changeCurrentChat(Chats chat) async {
     setCurrentChat(chat);
     Get.toNamed('${Routes.HOME}${Routes.MESSAGE}');
+  }
+
+  /// 登出时清空内存状态，避免切换账号后展示旧数据
+  void resetOnLogout() {
+    session.chatList.clear();
+    session.currentChat.value = null;
+    message.clear();
+    group.groupMembers.clear();
   }
 }

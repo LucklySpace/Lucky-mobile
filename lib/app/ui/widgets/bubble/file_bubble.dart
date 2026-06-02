@@ -22,11 +22,11 @@ class FileBubble extends StatelessWidget {
   static const _avatarSize = AppSizes.spacing40; // 头像尺寸
   static const _avatarBorderRadius = AppSizes.radius8; // 头像圆角
   static const _iconSize = AppSizes.iconLarge; // 文件图标尺寸
-  static const _nameStyle = TextStyle(
+  static final _nameStyle = TextStyle(
       fontSize: AppSizes.font14, fontWeight: FontWeight.w500); // 文件名样式
-  static const _sizeStyle = TextStyle(
-      fontSize: AppSizes.font12, color: AppColors.textSecondary); // 文件大小样式
-  static const _nameTextStyle = TextStyle(
+  static final _sizeStyle = TextStyle(
+      fontSize: AppSizes.font12, color: AppColors.themed.textSecondary); // 文件大小样式
+  static final _nameTextStyle = TextStyle(
       fontSize: AppSizes.font12, fontWeight: FontWeight.w500); // 用户名样式
   static const _spacing = AppSizes.spacing8; // 水平间距
   static const _verticalSpacing = AppSizes.spacing4; // 垂直间距
@@ -36,7 +36,7 @@ class FileBubble extends StatelessWidget {
   final String name; // 用户名称
   final String avatar; // 用户头像 URL
 
-  const FileBubble({
+  FileBubble({
     super.key,
     required this.message,
     required this.isMe,
@@ -63,10 +63,10 @@ class FileBubble extends StatelessWidget {
         children: [
           if (!isMe) ...[
             _buildAvatar(context),
-            const SizedBox(width: _spacing)
+            SizedBox(width: _spacing)
           ],
           Flexible(child: _buildBubbleContent(context, fileBody)),
-          if (isMe) ...[const SizedBox(width: _spacing), _buildAvatar(context)],
+          if (isMe) ...[SizedBox(width: _spacing), _buildAvatar(context)],
         ],
       ),
     );
@@ -89,20 +89,20 @@ class FileBubble extends StatelessWidget {
           height: _avatarSize,
           fit: BoxFit.cover,
           placeholder: (context, url) => Container(
-            color: AppColors.border,
+            color: AppColors.themed.border,
             child: Iconfont.buildIcon(
                 icon: Iconfont.person,
                 size: AppSizes.iconMedium,
-                color: AppColors.textHint),
+                color: AppColors.themed.textHint),
           ),
           errorWidget: (context, url, error) {
             debugPrint('加载头像失败: $error');
             return Container(
-              color: AppColors.border,
+              color: AppColors.themed.border,
               child: Iconfont.buildIcon(
                   icon: Iconfont.person,
                   size: AppSizes.iconMedium,
-                  color: AppColors.textHint),
+                  color: AppColors.themed.textHint),
             );
           },
         ),
@@ -120,12 +120,12 @@ class FileBubble extends StatelessWidget {
         Text(
           name,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: AppColors.themed.textSecondary,
                     fontWeight: FontWeight.w500,
                   ) ??
               _nameTextStyle,
         ),
-        const SizedBox(height: _verticalSpacing),
+        SizedBox(height: _verticalSpacing),
 
         /// 文件气泡
         GestureDetector(
@@ -134,7 +134,7 @@ class FileBubble extends StatelessWidget {
             padding: _bubblePadding,
             decoration: BoxDecoration(
               color:
-                  isMe ? AppColors.primary.withOpacity(0.1) : AppColors.surface,
+                  isMe ? AppColors.primary.withOpacity(0.1) : AppColors.themed.cardSurface,
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(AppSizes.radius16),
                 topRight: const Radius.circular(AppSizes.radius16),
@@ -151,9 +151,9 @@ class FileBubble extends StatelessWidget {
                 Iconfont.buildIcon(
                   icon: _getFileIcon(fileBody.suffix ?? ''),
                   size: _iconSize,
-                  color: isMe ? AppColors.primary : AppColors.textPrimary,
+                  color: isMe ? AppColors.primary : AppColors.themed.textPrimary,
                 ),
-                const SizedBox(width: _spacing),
+                SizedBox(width: _spacing),
 
                 /// 文件信息
                 Expanded(
@@ -170,13 +170,13 @@ class FileBubble extends StatelessWidget {
                                 ?.copyWith(fontWeight: FontWeight.w500) ??
                             _nameStyle,
                       ),
-                      const SizedBox(height: AppSizes.spacing2),
+                      SizedBox(height: AppSizes.spacing2),
                       Text(
                         _formatFileSize(fileBody.size ?? 0),
                         style: Theme.of(context)
                                 .textTheme
                                 .bodySmall
-                                ?.copyWith(color: AppColors.textSecondary) ??
+                                ?.copyWith(color: AppColors.themed.textSecondary) ??
                             _sizeStyle,
                       ),
                     ],

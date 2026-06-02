@@ -50,7 +50,7 @@ class CustomBadge extends StatefulWidget {
   /// 徽章与子元素的间隔（若 child 为空不生效）
   final double gap;
 
-  const CustomBadge({
+  CustomBadge({
     Key? key,
     this.child,
     this.status,
@@ -118,7 +118,7 @@ class _BadgeState extends State<CustomBadge>
           return AppColors.warning;
         case BadgeStatus.normal:
         default:
-          return AppColors.textHint;
+          return AppColors.themed.textHint;
       }
     }
     return widget.color ?? AppColors.error; // 默认红色
@@ -161,7 +161,7 @@ class _BadgeState extends State<CustomBadge>
                 text,
                 style: TextStyle(
                     fontSize: AppSizes.font14,
-                    color: widget.color ?? AppColors.textPrimary),
+                    color: widget.color ?? AppColors.themed.textPrimary),
               ),
           ],
         );
@@ -203,7 +203,7 @@ class _BadgeState extends State<CustomBadge>
           child: Text(
             content,
             style: widget.countTextStyle ??
-                const TextStyle(
+                TextStyle(
                     color: AppColors.textWhite,
                     fontSize: AppSizes.font10,
                     fontWeight: FontWeight.w600),

@@ -7,17 +7,17 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 账号与安全页面
 class SecuritySettingPage extends StatelessWidget {
-  const SecuritySettingPage({super.key});
+  SecuritySettingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
         physics: const BouncingScrollPhysics(),
         children: [
-          const SizedBox(height: AppSizes.spacing12),
+          SizedBox(height: AppSizes.spacing12),
 
           // 账号安全
           _buildSection('账号安全', [
@@ -45,7 +45,7 @@ class SecuritySettingPage extends StatelessWidget {
             _buildBlackListTile(),
           ]),
 
-          const SizedBox(height: AppSizes.spacing32),
+          SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -55,11 +55,11 @@ class SecuritySettingPage extends StatelessWidget {
     return AppBar(
       title: const Text('账号与安全'),
       centerTitle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary, size: 20),
+        icon: Icon(Icons.arrow_back_ios_new,
+            color: AppColors.themed.textPrimary, size: 20),
         onPressed: () => Get.back(),
       ),
     );
@@ -75,9 +75,9 @@ class SecuritySettingPage extends StatelessWidget {
               AppSizes.spacing16, AppSizes.spacing20, AppSizes.spacing8),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font13,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -85,7 +85,7 @@ class SecuritySettingPage extends StatelessWidget {
         Container(
           margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.themed.cardSurface,
             borderRadius: BorderRadius.circular(AppSizes.radius12),
           ),
           child: Column(
@@ -94,8 +94,8 @@ class SecuritySettingPage extends StatelessWidget {
                 children: [
                   entry.value,
                   if (entry.key < children.length - 1)
-                    const Divider(
-                        height: 1, indent: 20, color: AppColors.divider),
+                    Divider(
+                        height: 1, indent: 20, color: AppColors.themed.divider),
                 ],
               );
             }).toList(),
@@ -111,8 +111,8 @@ class SecuritySettingPage extends StatelessWidget {
       onTap: () {
         Get.snackbar('提示', '功能开发中',
             snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: AppColors.surface.withOpacity(0.9),
-            colorText: AppColors.textPrimary);
+            backgroundColor: AppColors.themed.cardSurface.withOpacity(0.9),
+            colorText: AppColors.themed.textPrimary);
       },
       borderRadius: BorderRadius.circular(AppSizes.radius12),
       child: Container(
@@ -123,12 +123,12 @@ class SecuritySettingPage extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                    fontSize: AppSizes.font16, color: AppColors.textPrimary),
+                style: TextStyle(
+                    fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
               ),
             ),
             Icon(Iconfont.fromName('right'),
-                size: 14, color: AppColors.textHint),
+                size: 14, color: AppColors.themed.textHint),
           ],
         ),
       ),
@@ -145,8 +145,8 @@ class SecuritySettingPage extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                  fontSize: AppSizes.font16, color: AppColors.textPrimary),
+              style: TextStyle(
+                  fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
             ),
           ),
           Switch(
@@ -163,37 +163,37 @@ class SecuritySettingPage extends StatelessWidget {
   Widget _buildBlackListTile() {
     return InkWell(
       onTap: () =>
-          Get.to(() => const BlacklistPage(), transition: Transition.cupertino),
+          Get.to(() => BlacklistPage(), transition: Transition.cupertino),
       borderRadius: BorderRadius.circular(AppSizes.radius12),
       child: Container(
         padding: const EdgeInsets.symmetric(
             horizontal: AppSizes.spacing16, vertical: AppSizes.spacing16),
         child: Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 '黑名单',
                 style: TextStyle(
-                    fontSize: AppSizes.font16, color: AppColors.textPrimary),
+                    fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
               ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: AppColors.divider,
+                color: AppColors.themed.divider,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text(
+              child: Text(
                 '3',
                 style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.themed.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.bold),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Icon(Iconfont.fromName('right'),
-                size: 14, color: AppColors.textHint),
+                size: 14, color: AppColors.themed.textHint),
           ],
         ),
       ),
@@ -203,7 +203,7 @@ class SecuritySettingPage extends StatelessWidget {
 
 /// 黑名单管理页面
 class BlacklistPage extends StatelessWidget {
-  const BlacklistPage({super.key});
+  BlacklistPage({super.key});
 
   final List<Map<String, dynamic>> _blacklist = const [
     {'name': '用户A', 'reason': '骚扰消息', 'time': '2024-01-10'},
@@ -214,15 +214,15 @@ class BlacklistPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.themed.pageBackground,
       appBar: AppBar(
         title: const Text('黑名单'),
         centerTitle: true,
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.themed.cardSurface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
-              color: AppColors.textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new,
+              color: AppColors.themed.textPrimary, size: 20),
           onPressed: () => Get.back(),
         ),
       ),
@@ -238,8 +238,8 @@ class BlacklistPage extends StatelessWidget {
                   children: [
                     _buildBlacklistItem(context, user),
                     if (index < _blacklist.length - 1)
-                      const Divider(
-                          height: 1, indent: 76, color: AppColors.divider),
+                      Divider(
+                          height: 1, indent: 76, color: AppColors.themed.divider),
                   ],
                 );
               },
@@ -253,11 +253,11 @@ class BlacklistPage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 80, color: AppColors.textHint.withOpacity(0.3)),
-          const SizedBox(height: AppSizes.spacing16),
-          const Text('暂无黑名单用户',
+              size: 80, color: AppColors.themed.textHint.withOpacity(0.3)),
+          SizedBox(height: AppSizes.spacing16),
+          Text('暂无黑名单用户',
               style: TextStyle(
-                  fontSize: AppSizes.font15, color: AppColors.textHint)),
+                  fontSize: AppSizes.font15, color: AppColors.themed.textHint)),
         ],
       ),
     );
@@ -265,7 +265,7 @@ class BlacklistPage extends StatelessWidget {
 
   Widget _buildBlacklistItem(BuildContext context, Map<String, dynamic> user) {
     return Container(
-      color: AppColors.surface,
+      color: AppColors.themed.cardSurface,
       child: Padding(
         padding: const EdgeInsets.symmetric(
             horizontal: AppSizes.spacing20, vertical: AppSizes.spacing12),
@@ -281,33 +281,33 @@ class BlacklistPage extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(
                 user['name'][0],
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,
                     fontSize: 20),
               ),
             ),
-            const SizedBox(width: AppSizes.spacing16),
+            SizedBox(width: AppSizes.spacing16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(user['name'],
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 16,
-                          color: AppColors.textPrimary)),
-                  const SizedBox(height: 4),
+                          color: AppColors.themed.textPrimary)),
+                  SizedBox(height: 4),
                   Text('原因: ${user['reason']}',
-                      style: const TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13)),
+                      style: TextStyle(
+                          color: AppColors.themed.textSecondary, fontSize: 13)),
                 ],
               ),
             ),
             TextButton(
               onPressed: () => _showUnblockDialog(user['name']),
               style: TextButton.styleFrom(
-                backgroundColor: AppColors.background,
+                backgroundColor: AppColors.themed.pageBackground,
                 foregroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 minimumSize: const Size(0, 32),

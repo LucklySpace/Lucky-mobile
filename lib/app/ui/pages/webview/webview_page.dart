@@ -11,7 +11,7 @@ import '../../widgets/common/app_webview.dart';
 /// 简化后的 WebView 容器页面
 /// 具备沉浸式能力，逻辑全部托管给 AppWebView 组件
 class WebViewPage extends StatefulWidget {
-  const WebViewPage({super.key});
+  WebViewPage({super.key});
 
   @override
   State<WebViewPage> createState() => _WebViewPageState();
@@ -59,16 +59,16 @@ class _WebViewPageState extends State<WebViewPage> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: Text(_title, style: const TextStyle(fontSize: 16)),
+      title: Text(_title, style: TextStyle(fontSize: 16)),
       centerTitle: true,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+        icon: Icon(Icons.arrow_back_ios_new, size: 20),
         onPressed: () => Get.back(),
       ),
       actions: [
         PopupMenuButton<String>(
-          icon: const Icon(Icons.more_horiz),
+          icon: Icon(Icons.more_horiz),
           onSelected: _handleMenuAction,
           itemBuilder: (context) => [
             _buildMenuItem('refresh', Icons.refresh, '刷新'),
@@ -87,8 +87,8 @@ class _WebViewPageState extends State<WebViewPage> {
       value: value,
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.textPrimary),
-          const SizedBox(width: 12),
+          Icon(icon, size: 20, color: AppColors.themed.textPrimary),
+          SizedBox(width: 12),
           Text(text),
         ],
       ),

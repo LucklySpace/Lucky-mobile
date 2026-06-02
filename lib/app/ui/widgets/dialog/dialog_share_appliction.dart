@@ -11,7 +11,7 @@ import 'dialog_base.dart';
 class ShareApplicationDialog extends StatelessWidget {
   final String url;
 
-  const ShareApplicationDialog({Key? key, this.url = 'https://www.baidu.com'})
+  ShareApplicationDialog({Key? key, this.url = 'https://www.baidu.com'})
       : super(key: key);
 
   @override
@@ -21,23 +21,23 @@ class ShareApplicationDialog extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        const SizedBox(height: AppSizes.spacing32),
-        const Text(
+        SizedBox(height: AppSizes.spacing32),
+        Text(
           '分享应用',
           style: TextStyle(
-              fontSize: AppSizes.font16, color: AppColors.textPrimary),
+              fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
         ),
-        const SizedBox(height: AppSizes.spacing6),
-        const Text(
+        SizedBox(height: AppSizes.spacing6),
+        Text(
           '扫描二维码下载',
           style:
-              TextStyle(fontSize: AppSizes.font14, color: AppColors.textHint),
+              TextStyle(fontSize: AppSizes.font14, color: AppColors.themed.textHint),
         ),
-        const SizedBox(height: AppSizes.spacing10),
+        SizedBox(height: AppSizes.spacing10),
         // Use Icon instead of Image if asset is missing
-        const Icon(Icons.qr_code,
-            size: AppSizes.spacing120, color: AppColors.textPrimary),
-        const SizedBox(height: AppSizes.spacing20),
+        Icon(Icons.qr_code,
+            size: AppSizes.spacing120, color: AppColors.themed.textPrimary),
+        SizedBox(height: AppSizes.spacing20),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
@@ -51,27 +51,27 @@ class ShareApplicationDialog extends StatelessWidget {
             }),
           ],
         ),
-        const SizedBox(height: AppSizes.spacing6),
-        const Row(
+        SizedBox(height: AppSizes.spacing6),
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             ///在浏览器打开
             Text(
               '浏览器打开',
               style: TextStyle(
-                  fontSize: AppSizes.font13, color: AppColors.textHint),
+                  fontSize: AppSizes.font13, color: AppColors.themed.textHint),
             ),
 
             ///保存在本地
             Text(
               '保存本地',
               style: TextStyle(
-                  fontSize: AppSizes.font13, color: AppColors.textHint),
+                  fontSize: AppSizes.font13, color: AppColors.themed.textHint),
             ),
           ],
         ),
-        const SizedBox(height: AppSizes.spacing32),
-        const Divider(height: AppSizes.spacing1, color: AppColors.divider),
+        SizedBox(height: AppSizes.spacing32),
+        Divider(height: AppSizes.spacing1, color: AppColors.themed.divider),
         SizedBox(
           width: double.infinity,
           height: AppSizes.spacing60,
@@ -79,10 +79,10 @@ class ShareApplicationDialog extends StatelessWidget {
             onPressed: () {
               Get.back();
             },
-            child: const Text(
+            child: Text(
               '取消',
               style: TextStyle(
-                  fontSize: AppSizes.font16, color: AppColors.textPrimary),
+                  fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
             ),
           ),
         )
@@ -96,7 +96,7 @@ class ShareApplicationDialog extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSizes.spacing10),
         decoration: BoxDecoration(
-          color: AppColors.background,
+          color: AppColors.themed.pageBackground,
           borderRadius: BorderRadius.circular(AppSizes.radius30),
         ),
         child: Icon(

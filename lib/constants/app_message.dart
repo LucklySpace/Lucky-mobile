@@ -1,62 +1,93 @@
 /// 消息相关常量定义
-/// 与前端 TypeScript 常量保持一致
-/// 参考: lib/constants/ts/MessageType.ts, MessageContentType.ts
+/// 与后端 IMessageType.java 及前端 MessageType.ts 保持一致
+/// 参考: lucky-client/src/constants/MessageType.ts
 
 // ==================== 消息类型枚举 ====================
 
 /// 消息类型枚举
-/// 对应前端 MessageType.ts
+/// 对应后端 com.xy.lucky.core.enums.IMessageType
 enum MessageType {
   // 协议/响应
   error(-1, '协议错误/非法数据包'),
   success(0, '成功响应'),
 
-  // 登录相关 (1-99)
-  login(1, '登录'),
-  logout(2, '退出登录'),
-  loginExpired(3, '登录过期'),
-  refreshToken(4, '刷新Token'),
-  forceLogout(5, '强制下线'),
-  tokenError(6, 'Token错误'),
-  notLogin(7, '未登录'),
-
-  // 系统相关 (100-199)
-  register(100, '注册'),
-  heartBeat(101, '心跳'),
-  connect(102, '建立连接'),
-  disconnect(103, '断开连接'),
-  duplicateLogin(104, '异地登录'),
-  presenceUpdate(105, '在线状态更新'),
-  lastSeenUpdate(106, '最后在线时间更新'),
+  // 认证相关 (100-199)
+  login(100, '登录'),
+  logout(101, '退出登录'),
+  loginExpired(102, '登录过期'),
+  refreshToken(103, '刷新 Token'),
+  forceLogout(104, '强制下线'),
+  tokenError(105, 'Token 错误'),
+  notLogin(106, '未登录'),
   loginFailedTooManyTimes(107, '登录失败次数过多'),
-  registerSuccess(120, '注册成功'),
-  registerFailed(121, '注册失败'),
-  heartBeatSuccess(130, '心跳成功'),
-  heartBeatFailed(131, '心跳失败'),
 
-  // RTC 通话 (500-599)
-  rtcStartAudioCall(500, '发起语音通话'),
-  rtcStartVideoCall(501, '发起视频通话'),
-  rtcAccept(502, '接受通话'),
-  rtcReject(503, '拒绝通话'),
-  rtcCancel(504, '取消通话'),
-  rtcFailed(505, '通话失败'),
-  rtcHangup(506, '挂断通话'),
-  rtcCandidate(507, '同步Candidate'),
-  rtcOffline(508, '对方离线'),
+  // 连接/会话 (200-299)
+  register(200, '用户注册'),
+  connect(201, '建立连接'),
+  disconnect(202, '断开连接'),
+  duplicateLogin(203, '异地登录'),
+  presenceUpdate(204, '在线状态更新'),
+  lastSeenUpdate(205, '最后在线时间更新'),
+  heartBeat(206, '心跳'),
+  heartBeatSuccess(207, '心跳响应'),
+  heartBeatFailed(208, '心跳失败'),
+  registerSuccess(209, '注册成功'),
+  registerFailed(210, '注册失败'),
 
-  // 消息类型 (1000-1099)
+  // 消息操作 (300-399)
+  ack(300, '确认'),
+  ackResp(301, '确认响应'),
+  chat(302, '聊天'),
+  chatResp(303, '聊天响应'),
+
+  // 表情反应 (400-499)
+  reactionAdd(400, '添加表情反应'),
+  reactionRemove(401, '移除表情反应'),
+
+  // 实体类型 (500-599)
+  user(500, '普通用户'),
+  robot(501, '机器人'),
+  publicAccount(502, '公众号'),
+  customerService(503, '客服'),
+
+  // 好友/社交 (550-599)
+  addFriend(550, '添加好友'),
+  removeFriend(551, '删除好友'),
+  blockUser(552, '拉黑用户'),
+  unblockUser(553, '解除拉黑'),
+  friendRequest(554, '好友请求'),
+
+  // 文件操作 (600-699)
+  uploadFile(600, '文件上传'),
+  downloadFile(601, '文件下载'),
+  shareFile(602, '文件分享'),
+  chunkUpload(603, '分片上传'),
+  chunkComplete(604, '分片合并完成'),
+
+  // RTC 通话 (700-799)
+  rtcStartAudioCall(700, '发起语音通话'),
+  rtcStartVideoCall(701, '发起视频通话'),
+  rtcAccept(702, '接受通话'),
+  rtcReject(703, '拒绝通话'),
+  rtcCancel(704, '取消通话'),
+  rtcFailed(705, '通话失败'),
+  rtcHangup(706, '挂断通话'),
+  rtcCandidate(707, '同步 Candidate'),
+  rtcOffline(708, '对方离线'),
+
+  // 通知/审计 (900-999)
+  systemNotification(900, '系统通知'),
+  moderationAction(901, '平台管理操作'),
+  auditLog(902, '审计日志记录'),
+
+  // 消息类型 (1000+)
   singleMessage(1000, '私聊消息'),
   groupMessage(1001, '群聊消息'),
   videoMessage(1002, '视频消息'),
   systemMessage(1003, '系统消息'),
   broadcastMessage(1004, '广播消息'),
-
-  // 用户类型 (2000-2099)
-  user(2000, '普通用户'),
-  robot(2001, '机器人'),
-  publicAccount(2002, '公众号'),
-  customerService(2003, '客服'),
+  groupOperation(1005, '群组操作（通用）'),
+  messageOperation(1006, '消息操作 (通用)'),
 
   // 未知
   unknown(9999, '未知指令');
@@ -74,28 +105,23 @@ enum MessageType {
     );
   }
 
-  /// 是否为登录相关类型
-  bool get isLoginRelated => code >= 1 && code <= 99;
+  /// 是否为认证相关类型
+  bool get isAuthRelated => code >= 100 && code <= 107;
+
+  /// 是否为连接/会话相关类型
+  bool get isConnectionRelated => code >= 200 && code <= 210;
 
   /// 是否为 RTC 通话类型
-  bool get isRtcType => code >= 500 && code <= 599;
+  bool get isRtcType => code >= 700 && code <= 708;
 
   /// 是否为消息类型
-  bool get isMessageType => code >= 1000 && code <= 1099;
+  bool get isMessageType => code >= 1000 && code <= 1006;
 }
 
 // ==================== 消息内容类型枚举 ====================
 
 /// 消息内容类型枚举
-/// 对应前端 MessageContentType.ts
-///
-/// 设计原则：
-/// - 0: 系统提示
-/// - 1-99: 文本类
-/// - 100-199: 媒体类
-/// - 200-299: 文件/二进制
-/// - 300-399: 富媒体/结构化内容
-/// - 400+: 其它/保留
+/// 对应后端 IMessageContentType.java 与 lucky-client MessageContentType.ts
 enum MessageContentType {
   // ========== 系统 / 提示 ==========
   tip(0, '系统提示'),
@@ -103,36 +129,66 @@ enum MessageContentType {
   // ========== 文本类（1-99）==========
   text(1, '纯文本'),
   markdown(2, 'Markdown 文本'),
-  richText(3, '富文本'),
+  richText(3, '富文本（带样式/HTML）'),
 
   // ========== 媒体（100-199）==========
   image(100, '图片'),
-  gif(101, '动画图片'),
+  gif(101, '动画图片(GIF/WebP)'),
   video(110, '视频'),
   audio(120, '语音/音频'),
-  sticker(130, '贴纸/表情包'),
+  sticker(130, '贴纸 / 表情包'),
 
   // ========== 文件 / 二进制（200-299）==========
-  file(200, '文件'),
+  file(200, '文件（通用）'),
   archive(201, '压缩包'),
-  document(202, '文档'),
+  document(202, '文档（pdf/doc/xlsx 等）'),
 
   // ========== 富媒体 / 结构化内容（300-399）==========
-  location(300, '位置'),
-  contactCard(310, '名片'),
-  urlPreview(320, '链接预览'),
-  poll(330, '投票'),
-  forward(340, '转发内容'),
+  location(300, '位置 / 地理位置信息'),
+  contactCard(310, '名片 / 联系人卡片'),
+  urlPreview(320, '链接预览（网页摘要）'),
+  poll(330, '投票 / 问卷'),
+  forward(340, '转发内容（封装）'),
 
-  // ========== 群组（400-499）==========
-  groupInvite(400, '群聊邀请'),
-  groupJoinApprove(401, '群组审批'),
+  // ========== 群组（400-421）==========
+  createGroup(400, '创建群组'),
+  inviteToGroup(401, '群组邀请'),
+  joinGroup(402, '成员加入群组'),
+  leaveGroup(403, '主动退出群组'),
+  kickFromGroup(404, '移除群成员'),
+  promoteToAdmin(405, '设置管理员'),
+  demoteFromAdmin(406, '取消管理员'),
+  transferGroupOwner(407, '移交群主'),
+  setGroupInfo(408, '修改群信息'),
+  setGroupAnnouncement(409, '设置群公告'),
+  setGroupJoinMode(410, '设置群加入方式'),
+  approveJoinRequest(411, '批准入群申请'),
+  rejectJoinRequest(412, '拒绝入群申请'),
+  joinApproveGroup(413, '群组加入审批'),
+  joinApproveResultGroup(414, '群组加入审批结果'),
+  muteMember(415, '单人禁言'),
+  unmuteMember(416, '取消禁言'),
+  muteAll(417, '全员禁言'),
+  unmuteAll(418, '取消全员禁言'),
+  setMemberRole(419, '设置群成员角色'),
+  removeGroup(420, '解散/删除群组'),
+  groupOperation(421, '群组操作（通用）'),
+
+  // ========== 消息操作（450-459）==========
+  sendMessage(450, '发送消息'),
+  editMessage(451, '编辑消息'),
+  deleteMessage(452, '删除消息'),
+  recallMessage(453, '撤回消息'),
+  replyMessage(454, '回复消息'),
+  forwardMessage(455, '转发消息'),
+  markRead(456, '已读回执'),
+  typing(457, '正在输入'),
+  messageQuote(458, '引用消息'),
+  mergeMessage(459, '合并消息'),
 
   // ========== 其它 / 保留 ==========
-  complex(500, '混合消息'),
-  recall(501, '撤回消息'),
-  edit(502, '编辑消息'),
-  unknown(999, '未知类型'),
+  complex(500, '混合消息（多类型组合）'),
+  unknown(999, '未知类型（保底）'),
   ;
 
   final int code;
@@ -160,8 +216,11 @@ enum MessageContentType {
   /// 是否为富媒体/结构化内容消息（code 300-399）
   bool get isRichMediaType => code >= 300 && code <= 399;
 
-  /// 是否为 RTC 通话内容类型
-  bool get isRtcType => code >= 1001 && code <= 1007;
+  /// 是否为群组操作类消息（code 400-421）
+  bool get isGroupOperationType => code >= 400 && code <= 421;
+
+  /// 是否为消息操作类（code 450-459）
+  bool get isMessageOperationType => code >= 450 && code <= 459;
 }
 
 // ==================== 消息状态枚举 ====================

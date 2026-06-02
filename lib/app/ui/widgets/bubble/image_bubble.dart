@@ -15,7 +15,7 @@ class ImageBubble extends StatelessWidget {
   final String name;
   final String avatar;
 
-  const ImageBubble({
+  ImageBubble({
     Key? key,
     required this.message,
     required this.isMe,
@@ -39,7 +39,7 @@ class ImageBubble extends StatelessWidget {
         children: [
           if (!isMe) ...[
             _buildAvatar(context),
-            const SizedBox(width: AppSizes.spacing8),
+            SizedBox(width: AppSizes.spacing8),
           ],
           Flexible(
             child: Column(
@@ -47,7 +47,7 @@ class ImageBubble extends StatelessWidget {
                   isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
                 _buildTimeAndName(context),
-                const SizedBox(height: AppSizes.spacing4),
+                SizedBox(height: AppSizes.spacing4),
                 GestureDetector(
                   onTap: () {
                     final controller = Get.find<ChatController>();
@@ -90,10 +90,10 @@ class ImageBubble extends StatelessWidget {
                         child: CachedNetworkImage(
                           imageUrl: _buildMessageUrl(message),
                           fit: BoxFit.cover,
-                          placeholder: (context, url) => const Center(
+                          placeholder: (context, url) => Center(
                             child: CircularProgressIndicator(),
                           ),
-                          errorWidget: (context, url, error) => const Icon(
+                          errorWidget: (context, url, error) => Icon(
                             Icons.error,
                             color: AppColors.error,
                           ),
@@ -106,7 +106,7 @@ class ImageBubble extends StatelessWidget {
             ),
           ),
           if (isMe) ...[
-            const SizedBox(width: AppSizes.spacing8),
+            SizedBox(width: AppSizes.spacing8),
             _buildAvatar(context),
           ],
         ],
@@ -121,19 +121,19 @@ class ImageBubble extends StatelessWidget {
         if (!isMe) ...[
           Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppSizes.font12,
-              color: AppColors.textSecondary,
+              color: AppColors.themed.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(width: AppSizes.spacing8),
+          SizedBox(width: AppSizes.spacing8),
         ],
         Text(
           _formatTime(message.messageTime ?? 0),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: AppSizes.font12,
-            color: AppColors.textSecondary,
+            color: AppColors.themed.textSecondary,
           ),
         ),
       ],
@@ -154,18 +154,18 @@ class ImageBubble extends StatelessWidget {
           height: _avatarSize,
           fit: BoxFit.cover,
           placeholder: (context, url) => Container(
-            color: AppColors.border,
+            color: AppColors.themed.border,
             child: Iconfont.buildIcon(
                 icon: Iconfont.person,
                 size: AppSizes.iconMedium,
-                color: AppColors.textHint),
+                color: AppColors.themed.textHint),
           ),
           errorWidget: (context, url, error) => Container(
-            color: AppColors.border,
+            color: AppColors.themed.border,
             child: Iconfont.buildIcon(
                 icon: Iconfont.person,
                 size: AppSizes.iconMedium,
-                color: AppColors.textHint),
+                color: AppColors.themed.textHint),
           ),
         ),
       ),

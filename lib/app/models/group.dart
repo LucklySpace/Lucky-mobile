@@ -1,3 +1,5 @@
+import '../../config/app_config.dart';
+
 /// 群组信息模型
 /// 对应后端 GroupVo
 class Group {
@@ -28,10 +30,10 @@ class Group {
   /// 创建时间
   final int? createTime;
 
-  /// 入群方式 (0: 直接加入, 1: 需要审核)
+  /// 入群方式（对齐 ImGroupJoinStatus：0 禁止，1 审批，2 自由加入）
   final int? joinType;
 
-  /// 是否全员禁言 (0: 否, 1: 是)
+  /// 全员禁言（0 开启禁言，1 正常）
   final int? muteAll;
 
   /// 群状态 (0: 正常, 1: 已解散)
@@ -57,7 +59,8 @@ class Group {
     return Group(
       groupId: json['groupId']?.toString() ?? '',
       groupName: json['groupName']?.toString() ?? '',
-      groupAvatar: json['groupAvatar']?.toString(),
+      groupAvatar: json['groupAvatar']?.toString() ??
+          json['avatar']?.toString(),
       ownerId: json['ownerId']?.toString() ?? '',
       groupType: json['groupType'] is int
           ? json['groupType']
@@ -70,22 +73,15 @@ class Group {
               ? int.tryParse(json['memberCount'].toString())
               : null),
       introduction: json['introduction']?.toString(),
-      announcement: json['announcement']?.toString(),
+      announcement: json['announcement']?.toString() ??
+          json['notification']?.toString(),
       createTime: json['createTime'] is int
           ? json['createTime']
           : (json['createTime'] != null
               ? int.tryParse(json['createTime'].toString())
               : null),
-      joinType: json['joinType'] is int
-          ? json['joinType']
-          : (json['joinType'] != null
-              ? int.tryParse(json['joinType'].toString())
-              : null),
-      muteAll: json['muteAll'] is int
-          ? json['muteAll']
-          : (json['muteAll'] != null
-              ? int.tryParse(json['muteAll'].toString())
-              : null),
+      joinType: _parseOptionalInt(json['joinType'] ?? json['applyJoinType']),
+      muteAll: _parseOptionalInt(json['muteAll'] ?? json['mute']),
       status: json['status'] is int
           ? json['status']
           : (json['status'] != null
@@ -115,8 +111,47 @@ class Group {
   /// 是否为正常状态
   bool get isActive => status == 0 || status == null;
 
-  /// 是否全员禁言
-  bool get isAllMuted => muteAll == 1;
+  /// 完整头像 URL
+  String get fullAvatar => AppConfig.getFullUrl(groupAvatar);
+
+  /// 是否全员禁言（0=全员禁言，1=正常）
+  bool get isAllMuted => muteAll == 0;
+
+  Group copyWith({
+    String? groupId,
+    String? groupName,
+    String? groupAvatar,
+    String? ownerId,
+    int? groupType,
+    int? memberCount,
+    String? introduction,
+    String? announcement,
+    int? createTime,
+    int? joinType,
+    int? muteAll,
+    int? status,
+  }) {
+    return Group(
+      groupId: groupId ?? this.groupId,
+      groupName: groupName ?? this.groupName,
+      groupAvatar: groupAvatar ?? this.groupAvatar,
+      ownerId: ownerId ?? this.ownerId,
+      groupType: groupType ?? this.groupType,
+      memberCount: memberCount ?? this.memberCount,
+      introduction: introduction ?? this.introduction,
+      announcement: announcement ?? this.announcement,
+      createTime: createTime ?? this.createTime,
+      joinType: joinType ?? this.joinType,
+      muteAll: muteAll ?? this.muteAll,
+      status: status ?? this.status,
+    );
+  }
+
+  static int? _parseOptionalInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
+  }
 
   @override
   String toString() =>
@@ -133,10 +168,10 @@ class Group {
   int get hashCode => groupId.hashCode;
 }
 
-/// 群组类型枚举
+/// 群组类型枚举（对齐 IMGroupType）
 enum GroupType {
-  normal(0, '普通群'),
-  enterprise(1, '企业群');
+  publicGroup(0, '公开群'),
+  privateGroup(1, '私有群');
 
   final int code;
   final String description;
@@ -146,15 +181,16 @@ enum GroupType {
   static GroupType fromCode(int? code) {
     return GroupType.values.firstWhere(
       (type) => type.code == code,
-      orElse: () => GroupType.normal,
+      orElse: () => GroupType.publicGroup,
     );
   }
 }
 
-/// 入群方式枚举
+/// 入群方式枚举（对齐 ImGroupJoinStatus，与 GroupJoinMode 常量一致）
 enum GroupJoinType {
-  direct(0, '直接加入'),
-  approval(1, '需要审核');
+  forbidden(0, '禁止申请'),
+  approval(1, '需要审批'),
+  free(2, '允许自由加入');
 
   final int code;
   final String description;
@@ -164,7 +200,7 @@ enum GroupJoinType {
   static GroupJoinType fromCode(int? code) {
     return GroupJoinType.values.firstWhere(
       (type) => type.code == code,
-      orElse: () => GroupJoinType.direct,
+      orElse: () => GroupJoinType.approval,
     );
   }
 }

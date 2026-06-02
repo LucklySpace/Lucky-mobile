@@ -1,3 +1,20 @@
+import '../../config/app_config.dart';
+
+import '../services/message_normalizer.dart';
+
+/// 群聊消息发送者展示信息（昵称 + 可加载的头像 URL）
+class GroupSenderDisplay {
+  final String name;
+  final String avatarUrl;
+
+  const GroupSenderDisplay({
+    required this.name,
+    this.avatarUrl = '',
+  });
+
+  static const unknown = GroupSenderDisplay(name: '未知用户');
+}
+
 /// 群成员模型
 /// 对应后端 GroupMemberVo
 class GroupMember {
@@ -22,7 +39,7 @@ class GroupMember {
   /// 个性签名
   final String? selfSignature;
 
-  /// 是否禁言 (0: 否, 1: 是)
+  /// 是否禁言（0 禁言，1 正常，对齐 GroupMemberCommandDto.mute）
   final int? mute;
 
   /// 群内昵称
@@ -51,7 +68,9 @@ class GroupMember {
   /// 从 JSON 解析
   factory GroupMember.fromJson(Map<String, dynamic> json) {
     return GroupMember(
-      memberId: json['memberId']?.toString() ?? '',
+      memberId: json['memberId']?.toString() ??
+          json['userId']?.toString() ??
+          '',
       name: json['name']?.toString() ?? '',
       avatar: json['avatar']?.toString() ?? '',
       gender: _parseIntSafely(json['gender']),
@@ -95,6 +114,67 @@ class GroupMember {
   String get displayName =>
       alias?.isNotEmpty == true ? alias! : (name.isNotEmpty ? name : '未知用户');
 
+  /// 完整头像 URL（相对路径会拼接 API 域名）
+  String get fullAvatar => AppConfig.getFullUrl(avatar);
+
+  /// 解析 `/api/group/member` 响应：支持扁平 map 与 `{ members: {...} }` 两种结构
+  static Map<String, GroupMember> parseMembersResponse(dynamic json) {
+    if (json is! Map) return {};
+
+    final raw = json['members'] is Map
+        ? Map<String, dynamic>.from(json['members'] as Map)
+        : Map<String, dynamic>.from(json);
+
+    final result = <String, GroupMember>{};
+    raw.forEach((key, value) {
+      if (value is! Map) return;
+      final memberJson = Map<String, dynamic>.from(value);
+      memberJson.putIfAbsent('userId', () => key.toString());
+      final member = GroupMember.fromJson(memberJson);
+      if (member.memberId.isEmpty) return;
+      result[member.memberId] = member;
+    });
+    return result;
+  }
+
+  /// 在成员 map 中按 userId 查找（兼容 int/string 形式的 ID）
+  static GroupMember? findInMap(
+    Map<String, GroupMember>? members,
+    String userId,
+  ) {
+    if (members == null || userId.isEmpty) return null;
+    final direct = members[userId];
+    if (direct != null) return direct;
+    for (final entry in members.entries) {
+      if (MessageNormalizer.isSameUser(entry.key, userId)) return entry.value;
+      if (MessageNormalizer.isSameUser(entry.value.memberId, userId)) {
+        return entry.value;
+      }
+    }
+    return null;
+  }
+
+  /// 解析群消息发送者展示信息
+  static GroupSenderDisplay resolveSenderDisplay(
+    Map<String, GroupMember>? members,
+    String senderId,
+  ) {
+    final member = findInMap(members, senderId);
+    if (member != null) {
+      return GroupSenderDisplay(
+        name: member.displayName,
+        avatarUrl: member.fullAvatar,
+      );
+    }
+    if (senderId.isNotEmpty) {
+      return GroupSenderDisplay(
+        name: '用户$senderId',
+        avatarUrl: '',
+      );
+    }
+    return GroupSenderDisplay.unknown;
+  }
+
   /// 是否为群主
   bool get isOwner => role == 0;
 
@@ -104,8 +184,36 @@ class GroupMember {
   /// 是否为普通成员
   bool get isMember => role == 2;
 
-  /// 是否被禁言
-  bool get isMuted => mute == 1;
+  /// 是否被禁言（0=禁言，1=正常）
+  bool get isMuted => mute == 0;
+
+  GroupMember copyWith({
+    String? memberId,
+    String? name,
+    String? avatar,
+    int? gender,
+    String? birthDay,
+    String? location,
+    String? selfSignature,
+    int? mute,
+    String? alias,
+    int? role,
+    String? joinType,
+  }) {
+    return GroupMember(
+      memberId: memberId ?? this.memberId,
+      name: name ?? this.name,
+      avatar: avatar ?? this.avatar,
+      gender: gender ?? this.gender,
+      birthDay: birthDay ?? this.birthDay,
+      location: location ?? this.location,
+      selfSignature: selfSignature ?? this.selfSignature,
+      mute: mute ?? this.mute,
+      alias: alias ?? this.alias,
+      role: role ?? this.role,
+      joinType: joinType ?? this.joinType,
+    );
+  }
 
   @override
   String toString() =>

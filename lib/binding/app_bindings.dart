@@ -24,12 +24,11 @@ class AppAllBinding extends Bindings {
 
     // Get.put(MessageNotificationService());
 
-    Get.put(ContactController(), permanent: true);
-
-    Get.put(ChatController(), permanent: true);
+    // UserController 须先于依赖 userId 的控制器完成注册
     Get.put(UserController(), permanent: true);
+    Get.put(ContactController(), permanent: true);
+    Get.put(ChatController(), permanent: true);
     Get.put(HomeController(), permanent: true);
-
     Get.put(WalletController(), permanent: true);
 
     Get.put(SearchController());
