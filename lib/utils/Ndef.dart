@@ -1,3 +1,4 @@
+// ignore_for_file: file_names — NFC 工具类文件名
 import 'package:flutter/foundation.dart';
 import 'package:nfc_manager/ndef_record.dart';
 import 'package:nfc_manager/nfc_manager.dart';

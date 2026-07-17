@@ -78,6 +78,12 @@ class ChatPreviewText {
         return '[视频]';
       case MessageContentType.audio:
         return '[语音]';
+      case MessageContentType.sticker:
+        return '[表情]';
+      case MessageContentType.callRecord:
+        return '[通话]';
+      case MessageContentType.mergeMessage:
+        return '[聊天记录]';
       case MessageContentType.file:
         return '[文件]';
       case MessageContentType.location:
@@ -121,6 +127,12 @@ class ChatPreviewText {
         return '[视频]';
       case MessageContentType.audio:
         return '[语音]';
+      case MessageContentType.sticker:
+        return '[表情]';
+      case MessageContentType.callRecord:
+        return '[通话]';
+      case MessageContentType.mergeMessage:
+        return '[聊天记录]';
       case MessageContentType.file:
         return '[文件]';
       case MessageContentType.location:

@@ -4,6 +4,7 @@ import 'package:flutter_im/constants/app_sizes.dart';
 import 'package:get/get.dart';
 
 import '../../../controller/chat_controller.dart';
+import '../../widgets/common/offline_banner.dart';
 import '../../../controller/home_controller.dart';
 import '../../widgets/badge/badge.dart';
 import '../../widgets/icon/icon_font.dart';
@@ -18,23 +19,36 @@ import '../my/my_page.dart';
 /// - 支持响应式更新导航索引和未读消息状态。
 class HomePage extends GetView<HomeController> {
   // 常量定义
-  static final _navItems = [
-    _NavItemData(icon: Iconfont.message, label: '消息', page: ChatPage()),
-    _NavItemData(icon: Iconfont.contacts, label: '通讯录', page: ContactsPage()),
-    _NavItemData(icon: Iconfont.my, label: '我的', page: MyPage()),
-  ];
+  // getter 而非 static final：切换语言后需重新取译文
+  static List<_NavItemData> get _navItems => [
+        _NavItemData(
+            icon: Iconfont.message, label: 'nav.home'.tr, page: const ChatPage()),
+        _NavItemData(
+            icon: Iconfont.contacts,
+            label: 'nav.contacts'.tr,
+            page: const ContactsPage()),
+        _NavItemData(icon: Iconfont.my, label: 'nav.me'.tr, page: const MyPage()),
+      ];
 
-  HomePage({super.key});
+  const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final chatList = Get.find<ChatController>().chatList;
 
     return Scaffold(
-      body: Obx(() => IndexedStack(
-            index: controller.currentIndex.value,
-            children: _navItems.map((item) => item.page).toList(),
-          )),
+      body: Column(
+        children: [
+          // 离线提示条：断网时如果什么都不说，用户只会觉得 App 卡了
+          const OfflineBanner(),
+          Expanded(
+            child: Obx(() => IndexedStack(
+                  index: controller.currentIndex.value,
+                  children: _navItems.map((item) => item.page).toList(),
+                )),
+          ),
+        ],
+      ),
       bottomNavigationBar: Obx(() => BottomNavigationBar(
             currentIndex: controller.currentIndex.value,
             onTap: controller.changeTabIndex,
@@ -64,10 +78,10 @@ class HomePage extends GetView<HomeController> {
           : 0;
       return BottomNavigationBarItem(
         icon: CustomBadge(
-          child: Iconfont.buildIcon(
-              icon: item.icon, size: AppSizes.iconMedium, color: iconColor),
           count: unreadCount,
           max: 99,
+          child: Iconfont.buildIcon(
+              icon: item.icon, size: AppSizes.iconMedium, color: iconColor),
         ),
         label: item.label,
       );

@@ -34,7 +34,7 @@ class CropperImage {
     try {
       // 验证源文件存在
       if (!await sourceFile.exists()) {
-        Get.snackbar('错误', '源图像文件不存在');
+        Get.snackbar('error'.tr, 'crop.src_not_exist'.tr);
         return null;
       }
 
@@ -51,7 +51,7 @@ class CropperImage {
         uiSettings: [
           // Android UI 配置：自定义颜色/标题，确保主题一致
           AndroidUiSettings(
-            toolbarTitle: '裁剪头像',
+            toolbarTitle: 'crop.title'.tr,
             toolbarColor: AppColors.primary,
             toolbarWidgetColor: AppColors.textWhite,
             initAspectRatio: CropAspectRatioPreset.square,
@@ -65,9 +65,9 @@ class CropperImage {
           ),
           // iOS UI 配置：自定义标题/按钮
           IOSUiSettings(
-            title: '裁剪头像',
-            cancelButtonTitle: '取消',
-            doneButtonTitle: '完成',
+            title: 'crop.title'.tr,
+            cancelButtonTitle: 'cancel'.tr,
+            doneButtonTitle: 'done'.tr,
             aspectRatioLockEnabled: true,
             rectX: 0,
             rectY: 0,
@@ -89,11 +89,11 @@ class CropperImage {
       if (await resultFile.exists() && await resultFile.length() > 0) {
         return resultFile;
       } else {
-        Get.snackbar('错误', '裁剪文件无效');
+        Get.snackbar('error'.tr, 'crop.invalid_file'.tr);
         return null;
       }
     } catch (e) {
-      Get.snackbar('错误', '裁剪失败: $e');
+      Get.snackbar('error'.tr, 'crop.failed'.trParams({'error': '$e'}));
       return null;
     }
   }

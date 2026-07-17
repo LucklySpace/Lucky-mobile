@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../controller/login_controller.dart';
+import '../../widgets/captcha/slider_captcha.dart';
 import '../../widgets/icon/icon_font.dart';
 
 /// 登录页面
@@ -12,7 +13,7 @@ import '../../widgets/icon/icon_font.dart';
 /// 支持账号密码登录和手机验证码登录两种模式。
 /// 页面设计追求简洁、大方，与应用整体风格保持一致。
 class LoginPage extends GetView<LoginController> {
-  LoginPage({super.key});
+  const LoginPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +21,6 @@ class LoginPage extends GetView<LoginController> {
       backgroundColor: AppColors.themed.cardSurface, // 使用纯白底色，显得干净
       body: SafeArea(
         child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSizes.spacing32),
             child: Column(
@@ -30,7 +30,7 @@ class LoginPage extends GetView<LoginController> {
                 /// Logo 与欢迎语
                 _buildHeader(),
 
-                SizedBox(height: AppSizes.spacing48),
+                const SizedBox(height: AppSizes.spacing48),
 
                 /// 登录表单切换区域
                 SizedBox(
@@ -45,7 +45,7 @@ class LoginPage extends GetView<LoginController> {
                   ),
                 ),
 
-                SizedBox(height: AppSizes.spacing12),
+                const SizedBox(height: AppSizes.spacing12),
 
                 /// 切换登录方式与注册引导
                 _buildFooter(context),
@@ -65,7 +65,7 @@ class LoginPage extends GetView<LoginController> {
         Container(
           padding: const EdgeInsets.all(AppSizes.spacing4),
           decoration: BoxDecoration(
-            color: AppColors.primary.withOpacity(0.05),
+            color: AppColors.primary.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(AppSizes.radius20),
           ),
           child: ClipRRect(
@@ -78,9 +78,9 @@ class LoginPage extends GetView<LoginController> {
             ),
           ),
         ),
-        SizedBox(height: AppSizes.spacing24),
+        const SizedBox(height: AppSizes.spacing24),
         Text(
-          '欢迎登录 Lucky',
+          'login.welcome'.tr,
           style: TextStyle(
             fontSize: AppSizes.font24,
             fontWeight: FontWeight.bold,
@@ -88,7 +88,7 @@ class LoginPage extends GetView<LoginController> {
             letterSpacing: 1.2,
           ),
         ),
-        SizedBox(height: AppSizes.spacing8),
+        const SizedBox(height: AppSizes.spacing8),
       ],
     );
   }
@@ -101,7 +101,9 @@ class LoginPage extends GetView<LoginController> {
         /// 账号/手机号输入框
         _buildInputField(
           controller: controller.principalController,
-          hintText: isPasswordMode ? '请输入账号' : '请输入手机号',
+          hintText: isPasswordMode
+              ? 'login.input_username'.tr
+              : 'login.input_phone'.tr,
           icon: isPasswordMode
               ? Iconfont.fromName('User')
               : Iconfont.fromName('shouji'),
@@ -114,12 +116,14 @@ class LoginPage extends GetView<LoginController> {
                 ]
               : null,
         ),
-        SizedBox(height: AppSizes.spacing20),
+        const SizedBox(height: AppSizes.spacing20),
 
         /// 密码/验证码输入框
         _buildInputField(
           controller: controller.credentialsController,
-          hintText: isPasswordMode ? '请输入密码' : '请输入验证码',
+          hintText: isPasswordMode
+              ? 'login.input_password'.tr
+              : 'login.input_verify_code'.tr,
           icon: isPasswordMode
               ? Iconfont.fromName('shezhix')
               : Iconfont.fromName('tixing'),
@@ -130,16 +134,32 @@ class LoginPage extends GetView<LoginController> {
         ),
 
         if (isPasswordMode) ...[
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
           _buildRememberMe(),
-        ],
+        ] else
+          _buildSliderCaptcha(),
 
-        SizedBox(height: AppSizes.spacing32),
+        const SizedBox(height: AppSizes.spacing32),
 
         /// 登录按钮
         _buildSubmitButton(context),
       ],
     );
+  }
+
+  /// 滑动验证码（点「发送验证码」后展开，滑到底才真正发短信）
+  Widget _buildSliderCaptcha() {
+    return Obx(() {
+      if (!controller.sliderVisible.value) return const SizedBox.shrink();
+
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSizes.spacing12),
+        child: SliderCaptcha(
+          busy: controller.isSendingCode.value,
+          onSolved: controller.solveSliderCaptcha,
+        ),
+      );
+    });
   }
 
   /// 通用输入框构建
@@ -156,7 +176,7 @@ class LoginPage extends GetView<LoginController> {
       decoration: BoxDecoration(
         color: AppColors.themed.pageBackground,
         borderRadius: BorderRadius.circular(AppSizes.radius12),
-        border: Border.all(color: AppColors.themed.divider.withOpacity(0.5)),
+        border: Border.all(color: AppColors.themed.divider.withValues(alpha: 0.5)),
       ),
       child: TextField(
         controller: controller,
@@ -199,11 +219,11 @@ class LoginPage extends GetView<LoginController> {
                 side: BorderSide(color: AppColors.themed.textHint, width: 1.5),
               ),
             )),
-        SizedBox(width: AppSizes.spacing8),
+        const SizedBox(width: AppSizes.spacing8),
         GestureDetector(
           onTap: () => controller.rememberCredentials.toggle(),
           child: Text(
-            '记住密码',
+            'login.remember_password'.tr,
             style: TextStyle(
                 color: AppColors.themed.textSecondary, fontSize: AppSizes.font13),
           ),
@@ -212,25 +232,28 @@ class LoginPage extends GetView<LoginController> {
     );
   }
 
-  /// 发送验证码按钮
+  /// 发送验证码按钮（展开滑块期间禁用，避免重复签发 challenge）
   Widget _buildVerifyCodeBtn(BuildContext context) {
-    return Obx(() => TextButton(
-          onPressed: controller.canSendCode.value
-              ? controller.sendVerificationCode
-              : null,
-          child: Text(
-            controller.canSendCode.value
-                ? '发送验证码'
-                : '${controller.countDown}s 后重发',
-            style: TextStyle(
-              fontSize: AppSizes.font13,
-              fontWeight: FontWeight.w600,
-              color: controller.canSendCode.value
-                  ? AppColors.primary
-                  : AppColors.textDisabled,
-            ),
+    return Obx(() {
+      final busy = controller.sliderVisible.value ||
+          controller.isPreparingCaptcha.value;
+      final enabled = controller.canSendCode.value && !busy;
+
+      return TextButton(
+        onPressed: enabled ? controller.sendVerificationCode : null,
+        child: Text(
+          controller.canSendCode.value
+              ? 'login.send_code'.tr
+              : 'login.resend_countdown'
+                  .trParams({'count': '${controller.countDown}'}),
+          style: TextStyle(
+            fontSize: AppSizes.font13,
+            fontWeight: FontWeight.w600,
+            color: enabled ? AppColors.primary : AppColors.textDisabled,
           ),
-        ));
+        ),
+      );
+    });
   }
 
   /// 提交按钮
@@ -247,10 +270,10 @@ class LoginPage extends GetView<LoginController> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSizes.radius12)),
-              disabledBackgroundColor: AppColors.primary.withOpacity(0.5),
+              disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.5),
             ),
             child: controller.isLoading.value
-                ? SizedBox(
+                ? const SizedBox(
                     height: 20,
                     width: 20,
                     child: CircularProgressIndicator(
@@ -258,9 +281,9 @@ class LoginPage extends GetView<LoginController> {
                       valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                     ),
                   )
-                : const Text(
-                    '登 录',
-                    style: TextStyle(
+                : Text(
+                    'login'.tr,
+                    style: const TextStyle(
                         fontSize: AppSizes.font18, fontWeight: FontWeight.bold),
                   ),
           )),
@@ -278,7 +301,7 @@ class LoginPage extends GetView<LoginController> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                isPasswordMode ? '还没有账号？' : '已有账号？',
+                isPasswordMode ? 'login.no_account'.tr : 'login.have_account'.tr,
                 style: TextStyle(
                     color: AppColors.themed.textSecondary, fontSize: AppSizes.font14),
               ),
@@ -287,8 +310,10 @@ class LoginPage extends GetView<LoginController> {
                   controller.tabController.animateTo(isPasswordMode ? 1 : 0);
                 },
                 child: Text(
-                  isPasswordMode ? '验证码登录' : '账号密码登录',
-                  style: TextStyle(
+                  isPasswordMode
+                      ? 'login.sms_login'.tr
+                      : 'login.password_login'.tr,
+                  style: const TextStyle(
                     color: AppColors.primary,
                     fontSize: AppSizes.font14,
                     fontWeight: FontWeight.bold,
@@ -297,7 +322,7 @@ class LoginPage extends GetView<LoginController> {
               ),
             ],
           ),
-          SizedBox(height: AppSizes.spacing32),
+          const SizedBox(height: AppSizes.spacing32),
           // 这里可以预留第三方登录入口等
         ],
       );

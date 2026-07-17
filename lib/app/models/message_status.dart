@@ -1,160 +1,58 @@
-/// 消息发送状态
+/// 本端发出的消息的发送状态（会落库）。
 ///
-/// 用于追踪消息从创建到成功发送的整个生命周期
+/// 只有三态，刻意不做得更细：客户端能观测到的行为差异就是「在途 / 成功 / 失败」。
+/// 再细分（创建中、排队中、等待确认、优先级…）在没有本地发送队列的前提下不会带来任何
+/// 行为区别，只会让状态机白白变复杂——此前那版 6 态枚举 + 优先级 + 重试配置一处都没被用上，
+/// 就是这个原因。等真的要做离线发送队列时再按需要扩。
+///
+/// **服务端下发的消息一律是 [sent]**；只有自己发的消息才会经历 sending → sent / failed。
 enum MessageSendStatus {
-  /// 创建中 - 消息对象已创建但未开始发送
-  creating,
+  /// 发送中：已乐观上屏，HTTP 请求在途
+  sending(sendingCode),
 
-  /// 排队中 - 消息已加入发送队列，等待发送
-  queued,
+  /// 已发送：服务端已受理并返回了正式 messageId
+  sent(sentCode),
 
-  /// 发送中 - 正在向服务器发送消息
-  sending,
+  /// 发送失败：**服务端明确拒绝**（禁言、参数不合法、被拉黑…），需用户手动重发。
+  ///
+  /// 与 [queued] 的区别很关键：这类失败**不能自动重试**——服务端已经给出了确定的否定答复，
+  /// 再发一百遍还是同样的结果，只会白白刷屏。
+  failed(failedCode),
 
-  /// 已发送 - 消息已成功发送到服务器，等待确认
-  sent,
+  /// 排队中：**因网络不可用而没发出去**，网络恢复后自动重试。
+  ///
+  /// 断网时不该把消息标成「失败」让用户自己一条条点重发——那是把网络问题的成本转嫁给用户。
+  queued(queuedCode);
 
-  /// 发送成功 - 服务器已确认收到消息
-  success,
+  const MessageSendStatus(this.code);
 
-  /// 发送失败 - 消息发送失败，可重试
-  failed,
+  /// 落库用的整型编码
+  final int code;
 
-  /// 已撤回 - 消息已被撤回
-  recalled,
-}
+  // Dart 的默认参数值必须是编译期常量，写不了 `MessageSendStatus.sent.code`，
+  // 所以把编码也暴露成 const。
+  static const int sendingCode = 0;
+  static const int sentCode = 1;
+  static const int failedCode = 2;
+  static const int queuedCode = 3;
 
-/// 消息发送优先级
-///
-/// 用于决定消息在队列中的发送顺序
-enum MessagePriority {
-  /// 低优先级 - 如普通文本消息
-  low,
-
-  /// 普通优先级 - 如图片消息
-  normal,
-
-  /// 高优先级 - 如系统消息、通知
-  high,
-
-  /// 紧急优先级 - 如视频通话邀请
-  urgent,
-}
-
-/// 消息发送结果
-///
-/// 封装消息发送操作的结果信息
-class MessageSendResult {
-  /// 是否成功
-  final bool isSuccess;
-
-  /// 消息ID（客户端临时ID或服务端ID）
-  final String messageId;
-
-  /// 服务端返回的消息ID（如果成功）
-  final String? serverMessageId;
-
-  /// 错误信息（如果失败）
-  final String? error;
-
-  /// 错误代码（如果失败）
-  final int? errorCode;
-
-  const MessageSendResult({
-    required this.isSuccess,
-    required this.messageId,
-    this.serverMessageId,
-    this.error,
-    this.errorCode,
-  });
-
-  /// 创建成功结果
-  factory MessageSendResult.success({
-    required String messageId,
-    String? serverMessageId,
-  }) {
-    return MessageSendResult(
-      isSuccess: true,
-      messageId: messageId,
-      serverMessageId: serverMessageId,
-    );
+  static MessageSendStatus fromCode(int? code) {
+    return switch (code) {
+      sendingCode => MessageSendStatus.sending,
+      failedCode => MessageSendStatus.failed,
+      queuedCode => MessageSendStatus.queued,
+      _ => MessageSendStatus.sent,
+    };
   }
 
-  /// 创建失败结果
-  factory MessageSendResult.failure({
-    required String messageId,
-    required String error,
-    int? errorCode,
-  }) {
-    return MessageSendResult(
-      isSuccess: false,
-      messageId: messageId,
-      error: error,
-      errorCode: errorCode,
-    );
-  }
+  bool get isSending => this == MessageSendStatus.sending;
 
-  @override
-  String toString() {
-    return 'MessageSendResult{isSuccess: $isSuccess, messageId: $messageId, '
-        'serverMessageId: $serverMessageId, error: $error, errorCode: $errorCode}';
-  }
-}
+  bool get isFailed => this == MessageSendStatus.failed;
 
-/// 可重试的发送任务
-///
-/// 封装消息发送任务，支持重试机制
-class RetryableSendTask {
-  /// 消息对象
-  final dynamic message;
+  bool get isSent => this == MessageSendStatus.sent;
 
-  /// 当前重试次数
-  int retryCount;
+  bool get isQueued => this == MessageSendStatus.queued;
 
-  /// 最大重试次数
-  final int maxRetries;
-
-  /// 首次发送时间戳
-  final int firstSendTime;
-
-  /// 优先级
-  final MessagePriority priority;
-
-  /// 回调函数
-  final Future<MessageSendResult> Function() sendFunction;
-
-  RetryableSendTask({
-    required this.message,
-    required this.sendFunction,
-    this.retryCount = 0,
-    this.maxRetries = 3,
-    int? firstSendTime,
-    this.priority = MessagePriority.normal,
-  }) : firstSendTime = firstSendTime ?? DateTime.now().millisecondsSinceEpoch;
-
-  /// 是否可以重试
-  bool get canRetry => retryCount < maxRetries;
-
-  /// 是否已过期（超过30秒认为过期）
-  bool get isExpired {
-    final elapsed = DateTime.now().millisecondsSinceEpoch - firstSendTime;
-    return elapsed > 30000; // 30秒
-  }
-
-  /// 增加重试次数
-  void incrementRetry() {
-    retryCount++;
-  }
-
-  /// 创建重试副本
-  RetryableSendTask copyWithIncrementedRetry() {
-    return RetryableSendTask(
-      message: message,
-      sendFunction: sendFunction,
-      retryCount: retryCount + 1,
-      maxRetries: maxRetries,
-      firstSendTime: firstSendTime,
-      priority: priority,
-    );
-  }
+  /// 是否处于「还没发出去」的状态（需要在气泡上给出提示）
+  bool get isPending => !isSent;
 }

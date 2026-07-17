@@ -16,8 +16,8 @@ import '../../../controller/user_controller.dart';
 /// - 支持头像加载和错误处理，提升用户体验。
 class AuthorizationPage extends StatelessWidget {
   // 常量定义
-  static final _avatarSize = AppSizes.spacing120; // 头像容器尺寸
-  static final _avatarBorderRadius = AppSizes.radius6; // 头像圆角
+  static const _avatarSize = AppSizes.spacing120; // 头像容器尺寸
+  static const _avatarBorderRadius = AppSizes.radius6; // 头像圆角
   static final _avatarPlaceholderColor = AppColors.themed.textHint; // 头像占位颜色
   static const _avatarBackgroundOpacity = 0.1; // 头像背景透明度
   static const _padding = EdgeInsets.all(AppSizes.spacing24); // 页面边距
@@ -30,21 +30,18 @@ class AuthorizationPage extends StatelessWidget {
   static const _buttonPadding = EdgeInsets.symmetric(
       horizontal: AppSizes.spacing32, vertical: AppSizes.spacing12); // 按钮内边距
   static const _buttonBorderRadius = AppSizes.radius8; // 按钮圆角
-  static final _buttonTextStyle = TextStyle(
+  static const _buttonTextStyle = TextStyle(
       fontSize: AppSizes.font16, fontWeight: FontWeight.w500); // 按钮文本样式
-  static const _defaultAvatar = ''; // 默认头像 URL
 
   final String code; // 二维码数据
 
-  AuthorizationPage({super.key, required this.code});
+  const AuthorizationPage({super.key, required this.code});
 
   @override
   Widget build(BuildContext context) {
-    final userController = Get.find<UserController>();
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('登录授权'),
+        title: Text('scan_auth.title'.tr),
         centerTitle: true,
         backgroundColor: AppColors.themed.cardSurface,
         elevation: 0,
@@ -62,21 +59,21 @@ class AuthorizationPage extends StatelessWidget {
             children: [
               /// 用户头像
               _buildAvatar(controller.userInfo.value as User, context),
-              SizedBox(height: AppSizes.spacing32),
+              const SizedBox(height: AppSizes.spacing32),
 
               /// 标题
               Text(
-                '授权确认',
+                'scan_auth.confirm_title'.tr,
                 style: _titleStyle,
               ),
-              SizedBox(height: AppSizes.spacing16),
+              const SizedBox(height: AppSizes.spacing16),
 
               /// 副标题
               Text(
-                '是否确认授权登录该设备？',
+                'scan_auth.confirm_msg'.tr,
                 style: _subtitleStyle,
               ),
-              SizedBox(height: AppSizes.spacing40),
+              const SizedBox(height: AppSizes.spacing40),
 
               /// 按钮区域
               _buildButtons(context, controller),
@@ -91,13 +88,13 @@ class AuthorizationPage extends StatelessWidget {
 
   /// 构建用户头像区域
   Widget _buildAvatar(User userInfo, BuildContext context) {
-    final avatarUrl = userInfo.avatar ?? _defaultAvatar;
+    final avatarUrl = userInfo.avatar;
 
     return Container(
         width: _avatarSize,
         height: _avatarSize,
         decoration: BoxDecoration(
-          color: AppColors.primary.withOpacity(_avatarBackgroundOpacity),
+          color: AppColors.primary.withValues(alpha: _avatarBackgroundOpacity),
           shape: BoxShape.circle,
         ),
         child: Center(
@@ -111,12 +108,12 @@ class AuthorizationPage extends StatelessWidget {
                       imageUrl: avatarUrl,
                       fit: BoxFit.cover,
                       placeholder: (context, url) =>
-                          Center(child: CircularProgressIndicator()),
+                          const Center(child: CircularProgressIndicator()),
                       errorWidget: (context, url, error) {
                         debugPrint('加载头像失败: $error');
                         return Container(
                           color: _avatarPlaceholderColor,
-                          child: Icon(Icons.person,
+                          child: const Icon(Icons.person,
                               size: AppSizes.spacing36,
                               color: AppColors.textWhite),
                         );
@@ -124,7 +121,7 @@ class AuthorizationPage extends StatelessWidget {
                     )
                   : Container(
                       color: _avatarPlaceholderColor,
-                      child: Icon(Icons.person,
+                      child: const Icon(Icons.person,
                           size: AppSizes.spacing36, color: AppColors.textWhite),
                     ),
             ),
@@ -147,15 +144,15 @@ class AuthorizationPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(_buttonBorderRadius),
             ),
           ),
-          child: const Text(
-            '取消',
-            style: TextStyle(
+          child: Text(
+            'cancel'.tr,
+            style: const TextStyle(
               color: AppColors.primary,
               fontSize: AppSizes.font16,
             ),
           ),
         ),
-        SizedBox(width: AppSizes.spacing20),
+        const SizedBox(width: AppSizes.spacing20),
 
         /// 确认登录按钮
         ElevatedButton(
@@ -165,10 +162,11 @@ class AuthorizationPage extends StatelessWidget {
               Get.offAllNamed(Routes.HOME);
               Get.find<HomeController>().changeTabIndex(0);
             } else {
-              // TODO: 显示授权失败提示
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('授权失败，请重试')),
-              );
+              // 用 Get.snackbar 而非 ScaffoldMessenger：后者在 await 之后用 context 会踩
+              // use_build_context_synchronously，而扫码授权本就是全局操作，不依赖某个页面的 context
+              Get.snackbar('info'.tr, 'scan_auth.failed'.tr,
+                  snackPosition: SnackPosition.TOP,
+                  duration: const Duration(seconds: 2));
             }
           },
           style: ElevatedButton.styleFrom(
@@ -179,7 +177,7 @@ class AuthorizationPage extends StatelessWidget {
             ),
           ),
           child: Text(
-            '确认登录',
+            'scan_auth.confirm_login'.tr,
             style: _buttonTextStyle.copyWith(color: AppColors.textWhite),
           ),
         ),

@@ -8,7 +8,7 @@ import '../../../../routes/app_routes.dart';
 import '../../../controller/wallet_controller.dart';
 
 class WalletPaymentPage extends GetView<WalletController> {
-  WalletPaymentPage({Key? key}) : super(key: key);
+  const WalletPaymentPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -35,11 +35,11 @@ class WalletPaymentPage extends GetView<WalletController> {
       builder: (_) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('支付'),
+            title: Text('wallet.pay'.tr),
             elevation: 0,
             leading: IconButton(
-              icon: Icon(Icons.arrow_back_ios_new),
-              onPressed: () => Get.toNamed('${Routes.HOME}'),
+              icon: const Icon(Icons.arrow_back_ios_new),
+              onPressed: () => Get.toNamed(Routes.HOME),
             ),
           ),
           body: SingleChildScrollView(
@@ -50,23 +50,23 @@ class WalletPaymentPage extends GetView<WalletController> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Obx(() => _buildBalanceInfo(context)),
-                  SizedBox(height: AppSizes.spacing30),
-                  Text('收款方地址',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                  SizedBox(height: AppSizes.spacing10),
+                  const SizedBox(height: AppSizes.spacing30),
+                  Text('wallet.payee_address'.tr,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: AppSizes.spacing10),
                   TextFormField(
                     controller: toAddressController,
                     readOnly:
                         toAddressController.text.isNotEmpty, // 如果是扫码进来的，建议只读
                     decoration: InputDecoration(
-                      hintText: '输入收款方地址',
+                      hintText: 'wallet.input_payee_address'.tr,
                       border: OutlineInputBorder(
                           borderRadius:
                               BorderRadius.circular(AppSizes.radius12)),
-                      prefixIcon: Icon(Icons.store),
+                      prefixIcon: const Icon(Icons.store),
                       suffixIcon: toAddressController.text.isEmpty
                           ? IconButton(
-                              icon: Icon(Icons.paste),
+                              icon: const Icon(Icons.paste),
                               onPressed: () async {
                                 final data = await Clipboard.getData(
                                     Clipboard.kTextPlain);
@@ -78,12 +78,14 @@ class WalletPaymentPage extends GetView<WalletController> {
                           : null,
                     ),
                     validator: (v) =>
-                        v == null || v.length != 40 ? '请输入有效的40位地址' : null,
+                        v == null || v.length != 40
+                            ? 'wallet.invalid_address_40'.tr
+                            : null,
                   ),
-                  SizedBox(height: 24),
-                  Text('支付金额',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                  SizedBox(height: 10),
+                  const SizedBox(height: 24),
+                  Text('wallet.pay_amount'.tr,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 10),
                   TextFormField(
                     controller: amountController,
                     keyboardType:
@@ -100,35 +102,35 @@ class WalletPaymentPage extends GetView<WalletController> {
                       border: OutlineInputBorder(
                           borderRadius:
                               BorderRadius.circular(AppSizes.radius12)),
-                      prefixIcon: Icon(Icons.attach_money),
+                      prefixIcon: const Icon(Icons.attach_money),
                     ),
                     onChanged: (v) => controller.computeEstimatedFee(v),
                     validator: (v) {
-                      if (v == null || v.isEmpty) return '请输入金额';
+                      if (v == null || v.isEmpty) return 'wallet.input_amount'.tr;
                       final val = double.tryParse(v);
-                      if (val == null || val <= 0) return '金额无效';
+                      if (val == null || val <= 0) return 'wallet.amount_invalid'.tr;
                       final feeVal =
                           double.tryParse(controller.calculateFee(v)) ?? 0.0;
                       final balance = double.tryParse(
                               controller.wallet.value?.balance ?? '0') ??
                           0.0;
                       if ((val + feeVal) > balance) {
-                        return '余额不足';
+                        return 'wallet.insufficient_balance'.tr;
                       }
                       return null;
                     },
                   ),
-                  SizedBox(height: AppSizes.spacing12),
+                  const SizedBox(height: AppSizes.spacing12),
                   Obx(() {
                     final feeText = controller.estimatedFee.value;
                     return Text(
-                      '预计手续费: $feeText COIN',
+                      'wallet.est_fee'.trParams({'fee': feeText}),
                       style: TextStyle(
                           color: AppColors.themed.textSecondary,
                           fontSize: AppSizes.font12),
                     );
                   }),
-                  SizedBox(height: AppSizes.spacing40),
+                  const SizedBox(height: AppSizes.spacing40),
                   SizedBox(
                     width: double.infinity,
                     height: AppSizes.spacing50,
@@ -150,8 +152,8 @@ class WalletPaymentPage extends GetView<WalletController> {
                         backgroundColor: AppColors.primary,
                         foregroundColor: AppColors.textWhite,
                       ),
-                      child: const Text('确认支付',
-                          style: TextStyle(fontSize: AppSizes.font16)),
+                      child: Text('wallet.confirm_payment'.tr,
+                          style: const TextStyle(fontSize: AppSizes.font16)),
                     ),
                   ),
                 ],
@@ -167,16 +169,16 @@ class WalletPaymentPage extends GetView<WalletController> {
     return Container(
       padding: const EdgeInsets.all(AppSizes.spacing16),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.1),
+        color: AppColors.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(AppSizes.radius12),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('当前可用余额'),
+          Text('wallet.available_balance'.tr),
           Text(
             '${controller.wallet.value?.balance ?? "0.00"} COIN',
-            style: TextStyle(
+            style: const TextStyle(
               color: AppColors.primary,
               fontWeight: FontWeight.bold,
               fontSize: AppSizes.font18,

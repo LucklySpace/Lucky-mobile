@@ -1,6 +1,7 @@
+// ignore_for_file: constant_identifier_names, non_constant_identifier_names — 正则/字典常量沿用 SCREAMING_CASE 约定
 /// 常见正则表达式工具类
 class RegexUtils {
-  static final Map<String, String> cityMap = Map();
+  static final Map<String, String> cityMap = {};
 
   /// Return whether input matches regex of simple mobile.
   /// 判断输入字符串是否符合手机号
@@ -187,7 +188,7 @@ List<String> ID_CARD_PROVINCE_DICT = [
 class RegexConstants {
   ///Regex of simple mobile.
   ///简单移动电话的正则表达式
-  static const String REGEX_MOBILE_SIMPLE = "^[1]\\d{10}\$";
+  static const String REGEX_MOBILE_SIMPLE = '^[1]\\d{10}\$';
 
   /// Regex of exact mobile.
   ///  <p>china mobile: 134(0-8), 135, 136, 137, 138, 139, 147, 150, 151, 152, 157, 158, 159, 165, 172, 178, 182, 183, 184, 187, 188, 195, 197, 198</p>
@@ -197,10 +198,10 @@ class RegexConstants {
   ///  <p>global star: 1349</p>
   ///  <p>virtual operator: 170, 171</p>
   static const String REGEX_MOBILE_EXACT =
-      "^((13[0-9])|(14[579])|(15[0-35-9])|(16[2567])|(17[0-35-8])|(18[0-9])|(19[0-35-9]))\\d{8}\$";
+      '^((13[0-9])|(14[579])|(15[0-35-9])|(16[2567])|(17[0-35-8])|(18[0-9])|(19[0-35-9]))\\d{8}\$';
 
   /// Regex of telephone number.
-  static const String REGEX_TEL = "^0\\d{2,3}[- ]?\\d{7,8}\$";
+  static const String REGEX_TEL = '^0\\d{2,3}[- ]?\\d{7,8}\$';
 
   /// Regex of id card number which length is 15.
   static const String regexIdCard15 =
@@ -208,27 +209,27 @@ class RegexConstants {
 
   /// Regex of id card number which length is 15.
   static const String REGEX_ID_CARD15 =
-      "^[1-9]\\d{7}((0\\d)|(1[0-2]))(([0|1|2]\\d)|3[0-1])\\d{3}\$";
+      '^[1-9]\\d{7}((0\\d)|(1[0-2]))(([0|1|2]\\d)|3[0-1])\\d{3}\$';
 
   /// Regex of id card number which length is 18.
   static const String REGEX_ID_CARD18 =
-      "^[1-9]\\d{5}[1-9]\\d{3}((0\\d)|(1[0-2]))(([0|1|2]\\d)|3[0-1])\\d{3}([0-9Xx])\$";
+      '^[1-9]\\d{5}[1-9]\\d{3}((0\\d)|(1[0-2]))(([0|1|2]\\d)|3[0-1])\\d{3}([0-9Xx])\$';
 
   ///Regex of email.
   static const String REGEX_EMAIL =
-      "^\\w+([-+.]\\w+)*@\\w+([-.]\\w+)*\\.\\w+([-.]\\w+)*\$";
+      '^\\w+([-+.]\\w+)*@\\w+([-.]\\w+)*\\.\\w+([-.]\\w+)*\$';
 
   ///Regex of url.
-  static const String REGEX_URL = "[a-zA-z]+://[^\\s]*";
+  static const String REGEX_URL = '[a-zA-z]+://[^\\s]*';
 
   ///Regex of Chinese character.
-  static const String REGEX_ZH = "^[\\u4e00-\\u9fa5]+\$";
+  static const String REGEX_ZH = '^[\\u4e00-\\u9fa5]+\$';
 
   /// Regex of username.
   /// <p>scope for "a-z", "A-Z", "0-9", "_", "Chinese character"</p>
   /// <p>can't end with "_"</p>
   /// <p>length is between 6 to 20</p>
-  static const String REGEX_USERNAME = "^[\\w\\u4e00-\\u9fa5]{6,20}(?<!_)\$";
+  static const String REGEX_USERNAME = '^[\\w\\u4e00-\\u9fa5]{6,20}(?<!_)\$';
 
   /// must contain letters and numbers, 6 ~ 18.
   /// 必须包含字母和数字, 6~18.
@@ -247,63 +248,63 @@ class RegexConstants {
 
   /// Regex of date which pattern is "yyyy-MM-dd".
   static const String REGEX_DATE =
-      "^(?:(?!0000)[0-9]{4}-(?:(?:0[1-9]|1[0-2])-(?:0[1-9]|1[0-9]|2[0-8])|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)-02-29)\$";
+      '^(?:(?!0000)[0-9]{4}-(?:(?:0[1-9]|1[0-2])-(?:0[1-9]|1[0-9]|2[0-8])|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)-02-29)\$';
 
   /// Regex of ip address.
   static const String REGEX_IP =
-      "((2[0-4]\\d|25[0-5]|[01]?\\d\\d?)\\.){3}(2[0-4]\\d|25[0-5]|[01]?\\d\\d?)";
+      '((2[0-4]\\d|25[0-5]|[01]?\\d\\d?)\\.){3}(2[0-4]\\d|25[0-5]|[01]?\\d\\d?)';
 
   ///////////////////////////////////////////////////////////////////////////
   // The following come from http://tool.oschina.net/regex
   ///////////////////////////////////////////////////////////////////////////
 
   /// Regex of double-byte characters.
-  static const String REGEX_DOUBLE_BYTE_CHAR = "[^\\x00-\\xff]";
+  static const String REGEX_DOUBLE_BYTE_CHAR = '[^\\x00-\\xff]';
 
   /// Regex of blank line.
-  static const String REGEX_BLANK_LINE = "\\n\\s*\\r";
+  static const String REGEX_BLANK_LINE = '\\n\\s*\\r';
 
   /// Regex of QQ number.
-  static const String REGEX_QQ_NUM = "[1-9][0-9]{4,}";
+  static const String REGEX_QQ_NUM = '[1-9][0-9]{4,}';
 
   /// Regex of postal code in China.
-  static const String REGEX_CHINA_POSTAL_CODE = "[1-9]\\d{5}(?!\\d)";
+  static const String REGEX_CHINA_POSTAL_CODE = '[1-9]\\d{5}(?!\\d)';
 
   /// Regex of integer.
-  static const String REGEX_INTEGER = "^(-?[1-9]\\d*)|0\$";
+  static const String REGEX_INTEGER = '^(-?[1-9]\\d*)|0\$';
 
   /// Regex of positive integer.
-  static const String REGEX_POSITIVE_INTEGER = "^[1-9]\\d*\$";
+  static const String REGEX_POSITIVE_INTEGER = '^[1-9]\\d*\$';
 
   /// Regex of negative integer.
-  static const String REGEX_NEGATIVE_INTEGER = "^-[1-9]\\d*\$";
+  static const String REGEX_NEGATIVE_INTEGER = '^-[1-9]\\d*\$';
 
   /// Regex of non-negative integer.
-  static const String REGEX_NOT_NEGATIVE_INTEGER = "^[1-9]\\d*|0\$";
+  static const String REGEX_NOT_NEGATIVE_INTEGER = '^[1-9]\\d*|0\$';
 
   /// Regex of non-positive integer.
-  static const String REGEX_NOT_POSITIVE_INTEGER = "^-[1-9]\\d*|0\$";
+  static const String REGEX_NOT_POSITIVE_INTEGER = '^-[1-9]\\d*|0\$';
 
   /// Regex of positive float.
   static const String REGEX_FLOAT =
-      "^-?([1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*|0?\\.0+|0)\$";
+      '^-?([1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*|0?\\.0+|0)\$';
 
   /// Regex of positive float.
   static const String REGEX_POSITIVE_FLOAT =
-      "^[1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*\$";
+      '^[1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*\$';
 
   /// Regex of negative float.
   static const String REGEX_NEGATIVE_FLOAT =
-      "^-[1-9]\\d*\\.\\d*|-0\\.\\d*[1-9]\\d*\$";
+      '^-[1-9]\\d*\\.\\d*|-0\\.\\d*[1-9]\\d*\$';
 
   /// Regex of positive float.
   static const String REGEX_NOT_NEGATIVE_FLOAT =
-      "^[1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*|0?\\.0+|0\$";
+      '^[1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*|0?\\.0+|0\$';
 
   ///Regex of negative float.
   ///
   static const String REGEX_NOT_POSITIVE_FLOAT =
-      "^(-([1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*))|0?\\.0+|0\$";
+      '^(-([1-9]\\d*\\.\\d*|0\\.\\d*[1-9]\\d*))|0?\\.0+|0\$';
 
   /// Email regex
   /// email正则表达式

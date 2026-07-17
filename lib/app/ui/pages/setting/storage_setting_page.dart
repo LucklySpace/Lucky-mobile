@@ -3,11 +3,12 @@ import 'package:get/get.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
+import '../../widgets/dialog/app_dialog.dart';
 import '../../widgets/icon/icon_font.dart';
 
 /// 存储管理页面
 class StorageSettingPage extends StatefulWidget {
-  StorageSettingPage({super.key});
+  const StorageSettingPage({super.key});
 
   @override
   State<StorageSettingPage> createState() => _StorageSettingPageState();
@@ -17,23 +18,23 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
   // 存储使用情况（模拟数据）
   final List<Map<String, dynamic>> _storageItems = [
     {
-      'title': '聊天图片',
+      'title': 'storage.images'.tr,
       'size': 128.5,
     },
     {
-      'title': '聊天视频',
+      'title': 'storage.videos'.tr,
       'size': 256.8,
     },
     {
-      'title': '语音消息',
+      'title': 'storage.voice'.tr,
       'size': 45.2,
     },
     {
-      'title': '文件',
+      'title': 'storage.files'.tr,
       'size': 89.6,
     },
     {
-      'title': '缓存',
+      'title': 'storage.cache'.tr,
       'size': 156.3,
     },
   ];
@@ -47,29 +48,28 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
       backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
-        physics: const BouncingScrollPhysics(),
         children: [
-          SizedBox(height: AppSizes.spacing20),
+          const SizedBox(height: AppSizes.spacing20),
 
           // 存储概览卡片
           _buildStorageOverview(),
 
-          SizedBox(height: AppSizes.spacing24),
+          const SizedBox(height: AppSizes.spacing24),
 
           // 存储详情列表
-          _buildSection('详情占用', [
+          _buildSection('storage.details'.tr, [
             _buildStorageDetails(),
           ]),
 
-          SizedBox(height: AppSizes.spacing24),
+          const SizedBox(height: AppSizes.spacing24),
 
           // 清理操作
-          _buildSection('快速清理', [
-            _buildActionTile(
-                '一键清理缓存', '清理应用运行产生的临时文件', () => _showClearCacheDialog()),
+          _buildSection('storage.quick_clean'.tr, [
+            _buildActionTile('storage.clean_cache'.tr, 'storage.clean_desc'.tr,
+                _showClearCacheDialog),
           ]),
 
-          SizedBox(height: AppSizes.spacing32),
+          const SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -77,14 +77,14 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: const Text('存储管理'),
+      title: Text('storage.title'.tr),
       centerTitle: true,
       backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_ios_new,
             color: AppColors.themed.textPrimary, size: 20),
-        onPressed: () => Get.back(),
+        onPressed: Get.back,
       ),
     );
   }
@@ -121,7 +121,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
         borderRadius: BorderRadius.circular(AppSizes.radius16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -130,13 +130,13 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
       child: Column(
         children: [
           Text(
-            '已用存储空间',
+            'storage.used'.tr,
             style: TextStyle(
               fontSize: AppSizes.font14,
               color: AppColors.themed.textSecondary,
             ),
           ),
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
           RichText(
             text: TextSpan(
               children: [
@@ -159,7 +159,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
               ],
             ),
           ),
-          SizedBox(height: AppSizes.spacing24),
+          const SizedBox(height: AppSizes.spacing24),
           // 进度条
           Stack(
             children: [
@@ -182,7 +182,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
                     borderRadius: BorderRadius.circular(6),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primary.withOpacity(0.3),
+                        color: AppColors.primary.withValues(alpha: 0.3),
                         blurRadius: 4,
                         offset: const Offset(0, 2),
                       ),
@@ -192,19 +192,19 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
               ),
             ],
           ),
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '已使用 35%',
+                'storage.used_percent'.trArgs(['35%']),
                 style: TextStyle(
                   fontSize: AppSizes.font12,
                   color: AppColors.themed.textSecondary,
                 ),
               ),
               Text(
-                '可用 643.2 MB / 1000 MB',
+                'storage.available'.trArgs(['643.2 MB', '1000 MB']),
                 style: TextStyle(
                   fontSize: AppSizes.font12,
                   color: AppColors.themed.textSecondary,
@@ -299,7 +299,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
                         color: AppColors.themed.textPrimary,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle,
                       style: TextStyle(
@@ -320,56 +320,40 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
   }
 
   /// 显示清理缓存对话框
-  void _showClearCacheDialog() {
-    final cacheItem = _storageItems.firstWhere((e) => e['title'] == '缓存');
+  Future<void> _showClearCacheDialog() async {
+    final cacheItem =
+        _storageItems.firstWhere((e) => e['title'] == 'storage.cache'.tr);
     final cacheSize = cacheItem['size'] as double;
 
     if (cacheSize <= 0) {
-      Get.snackbar('提示', '暂无缓存需要清理', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('info'.tr, 'storage.no_cache'.tr,
+          snackPosition: SnackPosition.BOTTOM);
       return;
     }
 
-    Get.dialog(
-      AlertDialog(
-        title: const Text('清理缓存'),
-        content: Text('确定要清理 ${cacheSize.toStringAsFixed(1)} MB 缓存吗？'),
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSizes.radius12)),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text('取消',
-                style: TextStyle(color: AppColors.themed.textSecondary)),
-          ),
-          TextButton(
-            onPressed: () {
-              Get.back();
-              _clearCache();
-            },
-            child: const Text('确定',
-                style: TextStyle(
-                    color: AppColors.primary, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+    final confirm = await AppDialog.confirm(
+      title: 'storage.clean_title'.tr,
+      content: 'storage.clean_confirm'
+          .trParams({'size': '${cacheSize.toStringAsFixed(1)} MB'}),
     );
+    if (confirm) _clearCache();
   }
 
   /// 清理缓存
   void _clearCache() {
     setState(() {
       for (var item in _storageItems) {
-        if (item['title'] == '缓存') {
+        if (item['title'] == 'storage.cache'.tr) {
           item['size'] = 0.0;
         }
       }
     });
 
     Get.snackbar(
-      '提示',
-      '缓存已清理',
+      'info'.tr,
+      'storage.cleaned'.tr,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.themed.cardSurface.withOpacity(0.9),
+      backgroundColor: AppColors.themed.cardSurface.withValues(alpha: 0.9),
       colorText: AppColors.themed.textPrimary,
     );
   }

@@ -6,11 +6,10 @@ import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../../utils/i18n_util.dart';
-import '../../../controller/chat_controller.dart';
 import '../../../controller/search_controller.dart' as search_ctrl;
-import '../../../models/chats.dart';
 import '../../../models/friend.dart';
-import '../../../models/search_message_result.dart';
+import '../../../models/message_search_result.dart';
+import '../../widgets/text/highlighted_text.dart';
 import '../../widgets/icon/icon_font.dart';
 
 /// 搜索页面
@@ -21,7 +20,7 @@ import '../../widgets/icon/icon_font.dart';
 /// - 分类展示结果
 /// - 历史记录管理
 class SearchPage extends GetView<search_ctrl.SearchController> {
-  SearchPage({super.key});
+  const SearchPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +90,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
               Icon(Iconfont.search, color: AppColors.themed.textHint, size: 18),
           prefixIconConstraints: const BoxConstraints(minWidth: 40),
           suffixIcon: Obx(() => controller.currentKeyword.isEmpty
-              ? SizedBox()
+              ? const SizedBox()
               : IconButton(
                   icon: Icon(Icons.cancel,
                       color: AppColors.themed.textHint, size: 18),
@@ -110,10 +109,10 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   /// 构建取消按钮
   Widget _buildCancelButton() {
     return TextButton(
-      onPressed: () => Get.back(),
+      onPressed: Get.back,
       child: Text(
         I18n.t('cancel'),
-        style: TextStyle(
+        style: const TextStyle(
             color: AppColors.primary,
             fontSize: AppSizes.font16,
             fontWeight: FontWeight.w500),
@@ -126,7 +125,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
     return Obx(() {
       if (controller.isSearching.value &&
           controller.currentKeyword.isNotEmpty) {
-        return Center(
+        return const Center(
           child: CircularProgressIndicator(
             strokeWidth: 2,
             valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
@@ -149,28 +148,31 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   /// 构建搜索结果列表
   Widget _buildSearchResults() {
     return ListView(
-      physics: const BouncingScrollPhysics(),
       children: [
         if (controller.contactResults.isNotEmpty)
           _buildSection(
             title: I18n.t('search.contacts'),
+            category: 'contacts',
             items: controller.contactResults,
             itemBuilder: (friend) => _buildContactItem(friend as Friend),
           ),
-        if (controller.groupResults.isNotEmpty)
+        if (controller.singleChatResults.isNotEmpty)
           _buildSection(
-            title: I18n.t('search.groups'),
-            items: controller.groupResults,
-            itemBuilder: (chat) => _buildGroupItem(chat as Chats),
-          ),
-        if (controller.messageResults.isNotEmpty)
-          _buildSection(
-            title: I18n.t('search.messages'),
-            items: controller.messageResults,
+            title: I18n.t('search.single_chats'),
+            category: 'single_chats',
+            items: controller.singleChatResults,
             itemBuilder: (result) =>
-                _buildMessageResultItem(result as SearchMessageResult),
+                _buildMessageResultItem(result as MessageSearchResult),
           ),
-        SizedBox(height: AppSizes.spacing32),
+        if (controller.groupChatResults.isNotEmpty)
+          _buildSection(
+            title: I18n.t('search.group_chats'),
+            category: 'group_chats',
+            items: controller.groupChatResults,
+            itemBuilder: (result) =>
+                _buildMessageResultItem(result as MessageSearchResult),
+          ),
+        const SizedBox(height: AppSizes.spacing32),
       ],
     );
   }
@@ -178,11 +180,14 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   /// 构建分类列表节
   Widget _buildSection({
     required String title,
+    required String category,
     required List items,
     required Widget Function(dynamic) itemBuilder,
   }) {
-    final bool showMore = items.length > 3;
-    final displayItems = showMore ? items.take(3).toList() : items;
+    // 用控制器里的常量而不是字面量 3：此前两处各写各的，改常量不会有任何效果
+    const limit = search_ctrl.SearchController.overviewSectionLimit;
+    final bool showMore = items.length > limit;
+    final displayItems = showMore ? items.take(limit).toList() : items;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,9 +218,11 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
         ),
         if (showMore)
           InkWell(
-            onTap: () {
-              // TODO: 跳转到该分类的完整结果页
-            },
+            // SearchCategoryPage 早就写好了，只是一直没人跳转过去
+            onTap: () => Get.toNamed(
+              '${Routes.HOME}${Routes.SEARCH_CATEGORY}',
+              arguments: {'title': title, 'category': category},
+            ),
             child: Container(
               height: 48,
               color: AppColors.themed.cardSurface,
@@ -223,14 +230,14 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
                   const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
               child: Row(
                 children: [
-                  Icon(Iconfont.search, size: 14, color: AppColors.primary),
-                  SizedBox(width: 8),
+                  const Icon(Iconfont.search, size: 14, color: AppColors.primary),
+                  const SizedBox(width: 8),
                   Text(
                     '${I18n.t('search.more')} $title',
-                    style: TextStyle(
+                    style: const TextStyle(
                         color: AppColors.primary, fontSize: AppSizes.font14),
                   ),
-                  Spacer(),
+                  const Spacer(),
                   Icon(Iconfont.fromName('right'),
                       size: 14, color: AppColors.themed.textHint),
                 ],
@@ -241,20 +248,37 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
     );
   }
 
-  /// 构建联系人搜索结果项
+  /// 联系人条目（对齐微信）。
+  ///
+  /// 标题**备注优先**，与通讯录各处的展示一致。副标题的职责是交代**「为什么匹配」**：
+  /// 搜索覆盖 备注/昵称/账号 三个字段（见 `FriendDao.searchFriends`），命中的字段若没被
+  /// 标题体现出来，用户就会看到一条「凭什么搜出来」的结果——所以此时把命中来源补在副标题。
   Widget _buildContactItem(Friend friend) {
-    final keyword = controller.currentKeyword.value;
-    final friendId = friend.friendId;
-    final bool matchId = friendId.toLowerCase().contains(keyword.toLowerCase());
+    final keyword = controller.currentKeyword.value.toLowerCase();
+    final alias = friend.alias ?? '';
+    final title = alias.isNotEmpty ? alias : friend.name;
+
+    bool hit(String v) =>
+        keyword.isNotEmpty && v.toLowerCase().contains(keyword);
+
+    // 标题已体现命中就不重复；否则按「昵称 > 账号」交代来源
+    String? reason;
+    if (!hit(title)) {
+      if (hit(friend.name)) {
+        reason = '${'search.nickname'.tr}: ${friend.name}';
+      } else if (hit(friend.friendId)) {
+        reason = 'ID: ${friend.friendId}';
+      }
+    }
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSizes.spacing16, vertical: 4),
       leading: _buildAvatar(friend.fullAvatar, Iconfont.person),
-      title: _buildHighlightedText(friend.name),
-      subtitle: matchId && keyword.isNotEmpty
-          ? _buildHighlightedText('ID: $friendId', isSubtitle: true)
-          : null,
+      title: _buildHighlightedText(title),
+      subtitle: reason == null
+          ? null
+          : _buildHighlightedText(reason, isSubtitle: true),
       onTap: () {
         Get.toNamed('${Routes.HOME}${Routes.FRIEND_PROFILE}',
             arguments: {'userId': friend.friendId});
@@ -263,41 +287,52 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   }
 
   /// 构建群组搜索结果项
-  Widget _buildGroupItem(Chats chat) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSizes.spacing16, vertical: 4),
-      leading: _buildAvatar(chat.fullAvatar, Iconfont.contacts),
-      title: _buildHighlightedText(chat.name),
-      onTap: () {
-        Get.find<ChatController>().changeCurrentChat(chat);
-      },
-    );
-  }
-
   /// 构建消息搜索结果项
-  Widget _buildMessageResultItem(SearchMessageResult result) {
+  /// 聊天记录结果条目（对齐微信）。
+  ///
+  /// 命中 **1 条**时副标题直接显示那条消息的正文并高亮关键词；
+  /// 命中 **多条**时显示「共 N 条相关聊天记录」——N 来自 SQL 的 COUNT(*)，
+  /// 不需要把命中消息读进内存（某些会话命中上万条）。
+  Widget _buildMessageResultItem(MessageSearchResult result) {
+    final keyword = controller.currentKeyword.value;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSizes.spacing16, vertical: 4),
       leading: _buildAvatar(result.fullAvatar, Iconfont.message),
       title: Text(
         result.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
             color: AppColors.themed.textPrimary,
             fontSize: AppSizes.font16,
             fontWeight: FontWeight.w500),
       ),
-      subtitle: Text(
-        '${result.messageCount} ${I18n.t('search.related_records')}',
-        style: TextStyle(
-            color: AppColors.themed.textHint, fontSize: AppSizes.font13),
-      ),
+      subtitle: result.isSingleHit
+          ? HighlightedText(
+              text: result.previewText,
+              keyword: keyword,
+              maxLines: 1,
+              style: TextStyle(
+                  color: AppColors.themed.textHint, fontSize: AppSizes.font13),
+            )
+          : Text(
+              I18n.t('search.related_records')
+                  .replaceFirst('{count}', '${result.matchCount}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: AppColors.themed.textHint, fontSize: AppSizes.font13),
+            ),
       trailing:
           Icon(Iconfont.fromName('right'), size: 14, color: AppColors.themed.textHint),
-      onTap: () {
-        // TODO: 跳转到该会话的消息详情搜索页
-      },
+      onTap: () => Get.toNamed(
+        '${Routes.HOME}${Routes.CHAT_MESSAGE_SEARCH}',
+        arguments: {
+          'result': result,
+          'keyword': keyword,
+        },
+      ),
     );
   }
 
@@ -350,7 +385,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
       }
       spans.add(TextSpan(
         text: text.substring(index, index + keyword.length),
-        style: TextStyle(
+        style: const TextStyle(
             color: AppColors.primary, fontWeight: FontWeight.bold),
       ));
       start = index + keyword.length;
@@ -378,8 +413,8 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 70, color: AppColors.themed.textHint.withOpacity(0.5)),
-          SizedBox(height: AppSizes.spacing16),
+              size: 70, color: AppColors.themed.textHint.withValues(alpha: 0.5)),
+          const SizedBox(height: AppSizes.spacing16),
           Text(
             I18n.t('search.no_result'),
             style: TextStyle(
@@ -394,7 +429,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   Widget _buildSearchHistory(TextEditingController searchTextController) {
     return Obx(() {
       if (controller.searchHistory.isEmpty) {
-        return SizedBox();
+        return const SizedBox();
       }
       return ListView(
         padding: const EdgeInsets.symmetric(
@@ -418,7 +453,7 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
               ),
             ],
           ),
-          SizedBox(height: AppSizes.spacing16),
+          const SizedBox(height: AppSizes.spacing16),
           Wrap(
             spacing: AppSizes.spacing10,
             runSpacing: AppSizes.spacing10,

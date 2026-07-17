@@ -35,8 +35,8 @@ class Friend {
   /// 地区
   String? location;
 
-  /// 是否拉黑 (1: 正常, 2: 已拉黑)
-  int? black;
+  /// 是否拉黑 (1: 正常, 2: 已拉黑)，字段名对齐后端 FriendProfileVo.isBlacklisted
+  int? isBlacklisted;
 
   /// 标志位
   int? flag;
@@ -58,7 +58,7 @@ class Friend {
     this.avatar,
     this.gender,
     this.location,
-    this.black,
+    this.isBlacklisted,
     this.flag,
     this.birthday,
     this.selfSignature,
@@ -76,25 +76,25 @@ class Friend {
       gender: json['gender'] is int
           ? json['gender']
           : (json['gender'] != null
-              ? int.tryParse(json['gender'].toString() ?? '')
+              ? int.tryParse(json['gender'].toString())
               : null),
       location: json['location']?.toString() ?? '',
-      black: json['black'] is int
-          ? json['black']
-          : (json['black'] != null
-              ? int.tryParse(json['black'].toString() ?? '')
+      isBlacklisted: json['isBlacklisted'] is int
+          ? json['isBlacklisted']
+          : (json['isBlacklisted'] != null
+              ? int.tryParse(json['isBlacklisted'].toString())
               : null),
       flag: json['flag'] is int
           ? json['flag']
           : (json['flag'] != null
-              ? int.tryParse(json['flag'].toString() ?? '')
+              ? int.tryParse(json['flag'].toString())
               : null),
       birthday: json['birthday']?.toString() ?? '',
       selfSignature: json['selfSignature']?.toString() ?? '',
       sequence: json['sequence'] is int
           ? json['sequence']
           : (json['sequence'] != null
-              ? int.tryParse(json['sequence'].toString() ?? '')
+              ? int.tryParse(json['sequence'].toString())
               : null),
     );
   }
@@ -109,7 +109,7 @@ class Friend {
       'avatar': avatar,
       'gender': gender,
       'location': location,
-      'black': black,
+      'isBlacklisted': isBlacklisted,
       'flag': flag,
       'birthday': birthday,
       'selfSignature': selfSignature,
@@ -121,10 +121,10 @@ class Friend {
   String get displayName => alias?.isNotEmpty == true ? alias! : name;
 
   /// 是否已拉黑
-  bool get isBlacklisted => black == 2;
+  bool get isBlocked => isBlacklisted == 2;
 
   /// 是否为正常状态
-  bool get isNormal => black != 2;
+  bool get isNormal => isBlacklisted != 2;
 
   /// 获取完整头像URL
   String get fullAvatar => AppConfig.getFullUrl(avatar);

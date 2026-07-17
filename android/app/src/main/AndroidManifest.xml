@@ -3,27 +3,70 @@
         android:name="android.hardware.camera"
         android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
-    <uses-permission android:name="android.permission.FLASHLIGHT" />
+
+    <!-- ============ 网络 ============ -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 断网检测（dio / WebSocket 重连判据） -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+
+    <!-- ============ 音视频通话（flutter_webrtc） ============ -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- RECORD_AUDIO 是 WebRTC 采集音频的硬前置，缺了通话必定无声/直接抛异常 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- 通话中切换听筒/扬声器、设置通信音频模式 -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <!-- 通话/长连接期间保持 CPU 唤醒（wakelock_plus） -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+
+    <!-- ============ 通知 ============ -->
+    <!-- Android 13(API 33)+ 必须动态申请，否则本地通知静默不展示 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.NFC"/>
-    <!-- 请求相机权限 -->
-    <uses-permission android:name="android.permission.CAMERA"/>
-    <!-- 请求读取存储权限（读取相册） -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
-    <!-- 请求写入存储权限（选择和保存相册中的图片）-->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
-    <!-- 如果使用了访问相册，且是 Android 10（API 29）及以上版本，还需要配置 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+
+    <!-- ============ 后台任务（workmanager）与通话前台服务 ============ -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <!--
+        Android 14(API 34) 起，前台服务必须声明**类型**，且对应类型的权限缺一不可。
+        LiveKit 在通话/屏幕共享时会拉起带类型的前台服务；不声明的话，
+        一旦通话切到后台，系统会直接抛 SecurityException 把进程干掉。
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+
+    <!-- ============ 存储 / 相册 ============ -->
+    <!-- Android 13(API 33)+ 用细分的 READ_MEDIA_*，旧版仍需 READ_EXTERNAL_STORAGE -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"/>
+    <!-- API 29 起分区存储生效，写权限只对旧版本有意义 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28"/>
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
 
+    <!-- ============ 其它 ============ -->
+    <uses-permission android:name="android.permission.FLASHLIGHT" />
+    <uses-permission android:name="android.permission.NFC"/>
+
+    <!--
+        注意：明文 HTTP（usesCleartextTraffic）**只在 debug source set 里放行**
+        （见 src/debug/AndroidManifest.xml），release 包默认禁止明文，避免生产流量被中间人窃听/篡改。
+        enableOnBackInvokedCallback：启用 Android 13+ 的预测式返回手势。
+    -->
     <application
         android:label="Lucky"
         android:enableOnBackInvokedCallback="true"
-        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity android:name="com.yalantis.ucrop.UCropActivity"

@@ -11,7 +11,7 @@ class UserAvatarName extends StatelessWidget {
   final double avatarSize;
   final double borderRadius;
 
-  UserAvatarName({
+  const UserAvatarName({
     Key? key,
     this.avatar,
     this.name,
@@ -35,7 +35,7 @@ class UserAvatarName extends StatelessWidget {
             ? CachedNetworkImage(
                 imageUrl: avatar!,
                 fit: BoxFit.cover,
-                placeholder: (context, url) => Center(
+                placeholder: (context, url) => const Center(
                   child: SizedBox(
                     width: AppSizes.spacing20,
                     height: AppSizes.spacing20,

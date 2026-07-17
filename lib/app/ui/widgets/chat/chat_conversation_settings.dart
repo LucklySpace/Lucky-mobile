@@ -5,6 +5,7 @@ import '../../../../constants/app_colors.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../controller/chat_controller.dart';
 import '../../../models/chats.dart';
+import '../dialog/app_dialog.dart';
 import '../profile/profile_section_widgets.dart';
 
 /// 会话通用设置：免打扰、置顶、查找记录、清空聊天记录
@@ -58,28 +59,12 @@ class _ChatConversationSettingsState extends State<ChatConversationSettings> {
   }
 
   Future<void> _clearHistory() async {
-    final confirm = await Get.dialog<bool>(
-      AlertDialog(
-        title: Text('chat_info.clear_history'.tr),
-        content: Text(
-          widget.clearConfirmMessage ?? 'chat_info.clear_confirm'.tr,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(result: false),
-            child: Text('cancel'.tr),
-          ),
-          TextButton(
-            onPressed: () => Get.back(result: true),
-            child: Text(
-              'confirm'.tr,
-              style: const TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
+    final confirm = await AppDialog.danger(
+      title: 'chat_info.clear_history'.tr,
+      content: widget.clearConfirmMessage ?? 'chat_info.clear_confirm'.tr,
+      confirmText: 'confirm'.tr,
     );
-    if (confirm != true || _clearing) return;
+    if (!confirm || _clearing) return;
 
     setState(() => _clearing = true);
     try {

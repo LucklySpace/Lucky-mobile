@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:dio/dio.dart' as dio;
 import 'package:get/get.dart';
 
 import '../../../constants/group_mute_status.dart';
@@ -9,6 +8,7 @@ import '../../models/group.dart';
 import '../../models/group_invite_request.dart';
 import '../../../routes/app_routes.dart';
 import '../../models/group_member.dart';
+import '../../services/upload_service.dart';
 import 'chat_base_controller.dart';
 
 /// 聊天群组控制器
@@ -160,7 +160,7 @@ class ChatGroupController extends ChatBaseController {
     final current = groupMembers[groupId];
     if (current == null) return;
     final bucket = Map<String, GroupMember>.from(current);
-    bucket[member.memberId] = member;
+    bucket[member.userId] = member;
     _commitGroupMembersBucket(groupId, bucket);
   }
 
@@ -180,7 +180,7 @@ class ChatGroupController extends ChatBaseController {
   void updateGroupMembers(String groupId, List<GroupMember> members) {
     final memberMap = <String, GroupMember>{};
     for (final member in members) {
-      memberMap[member.memberId] = member;
+      memberMap[member.userId] = member;
     }
     _commitGroupMembersBucket(groupId, memberMap);
   }
@@ -328,11 +328,11 @@ class ChatGroupController extends ChatBaseController {
           groupType: cached.groupType,
           memberCount: cached.memberCount,
           introduction: cached.introduction,
-          announcement: cached.announcement,
+          notification: cached.notification,
           createTime: cached.createTime,
           joinType: cached.joinType,
           muteAll: cached.muteAll,
-          status: cached.status,
+          groupStatus: cached.groupStatus,
         );
         groupInfoCache.refresh();
       }
@@ -365,11 +365,11 @@ class ChatGroupController extends ChatBaseController {
           groupType: cached.groupType,
           memberCount: cached.memberCount,
           introduction: cached.introduction,
-          announcement: content.trim(),
+          notification: content.trim(),
           createTime: cached.createTime,
           joinType: cached.joinType,
           muteAll: cached.muteAll,
-          status: cached.status,
+          groupStatus: cached.groupStatus,
         );
         groupInfoCache.refresh();
       }
@@ -404,11 +404,11 @@ class ChatGroupController extends ChatBaseController {
           groupType: cached.groupType,
           memberCount: cached.memberCount,
           introduction: cached.introduction,
-          announcement: cached.announcement,
+          notification: cached.notification,
           createTime: cached.createTime,
           joinType: cached.joinType,
           muteAll: muteAll,
-          status: cached.status,
+          groupStatus: cached.groupStatus,
         );
         groupInfoCache.refresh();
       }
@@ -638,23 +638,9 @@ class ChatGroupController extends ChatBaseController {
     }
 
     try {
-      final identifier = file.path.hashCode.abs().toString();
-      final formData = dio.FormData.fromMap({
-        'file': await dio.MultipartFile.fromFile(
-          file.path,
-          filename: file.path.split('/').last,
-        ),
-      });
-      final uploadRes = await apiService.uploadImage(identifier, formData);
-      if (!uploadRes.isSuccess || uploadRes.data == null) {
-        throw BusinessException(uploadRes.message);
-      }
-
-      final data = uploadRes.data!;
-      final avatar = (data['url'] ?? data['path'] ?? '').toString();
-      if (avatar.isEmpty) {
-        throw BusinessException('头像上传失败');
-      }
+      final uploaded = await Get.find<UploadService>()
+          .upload(file, scene: UploadScene.avatar);
+      final avatar = uploaded.path;
 
       final response = await apiService.updateGroupInfo({
         'groupId': groupId,

@@ -6,9 +6,6 @@ class User {
   /// 用户ID
   final String userId;
 
-  /// 用户名（登录名）
-  final String? username;
-
   /// 昵称（显示名称）
   final String name;
 
@@ -27,38 +24,20 @@ class User {
   /// 个性签名
   final String? selfSignature;
 
-  /// 邮箱
-  final String? email;
-
-  /// 手机号
-  final String? phone;
-
-  /// 注册时间
-  final int? createTime;
-
-  /// 最后登录时间
-  final int? lastLoginTime;
-
   const User({
     required this.userId,
-    this.username,
     required this.name,
     required this.avatar,
     required this.gender,
     this.birthday,
     this.location,
     this.selfSignature,
-    this.email,
-    this.phone,
-    this.createTime,
-    this.lastLoginTime,
   });
 
   /// 从 JSON 解析
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       userId: json['userId']?.toString() ?? '',
-      username: json['username']?.toString(),
       name: json['name']?.toString() ?? '',
       avatar: json['avatar']?.toString() ?? '',
       gender: json['gender'] is int
@@ -67,18 +46,6 @@ class User {
       birthday: json['birthday']?.toString(),
       location: json['location']?.toString(),
       selfSignature: json['selfSignature']?.toString(),
-      email: json['email']?.toString(),
-      phone: json['phone']?.toString(),
-      createTime: json['createTime'] is int
-          ? json['createTime']
-          : (json['createTime'] != null
-              ? int.tryParse(json['createTime'].toString())
-              : null),
-      lastLoginTime: json['lastLoginTime'] is int
-          ? json['lastLoginTime']
-          : (json['lastLoginTime'] != null
-              ? int.tryParse(json['lastLoginTime'].toString())
-              : null),
     );
   }
 
@@ -86,22 +53,17 @@ class User {
   Map<String, dynamic> toJson() {
     return {
       'userId': userId,
-      'username': username,
       'name': name,
       'avatar': avatar,
       'gender': gender,
       'birthday': birthday,
       'location': location,
       'selfSignature': selfSignature,
-      'email': email,
-      'phone': phone,
-      'createTime': createTime,
-      'lastLoginTime': lastLoginTime,
     };
   }
 
-  /// 获取显示名称（优先使用昵称，用户名作为备选）
-  String get displayName => name.isNotEmpty ? name : (username ?? '未知用户');
+  /// 获取显示名称
+  String get displayName => name.isNotEmpty ? name : '未知用户';
 
   /// 是否为男性
   bool get isMale => gender == 1;

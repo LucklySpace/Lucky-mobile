@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:get/get.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/auth/session_user_mixin.dart';
 import '../../../config/backend_reachability.dart';
@@ -11,9 +13,13 @@ import '../../models/chats.dart';
 import '../../models/friend.dart';
 import '../../models/group_member.dart';
 import '../../models/message_receive.dart';
+import '../../models/sticker.dart';
 import '../../services/group_operation_handler.dart';
 import '../../services/message_action_handler.dart';
 import '../../services/message_normalizer.dart';
+import '../../services/message_ordering.dart';
+import '../../services/network_service.dart';
+import '../../services/websocket_service.dart';
 import '../../services/notification_service.dart';
 import 'chat_base_controller.dart';
 import 'chat_group_controller.dart';
@@ -79,10 +85,36 @@ class ChatCoordinatorController extends ChatBaseController {
   /// 分页大小（代理到message）
   int get pageSize => message.pageSize;
 
+  // ==================== 正在输入（typing） ====================
+
+  /// 各会话「对方正在输入」状态，键为 chatId。UI 观察此表渲染副标题。
+  final RxMap<String, bool> typingBySession = <String, bool>{}.obs;
+
+  /// 收到 typing 后的自动过期定时器（键为 chatId）；对端持续输入会不断续期。
+  final Map<String, Timer> _typingExpiryTimers = {};
+
+  /// 上次发出 typing 的时间，用于节流。
+  DateTime _lastTypingSentAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// typing 信号发送节流窗口。须小于 [_typingExpiry] 以保证对端指示不闪断。
+  static const Duration _typingThrottle = Duration(seconds: 3);
+
+  /// 对端 typing 指示的存活时长，超时未再收到则自动消失。
+  static const Duration _typingExpiry = Duration(seconds: 5);
+
+  // ==================== 消息多选（批量转发/删除） ====================
+
+  /// 是否处于多选模式。
+  final RxBool selectionMode = false.obs;
+
+  /// 已选中的消息（保序，供批量转发按原始顺序发送）。
+  final RxList<IMessage> selectedMessages = <IMessage>[].obs;
+
   DateTime? _lastSyncAt;
   bool _syncInFlight = false;
 
   AuthEventSubscription? _authSubscription;
+  StreamSubscription<void>? _onlineSubscription;
 
   // ==================== 生命周期 ====================
 
@@ -103,11 +135,20 @@ class ChatCoordinatorController extends ChatBaseController {
   void onReady() {
     super.onReady();
     _authSubscription = bindAuthEvents(onSessionCleared: resetOnLogout);
+
+    // 网络从离线恢复时冲刷离线队列（断网期间发的消息在这里自动补发）
+    _onlineSubscription =
+        Get.find<NetworkService>().onOnlineRestored.listen((_) => flushOutbox());
   }
 
   @override
   void onClose() {
+    _onlineSubscription?.cancel();
     _authSubscription?.cancel();
+    for (final timer in _typingExpiryTimers.values) {
+      timer.cancel();
+    }
+    _typingExpiryTimers.clear();
     Get.delete<ChatSessionController>(tag: 'chat_session');
     Get.delete<ChatMessageController>(tag: 'chat_message');
     Get.delete<ChatGroupController>(tag: 'chat_group');
@@ -142,8 +183,7 @@ class ChatCoordinatorController extends ChatBaseController {
       Get.find<LocalNotificationService>().cancelChatNotifications(chat.chatId);
     };
 
-    message.onIngest = (IMessage raw, {Chats? chatHint, bool fromHistorySync = false}) =>
-        ingestMessage(raw, chatHint: chatHint, fromHistorySync: fromHistorySync);
+    message.onIngest = ingestMessage;
 
     // 当会话需要添加消息时，调用消息控制器
     session.onMessageReceived = (IMessage dto, Chats chat) async {
@@ -165,6 +205,7 @@ class ChatCoordinatorController extends ChatBaseController {
 
     // 注入获取当前会话的回调
     message.getCurrentChat = () => session.currentChat.value;
+    message.findChatByTargetId = session.findChatByTargetId;
   }
 
   // ==================== 会话管理（代理到session） ====================
@@ -182,12 +223,29 @@ class ChatCoordinatorController extends ChatBaseController {
   /// 删除会话
   Future<void> removeChat(Chats chat) => session.removeChat(chat);
 
+  /// 触发离线消息补发（注册成功 / 重连后调用）
+  Future<void> replayOfflineMessages() => message.replayOfflineMessages();
+
+  /// 冷启动兜底：上次进程被杀时残留的「发送中」永远不会有结果，放回排队待自动重试
+  Future<void> requeueStaleSending() => message.requeueStaleSending();
+
+  /// 冲刷离线队列（网络恢复时调用）
+  Future<void> flushOutbox() => message.flushOutbox();
+
+  /// WS 211：多端已读同步。
+  ///
+  /// 本人在其他设备读了某会话后，服务端广播已读游标，此端据此清未读，避免红点残留。
+  Future<void> applyReadCursor(dynamic data) => session.applyReadCursor(data);
+
   /// 统一消息入口：WS / 发送回包 / 历史同步
   Future<void> ingestMessage(
     IMessage raw, {
     Chats? chatHint,
     bool fromHistorySync = false,
   }) async {
+    // 离线补发的消息必须 ACK，否则服务端 outbox 不会清理，每次重连都重复投递
+    message.acknowledgeIfNeeded(raw, userId.value);
+
     var targetId = MessageNormalizer.resolveTargetId(raw, userId.value);
 
     // HTTP 发送回包或 WS 载荷缺 toId 时，用当前打开的会话补全路由
@@ -230,15 +288,43 @@ class ChatCoordinatorController extends ChatBaseController {
   Future<void> handleSetMessageList(Chats chat, {bool loadMore = false}) =>
       message.loadMessages(chat, loadMore: loadMore);
 
-  /// 发送消息
-  Future<void> sendMessage(String text) => message.sendTextMessage(text);
+  /// 发送消息（群聊里可携带 @ 提及）
+  Future<void> sendMessage(
+    String text, {
+    List<String>? mentionedUserIds,
+    bool mentionAll = false,
+  }) =>
+      message.sendTextMessage(
+        text,
+        mentionedUserIds: mentionedUserIds,
+        mentionAll: mentionAll,
+      );
 
   /// 发送图片
   Future<void> sendImageMessage(File file) => message.sendImageMessage(file);
 
+  /// 发送视频
+  Future<void> sendVideoFileMessage(File file, {int? durationSec}) =>
+      message.sendVideoFileMessage(file, durationSec: durationSec);
+
+  /// 发送语音
+  Future<void> sendAudioMessage(File file, {required int durationSec}) =>
+      message.sendAudioMessage(file, durationSec: durationSec);
+
+  /// 发送文件
+  Future<void> sendFileMessage(File file) => message.sendFileMessage(file);
+
+  /// 发送表情包
+  Future<void> sendStickerMessage(Sticker sticker) =>
+      message.sendStickerMessage(sticker);
+
   /// 撤回消息
   Future<void> recallMessage(IMessage message) =>
       this.message.recallMessage(message);
+
+  /// 重发一条失败的消息
+  Future<void> resendMessage(IMessage message) =>
+      this.message.resendMessage(message);
 
   /// 更新会话设置
   Future<bool> updateChatSettings(
@@ -286,8 +372,8 @@ class ChatCoordinatorController extends ChatBaseController {
     }
   }
 
-  /// 预览图片
-  void previewImage(String currentUrl) => message.previewImage(currentUrl);
+  /// 预览图片（以消息为准定位，见 ChatMessageController.previewImage）
+  void previewImage(IMessage current) => message.previewImage(current);
 
   // ==================== 群组管理（代理到group） ====================
 
@@ -319,24 +405,170 @@ class ChatCoordinatorController extends ChatBaseController {
 
   // ==================== 视频通话（代理到video） ====================
 
-  /// 发起视频通话
-  Future<bool> handleCallVideo(Friend friend) => video.initiateCall(friend);
+  /// 发起通话。[isVideo] 为 false 时发起语音通话（底层信令已支持，见 [ChatVideoController.initiateCall]）。
+  Future<bool> handleCallVideo(Friend friend, {bool isVideo = true}) =>
+      video.initiateCall(friend, isVideo: isVideo);
 
   /// 处理视频通话消息
   Future<void> handleCallMessage(MessageVideoCallDto dto) =>
       video.handleCallMessage(dto);
 
-  /// WS 1006：远程撤回
+  /// WS 1006：消息操作。457=正在输入（瞬时，不落库）；其余=远程撤回。
   Future<void> handleMessageOperation(dynamic data) async {
+    if (data is Map &&
+        _asInt(data['messageContentType']) == MessageContentType.typing.code) {
+      _applyRemoteTyping(data);
+      return;
+    }
+
     final recalledId = MessageActionHandler.parseRecalledMessageId(data);
     if (recalledId == null || recalledId.isEmpty) return;
 
     await message.applyRemoteRecall(recalledId);
   }
 
+  /// 用户在输入框打字时调用。节流后经 WS 上行转发给对端（仅单聊）；
+  /// 尽力而为——不落库、不做 ACK，对端 [_typingExpiry] 后自动消失。
+  void notifyTyping() {
+    final chat = currentChat.value;
+    if (chat == null || chat.chatType != MessageType.singleMessage.code) return;
+
+    final now = DateTime.now();
+    if (now.difference(_lastTypingSentAt) < _typingThrottle) return;
+
+    final ws = Get.find<WebSocketService>();
+    if (!ws.isConnected) return;
+    _lastTypingSentAt = now;
+
+    ws.sendEnvelope(
+      code: MessageType.messageOperation.code,
+      requestId: const Uuid().v4(),
+      data: {
+        'fromId': userId.value,
+        'toId': chat.toId,
+        'messageType': MessageType.messageOperation.code,
+        'messageContentType': MessageContentType.typing.code,
+        'messageBody': {'typing': true},
+      },
+    );
+  }
+
+  /// 收到对端 typing：定位与该发送者的单聊会话，置位并（重）启过期定时器。
+  void _applyRemoteTyping(Map data) {
+    final fromId = data['fromId']?.toString();
+    if (fromId == null || fromId.isEmpty) return;
+
+    final chat = chatList.firstWhereOrNull((c) =>
+        c.chatType == MessageType.singleMessage.code && c.toId == fromId);
+    if (chat == null) return;
+
+    final key = chat.chatId;
+    typingBySession[key] = true;
+    _typingExpiryTimers[key]?.cancel();
+    _typingExpiryTimers[key] = Timer(_typingExpiry, () {
+      typingBySession.remove(key);
+      _typingExpiryTimers.remove(key);
+    });
+  }
+
+  /// 把群操作（1005）作为系统灰条插入群聊会话流。
+  ///
+  /// 走与普通群消息同一条 [ingestMessage] 入口（落库+插列表+会话预览），内容类型 400-421 会被
+  /// 渲染成系统气泡。失败仅告警——群状态更新是主链路，灰条只是展示，不能因它中断。
+  Future<void> _insertGroupOperationMessage(dynamic data) async {
+    try {
+      final raw = IMessage.fromPayload(
+        data,
+        envelopeMessageType: MessageType.groupMessage.code,
+      );
+      if (raw.messageId.isEmpty && (raw.messageTempId ?? '').isEmpty) return;
+      await ingestMessage(raw);
+    } catch (e) {
+      Get.log('⚠️ 群操作系统消息插入失败(忽略): $e');
+    }
+  }
+
+  int? _asInt(dynamic v) {
+    if (v is int) return v;
+    if (v is String) return int.tryParse(v);
+    if (v is num) return v.toInt();
+    return null;
+  }
+
+  // ==================== 消息多选 ====================
+
+  /// 消息唯一键：优先 messageId，未发出的回退 messageTempId。
+  String _msgKey(IMessage m) =>
+      m.messageId.isNotEmpty ? m.messageId : (m.messageTempId ?? '');
+
+  bool isSelected(IMessage m) {
+    final key = _msgKey(m);
+    return selectedMessages.any((e) => _msgKey(e) == key);
+  }
+
+  /// 进入多选模式，并默认选中触发的那条消息。
+  void enterSelectionMode([IMessage? first]) {
+    selectedMessages.clear();
+    if (first != null) selectedMessages.add(first);
+    selectionMode.value = true;
+  }
+
+  void exitSelectionMode() {
+    selectionMode.value = false;
+    selectedMessages.clear();
+  }
+
+  void toggleSelect(IMessage m) {
+    final key = _msgKey(m);
+    if (key.isEmpty) return;
+    final idx = selectedMessages.indexWhere((e) => _msgKey(e) == key);
+    if (idx >= 0) {
+      selectedMessages.removeAt(idx);
+    } else {
+      selectedMessages.add(m);
+    }
+  }
+
+  /// 批量删除已选消息（本地删除）。
+  Future<void> deleteSelectedMessages() async {
+    if (selectedMessages.isEmpty) return;
+    await message.deleteMessagesLocal(List<IMessage>.from(selectedMessages));
+    exitSelectionMode();
+  }
+
+  /// 批量转发已选消息到目标会话（按消息原始顺序、逐会话发送）。
+  Future<void> forwardSelectedMessages(List<Chats> targets) async {
+    if (selectedMessages.isEmpty || targets.isEmpty) return;
+    // 按会话内权威顺序（sequence）正序转发，保证目标会话里顺序自然
+    final ordered = List<IMessage>.from(selectedMessages)
+      ..sort(MessageOrdering.ascending);
+    for (final target in targets) {
+      for (final msg in ordered) {
+        await message.forwardMessage(msg, target);
+      }
+    }
+    exitSelectionMode();
+  }
+
+  /// 合并转发已选消息：封装成一张「聊天记录」卡片发给目标会话（对齐 lucky-client）。
+  Future<void> forwardSelectedMergedMessages(List<Chats> targets) async {
+    if (selectedMessages.isEmpty || targets.isEmpty) return;
+    final msgs = List<IMessage>.from(selectedMessages);
+    for (final target in targets) {
+      await message.forwardMergedMessages(msgs, target);
+    }
+    exitSelectionMode();
+  }
+
   /// WS 1005：群组操作
+  ///
+  /// 两件事：①就地更新群成员/权限状态；②把该操作作为系统灰条插入聊天流（与 lucky-client 的
+  /// `insertGroupOperationMessage` 对齐）——渲染层已支持（isGroupOperationType → 系统气泡），
+  /// 此前缺的就是这一步插入，导致「设为管理员」等提示移动端不显示。
   Future<void> handleGroupOperation(dynamic data) async {
     GroupOperationHandler.apply(data);
+
+    await _insertGroupOperationMessage(data);
 
     if (data is! Map) return;
     final bodyRaw = data['messageBody'];

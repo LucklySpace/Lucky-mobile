@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../config/app_config.dart';
+import '../../proto/google/protobuf/any.pb.dart';
 import '../../proto/im_connect.pb.dart';
 import '../../proto/im_connect_json.dart';
 import '../controller/user_controller.dart';
@@ -36,6 +37,14 @@ enum SerializationType {
 
   /// Protocol Buffer格式
   protobuf
+}
+
+/// WebSocket 握手凭证
+class _WsCredentials {
+  final String uid;
+  final String token;
+
+  const _WsCredentials({required this.uid, required this.token});
 }
 
 /// WebSocket服务类
@@ -176,6 +185,9 @@ class WebSocketService extends GetxService {
   ///
   /// [uid] 用户ID
   /// [token] 认证令牌
+  ///
+  /// 未显式传入凭证时（重连路径）从 [UserController] 实时读取，而不是复用上次的 URL——
+  /// token 刷新后旧 URL 里的 token 已失效，拿它握手会被 im-connect 直接拒绝。
   void _connect({String? uid, String? token}) {
     // 防止重复连接
     if (_isConnecting) {
@@ -189,27 +201,21 @@ class WebSocketService extends GetxService {
       _closeConnection(manual: false);
     }
 
-    // 构建连接URL
-    Uri? url;
-    if (uid != null && uid.isNotEmpty && token != null && token.isNotEmpty) {
-      url = Uri.parse(AppConfig.wsServer).replace(queryParameters: {
-        'uid': uid,
-        'token': token,
-      });
-    }
-
-    // 更新连接URL（只有URL变化时才更新）
-    if (url != null && _requestUrl != url) {
-      _requestUrl = url;
-      Get.log('📍 WebSocket URL: $_requestUrl');
-    }
-
-    // 检查URL有效性
-    if (_requestUrl == null) {
-      Get.log('❌ WebSocket连接失败: URL无效');
+    final credentials = _resolveCredentials(uid: uid, token: token);
+    if (credentials == null) {
+      Get.log('❌ WebSocket连接失败: 缺少登录凭证');
       _socketStatus.value = SocketStatus.failed;
       onError?.call('连接URL无效');
       return;
+    }
+
+    final url = Uri.parse(AppConfig.wsServer).replace(queryParameters: {
+      'uid': credentials.uid,
+      'token': credentials.token,
+    });
+    if (_requestUrl != url) {
+      _requestUrl = url;
+      Get.log('📍 WebSocket URL: $_requestUrl');
     }
 
     // 开始连接
@@ -218,7 +224,7 @@ class WebSocketService extends GetxService {
     _socketStatus.value = SocketStatus.connecting;
 
     try {
-      final protocol = this.serializationType == SerializationType.protobuf
+      final protocol = serializationType == SerializationType.protobuf
           ? 'proto'
           : 'json';
 
@@ -265,6 +271,25 @@ class WebSocketService extends GetxService {
       // 触发重连
       _scheduleReconnect();
     }
+  }
+
+  /// 解析握手凭证：优先用调用方传入的，其次读当前登录态（重连时保证拿到最新 token）
+  _WsCredentials? _resolveCredentials({String? uid, String? token}) {
+    var resolvedUid = uid ?? '';
+    var resolvedToken = token ?? '';
+
+    if (resolvedUid.isEmpty || resolvedToken.isEmpty) {
+      try {
+        final user = Get.find<UserController>();
+        if (resolvedUid.isEmpty) resolvedUid = user.userId.value;
+        if (resolvedToken.isEmpty) resolvedToken = user.token.value;
+      } catch (_) {
+        // UserController 尚未注册（如冷启动早期），按无凭证处理
+      }
+    }
+
+    if (resolvedUid.isEmpty || resolvedToken.isEmpty) return null;
+    return _WsCredentials(uid: resolvedUid, token: resolvedToken);
   }
 
   // ==================== 消息处理 ====================
@@ -399,13 +424,13 @@ class WebSocketService extends GetxService {
 
       if (serializationType == SerializationType.protobuf) {
         final heartbeatMessage = IMConnectMessage(
-          code: MessageType.heartBeat.code,
+          code: MessageType.heartBeatPing.code,
           token: token,
         );
         sendMessage(heartbeatMessage.writeToBuffer());
       } else {
         final heartbeatMessage = {
-          'code': MessageType.heartBeat.code,
+          'code': MessageType.heartBeatPing.code,
           'token': token,
         };
         sendMessage(jsonEncode(heartbeatMessage));
@@ -443,6 +468,38 @@ class WebSocketService extends GetxService {
     } catch (e) {
       Get.log('❌ 发送消息失败: $e');
       _socketStatus.value = SocketStatus.failed;
+    }
+  }
+
+  /// 发送一条业务信封（聊天消息上行等），对齐 lucky-client 的 `{code, requestId, deviceType, data}`。
+  ///
+  /// - proto 模式：`IMConnectMessage`，其中 `data` 打包成 `google.protobuf.Any`
+  ///   （`type_url = type.googleapis.com/json`，`value = jsonEncode(data)` 的 UTF-8 字节，
+  ///   与 client Rust codec 字节对齐）；
+  /// - json 模式：直接 `{code, requestId, deviceType, data}` 的 JSON 文本。
+  void sendEnvelope({
+    required int code,
+    required String requestId,
+    required Map<String, dynamic> data,
+  }) {
+    if (serializationType == SerializationType.protobuf) {
+      final envelope = IMConnectMessage(
+        code: code,
+        requestId: requestId,
+        deviceType: AppConfig.deviceType,
+        data: Any(
+          typeUrl: 'type.googleapis.com/json',
+          value: utf8.encode(jsonEncode(data)),
+        ),
+      );
+      sendMessage(envelope.writeToBuffer());
+    } else {
+      sendMessage(jsonEncode({
+        'code': code,
+        'requestId': requestId,
+        'deviceType': AppConfig.deviceType,
+        'data': data,
+      }));
     }
   }
 
@@ -504,13 +561,13 @@ class WebSocketService extends GetxService {
 
     // 计算延迟时间（指数退避：2s, 4s, 8s, 16s, ...）
     final delay = _reconnectBaseDelay * (1 << _reconnectAttempts);
-    final maxDelay = 60; // 最大延迟60秒
+    const maxDelay = 60; // 最大延迟60秒
     final actualDelay = delay > maxDelay ? maxDelay : delay;
 
     _reconnectAttempts++;
     _socketStatus.value = SocketStatus.reconnecting;
 
-    Get.log('🔄 计划在 ${actualDelay}秒 后进行第 $_reconnectAttempts 次重连');
+    Get.log('🔄 计划在 $actualDelay秒 后进行第 $_reconnectAttempts 次重连');
 
     // 设置重连定时器
     _reconnectTimer = Timer(Duration(seconds: actualDelay), () {

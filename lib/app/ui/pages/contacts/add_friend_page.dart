@@ -24,14 +24,14 @@ class AddFriendPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.themed.pageBackground,
       appBar: AppBar(
-        title: const Text('添加好友'),
+        title: Text('add_friend.title'.tr),
         elevation: 0,
         centerTitle: true,
         backgroundColor: AppColors.themed.cardSurface,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary, size: 20),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
       ),
       body: Column(
@@ -42,7 +42,7 @@ class AddFriendPage extends StatelessWidget {
           /// 我的 ID 展示
           _buildMyIdSection(),
 
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
 
           /// 搜索结果列表
           Expanded(
@@ -87,7 +87,7 @@ class AddFriendPage extends StatelessWidget {
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             isDense: true,
-            hintText: '输入用户ID或手机号搜索',
+            hintText: 'add_friend.search_hint'.tr,
             hintStyle: TextStyle(
                 color: AppColors.themed.textHint, fontSize: AppSizes.font14),
             prefixIcon: Icon(Iconfont.search,
@@ -130,7 +130,7 @@ class AddFriendPage extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              '我的 ID: ',
+              'add_friend.my_id'.tr,
               style: TextStyle(
                   color: AppColors.themed.textSecondary,
                   fontSize: AppSizes.font14),
@@ -143,9 +143,9 @@ class AddFriendPage extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 )),
-            SizedBox(width: AppSizes.spacing8),
+            const SizedBox(width: AppSizes.spacing8),
             IconButton(
-              icon: Icon(Iconfont.scan, size: 16, color: AppColors.primary),
+              icon: const Icon(Iconfont.scan, size: 16, color: AppColors.primary),
               onPressed: () => Get.toNamed('${Routes.HOME}${Routes.MY_QR_CODE}')
             ),
           ],
@@ -156,7 +156,7 @@ class AddFriendPage extends StatelessWidget {
 
   /// 加载中状态
   Widget _buildSearchingWidget() {
-    return Center(
+    return const Center(
       child: CircularProgressIndicator(
         strokeWidth: 2,
         valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
@@ -171,10 +171,10 @@ class AddFriendPage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 70, color: AppColors.themed.textHint.withOpacity(0.5)),
-          SizedBox(height: AppSizes.spacing16),
+              size: 70, color: AppColors.themed.textHint.withValues(alpha: 0.5)),
+          const SizedBox(height: AppSizes.spacing16),
           Text(
-            '没有找到相关用户',
+            'add_friend.not_found'.tr,
             style: TextStyle(
                 color: AppColors.themed.textSecondary,
                 fontSize: AppSizes.font15),
@@ -235,7 +235,7 @@ class AddFriendPage extends StatelessWidget {
             trailing: Icon(Iconfont.fromName('right'),
                 size: 14, color: AppColors.themed.textHint),
             onTap: () {
-              Get.toNamed("${Routes.HOME}${Routes.FRIEND_PROFILE}",
+              Get.toNamed('${Routes.HOME}${Routes.FRIEND_PROFILE}',
                   arguments: {'userId': user.friendId});
             },
           );

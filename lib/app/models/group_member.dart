@@ -19,7 +19,7 @@ class GroupSenderDisplay {
 /// 对应后端 GroupMemberVo
 class GroupMember {
   /// 用户ID
-  final String memberId;
+  final String userId;
 
   /// 用户名称
   final String name;
@@ -31,7 +31,7 @@ class GroupMember {
   final int? gender;
 
   /// 生日
-  final String? birthDay;
+  final String? birthday;
 
   /// 地区
   final String? location;
@@ -52,11 +52,11 @@ class GroupMember {
   final String? joinType;
 
   const GroupMember({
-    required this.memberId,
+    required this.userId,
     required this.name,
     required this.avatar,
     this.gender,
-    this.birthDay,
+    this.birthday,
     this.location,
     this.selfSignature,
     this.mute,
@@ -68,13 +68,13 @@ class GroupMember {
   /// 从 JSON 解析
   factory GroupMember.fromJson(Map<String, dynamic> json) {
     return GroupMember(
-      memberId: json['memberId']?.toString() ??
-          json['userId']?.toString() ??
+      userId: json['userId']?.toString() ??
+          json['memberId']?.toString() ??
           '',
       name: json['name']?.toString() ?? '',
       avatar: json['avatar']?.toString() ?? '',
       gender: _parseIntSafely(json['gender']),
-      birthDay: json['birthDay']?.toString() ?? '',
+      birthday: json['birthday']?.toString() ?? '',
       location: json['location']?.toString() ?? '',
       selfSignature: json['selfSignature']?.toString() ?? '',
       mute: _parseIntSafely(json['mute']),
@@ -96,11 +96,11 @@ class GroupMember {
   /// 转换为 JSON
   Map<String, dynamic> toJson() {
     return {
-      'memberId': memberId,
+      'userId': userId,
       'name': name,
       'avatar': avatar,
       'gender': gender,
-      'birthDay': birthDay,
+      'birthday': birthday,
       'location': location,
       'selfSignature': selfSignature,
       'mute': mute,
@@ -131,8 +131,8 @@ class GroupMember {
       final memberJson = Map<String, dynamic>.from(value);
       memberJson.putIfAbsent('userId', () => key.toString());
       final member = GroupMember.fromJson(memberJson);
-      if (member.memberId.isEmpty) return;
-      result[member.memberId] = member;
+      if (member.userId.isEmpty) return;
+      result[member.userId] = member;
     });
     return result;
   }
@@ -147,7 +147,7 @@ class GroupMember {
     if (direct != null) return direct;
     for (final entry in members.entries) {
       if (MessageNormalizer.isSameUser(entry.key, userId)) return entry.value;
-      if (MessageNormalizer.isSameUser(entry.value.memberId, userId)) {
+      if (MessageNormalizer.isSameUser(entry.value.userId, userId)) {
         return entry.value;
       }
     }
@@ -188,11 +188,11 @@ class GroupMember {
   bool get isMuted => mute == 0;
 
   GroupMember copyWith({
-    String? memberId,
+    String? userId,
     String? name,
     String? avatar,
     int? gender,
-    String? birthDay,
+    String? birthday,
     String? location,
     String? selfSignature,
     int? mute,
@@ -201,11 +201,11 @@ class GroupMember {
     String? joinType,
   }) {
     return GroupMember(
-      memberId: memberId ?? this.memberId,
+      userId: userId ?? this.userId,
       name: name ?? this.name,
       avatar: avatar ?? this.avatar,
       gender: gender ?? this.gender,
-      birthDay: birthDay ?? this.birthDay,
+      birthday: birthday ?? this.birthday,
       location: location ?? this.location,
       selfSignature: selfSignature ?? this.selfSignature,
       mute: mute ?? this.mute,
@@ -217,17 +217,17 @@ class GroupMember {
 
   @override
   String toString() =>
-      'GroupMember(memberId: $memberId, name: $displayName, role: $role)';
+      'GroupMember(userId: $userId, name: $displayName, role: $role)';
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is GroupMember &&
           runtimeType == other.runtimeType &&
-          memberId == other.memberId;
+          userId == other.userId;
 
   @override
-  int get hashCode => memberId.hashCode;
+  int get hashCode => userId.hashCode;
 }
 
 /// 群成员角色枚举

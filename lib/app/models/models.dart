@@ -31,7 +31,9 @@ export 'message_status.dart';
 export 'online_status.dart';
 // ==================== 搜索相关 ====================
 export 'search.dart';
-export 'search_message_result.dart';
+export 'message_search_result.dart';
+// ==================== 表情包相关 ====================
+export 'sticker.dart';
 // ==================== 消息相关 ====================
 export 'single_message.dart';
 // ==================== 上传相关 ====================

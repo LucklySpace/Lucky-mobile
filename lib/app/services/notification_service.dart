@@ -126,6 +126,10 @@ class LocalNotificationService extends GetxService {
   }
 
   /// 处理通知点击跳转
+  /// 供离线推送（FCM/APNs）点击后复用同一套会话跳转逻辑。
+  /// 见 [PushNotificationService]。
+  void routeToChat(String chatId) => _handleNotificationClick(chatId);
+
   void _handleNotificationClick(String chatId) {
     try {
       // 这里的逻辑通常是跳转到对应的聊天页面
@@ -280,8 +284,4 @@ class LocalNotificationService extends GetxService {
     }
   }
 
-  @override
-  void onClose() {
-    super.onClose();
-  }
 }

@@ -4,14 +4,12 @@ import 'package:get/get.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
-import '../../../../constants/app_message.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../../utils/i18n_util.dart';
-import '../../../controller/chat_controller.dart';
 import '../../../controller/search_controller.dart' as search_ctrl;
-import '../../../models/chats.dart';
 import '../../../models/friend.dart';
-import '../../../models/search_message_result.dart';
+import '../../../models/message_search_result.dart';
+import '../../widgets/text/highlighted_text.dart';
 import '../../widgets/icon/icon_font.dart';
 
 /// 搜索分类完整结果页
@@ -34,14 +32,15 @@ class SearchCategoryPage extends GetView<search_ctrl.SearchController> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary, size: 20),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
       ),
       body: Obx(() {
         final items = _itemsForCategory(category);
         if (items.isEmpty) {
           return Center(
-            child: Text('暂无结果', style: TextStyle(color: AppColors.themed.textHint)),
+            child: Text('search.empty'.tr,
+                style: TextStyle(color: AppColors.themed.textHint)),
           );
         }
         return ListView.separated(
@@ -54,8 +53,7 @@ class SearchCategoryPage extends GetView<search_ctrl.SearchController> {
           itemBuilder: (context, index) {
             final item = items[index];
             if (item is Friend) return _buildContactItem(item);
-            if (item is Chats) return _buildGroupItem(item);
-            if (item is SearchMessageResult) {
+            if (item is MessageSearchResult) {
               return _buildMessageResultItem(item);
             }
             return const SizedBox.shrink();
@@ -67,10 +65,10 @@ class SearchCategoryPage extends GetView<search_ctrl.SearchController> {
 
   List<dynamic> _itemsForCategory(String category) {
     switch (category) {
-      case 'groups':
-        return controller.groupResults.toList();
-      case 'messages':
-        return controller.messageResults.toList();
+      case 'single_chats':
+        return controller.singleChatResults.toList();
+      case 'group_chats':
+        return controller.groupChatResults.toList();
       case 'contacts':
       default:
         return controller.contactResults.toList();
@@ -88,55 +86,38 @@ class SearchCategoryPage extends GetView<search_ctrl.SearchController> {
     );
   }
 
-  Widget _buildGroupItem(Chats chat) {
-    return ListTile(
-      leading: _buildAvatar(chat.fullAvatar, Iconfont.contacts),
-      title: Text(chat.name),
-      onTap: () => Get.find<ChatController>().changeCurrentChat(chat),
-    );
-  }
-
-  Widget _buildMessageResultItem(SearchMessageResult result) {
+  Widget _buildMessageResultItem(MessageSearchResult result) {
+    final keyword = controller.currentKeyword.value;
     return ListTile(
       leading: _buildAvatar(result.fullAvatar, Iconfont.message),
-      title: Text(result.name),
-      subtitle: Text(
-        '${result.messageCount} ${I18n.t('search.related_records')}',
+      title: Text(result.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      // 与总览页同口径：命中 1 条显示消息摘要并高亮，多条显示「共 N 条相关聊天记录」
+      subtitle: result.isSingleHit
+          ? HighlightedText(
+              text: result.previewText,
+              keyword: keyword,
+              maxLines: 1,
+              style: TextStyle(
+                  color: AppColors.themed.textHint, fontSize: AppSizes.font13),
+            )
+          : Text(
+              I18n.t('search.related_records')
+                  .replaceFirst('{count}', '${result.matchCount}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: AppColors.themed.textHint, fontSize: AppSizes.font13),
+            ),
+      onTap: () => Get.toNamed(
+        '${Routes.HOME}${Routes.CHAT_MESSAGE_SEARCH}',
+        arguments: {
+          'result': result,
+          'keyword': controller.currentKeyword.value,
+        },
       ),
-      onTap: () => _openChatForResult(result),
     );
   }
 
-  Future<void> _openChatForResult(SearchMessageResult result) async {
-    final chatCtrl = Get.find<ChatController>();
-    final chatType = result.isGroup
-        ? MessageType.groupMessage.code
-        : MessageType.singleMessage.code;
-
-    final existing = chatCtrl.chatList.where(
-      (c) => c.toId == result.id && c.chatType == chatType,
-    );
-    if (existing.isNotEmpty) {
-      await chatCtrl.changeCurrentChat(existing.first);
-      return;
-    }
-
-    if (result.isGroup) {
-      await chatCtrl.openGroupChat(
-        result.id,
-        name: result.name,
-        avatar: result.avatar,
-      );
-    } else {
-      await chatCtrl.fetchChats();
-      final created = chatCtrl.chatList.where(
-        (c) => c.toId == result.id && c.chatType == chatType,
-      );
-      if (created.isNotEmpty) {
-        await chatCtrl.changeCurrentChat(created.first);
-      }
-    }
-  }
 
   Widget _buildAvatar(String url, IconData fallback) {
     return ClipRRect(

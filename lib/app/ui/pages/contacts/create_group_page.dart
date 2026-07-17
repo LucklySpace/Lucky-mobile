@@ -78,15 +78,15 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
-        title: Text('group.create'.tr, style: TextStyle(fontSize: AppSizes.font18)),
+        title: Text('group.create'.tr, style: const TextStyle(fontSize: AppSizes.font18)),
         centerTitle: true,
         actions: [
           TextButton(
             onPressed: _submitting || _selectedIds.isEmpty ? null : _submit,
             child: _submitting
-                ? SizedBox(
+                ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
@@ -112,7 +112,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
                     border: InputBorder.none,
                     isDense: true,
                   ),
-                  style: TextStyle(fontSize: AppSizes.font16),
+                  style: const TextStyle(fontSize: AppSizes.font16),
                 ),
               ),
             ],
@@ -128,7 +128,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
               ),
             ),
           ),
-          SizedBox(height: AppSizes.spacing8),
+          const SizedBox(height: AppSizes.spacing8),
           Expanded(
             child: Obx(
               () => FriendPickerList(

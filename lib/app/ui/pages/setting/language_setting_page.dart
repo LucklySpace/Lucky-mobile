@@ -7,7 +7,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 多语言设置页面
 class LanguageSettingPage extends StatefulWidget {
-  LanguageSettingPage({super.key});
+  const LanguageSettingPage({super.key});
 
   @override
   State<LanguageSettingPage> createState() => _LanguageSettingPageState();
@@ -32,7 +32,6 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
       backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
-        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(vertical: AppSizes.spacing12),
         children: [
           _buildLanguageGroup(),
@@ -43,14 +42,14 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: const Text('多语言设置'),
+      title: Text('language.title'.tr),
       centerTitle: true,
       backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_ios_new,
             color: AppColors.themed.textPrimary, size: 20),
-        onPressed: () => Get.back(),
+        onPressed: Get.back,
       ),
     );
   }
@@ -118,10 +117,10 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
 
     // TODO: 实现语言切换逻辑
     Get.snackbar(
-      '提示',
-      '语言已切换',
+      'info'.tr,
+      'language.changed'.tr,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.themed.cardSurface.withOpacity(0.9),
+      backgroundColor: AppColors.themed.cardSurface.withValues(alpha: 0.9),
       colorText: AppColors.themed.textPrimary,
     );
   }

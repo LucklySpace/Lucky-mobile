@@ -126,7 +126,7 @@ class _ScanPageState extends State<ScanPage>
     }
 
     // 未识别的二维码，显示提示
-    Get.snackbar('提示', '无法识别的二维码内容');
+    Get.snackbar('info'.tr, 'scan.unrecognized'.tr);
     _controller.start();
   }
 
@@ -262,11 +262,11 @@ class _ScanPageState extends State<ScanPage>
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                     colors: [
-                      AppColors.success.withOpacity(0),
-                      AppColors.success.withOpacity(0.5),
+                      AppColors.success.withValues(alpha: 0),
+                      AppColors.success.withValues(alpha: 0.5),
                       AppColors.success,
-                      AppColors.success.withOpacity(0.5),
-                      AppColors.success.withOpacity(0),
+                      AppColors.success.withValues(alpha: 0.5),
+                      AppColors.success.withValues(alpha: 0),
                     ],
                   ),
                 ),

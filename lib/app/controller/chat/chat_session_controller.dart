@@ -9,6 +9,7 @@ import '../../models/chats.dart';
 import '../../models/friend.dart';
 import '../../models/message_receive.dart';
 import '../../services/message_normalizer.dart';
+import '../../services/message_store.dart';
 import '../../../utils/chat_preview_text.dart';
 import '../../../utils/session_id_cache.dart';
 import 'chat_base_controller.dart';
@@ -98,7 +99,7 @@ class ChatSessionController extends ChatBaseController {
 
     try {
       final res = await apiService.readChat({
-        'fromId': ChatBaseController.parseId(userId.value),
+        'ownerId': ChatBaseController.parseId(userId.value),
         'toId': ChatBaseController.parseId(chat.toId),
         'chatType': chat.chatType,
         'sequence': chat.sequence,
@@ -142,7 +143,7 @@ class ChatSessionController extends ChatBaseController {
 
       final res = await apiService.createChat({
         'chatType': MessageType.singleMessage.code,
-        'fromId': userId.value,
+        'ownerId': userId.value,
         'toId': friend.friendId,
       });
 
@@ -265,7 +266,7 @@ class ChatSessionController extends ChatBaseController {
     }
 
     final payload = <String, dynamic>{
-      'fromId': ChatBaseController.parseId(userId.value),
+      'ownerId': ChatBaseController.parseId(userId.value),
       'toId': ChatBaseController.parseId(chat.toId),
       'chatType': chat.chatType,
     };
@@ -322,7 +323,7 @@ class ChatSessionController extends ChatBaseController {
     if (!ensureUserId()) return false;
 
     final payload = <String, dynamic>{
-      'fromId': ChatBaseController.parseId(userId.value),
+      'ownerId': ChatBaseController.parseId(userId.value),
       'toId': ChatBaseController.parseId(chat.toId),
       'chatType': chat.chatType,
     };
@@ -345,11 +346,13 @@ class ChatSessionController extends ChatBaseController {
       return false;
     }
 
-    if (chat.chatType == MessageType.singleMessage.code) {
-      await db.singleMessageDao.deleteMessagesByChat(userId.value, chat.toId);
-    } else if (chat.chatType == MessageType.groupMessage.code) {
-      await db.groupMessageDao.deleteMessagesByGroup(userId.value, chat.toId);
-    }
+    // 一律走 MessageStore：它保证基表与全文索引同进同退（含两者的删除顺序）
+    await MessageStore.clearConversation(
+      db,
+      ownerId: userId.value,
+      conversationId: chat.toId,
+      messageType: chat.chatType,
+    );
 
     chat
       ..message = null
@@ -387,7 +390,7 @@ class ChatSessionController extends ChatBaseController {
 
     final res = await apiService.createChat({
       'chatType': MessageType.groupMessage.code,
-      'fromId': userId.value,
+      'ownerId': userId.value,
       'toId': groupId,
     });
 
@@ -437,6 +440,13 @@ class ChatSessionController extends ChatBaseController {
       chat.unread = !isMe && currentChat.value?.chatId != chat.chatId
           ? chat.unread + 1
           : chat.unread;
+      // 自己发出「文本」消息 = 草稿已消费，清掉草稿态（草稿本就是未发送的文本；
+      // 发图片/表情/语音不动文字草稿，与主流 IM 一致）。
+      // 否则发送流程会把 DB 里的旧草稿随会话一起塞回列表，和输入框清空时的
+      // updateDraft(null) 抢跑（未 await），导致「发完消息还挂着 [草稿]」。
+      if (isMe && dto.messageContentType == MessageContentType.text.code) {
+        chat.draft = null;
+      }
     }
 
     await db.chatsDao.updateChat(chat);
@@ -464,7 +474,7 @@ class ChatSessionController extends ChatBaseController {
 
     final res = await apiService.createChat({
       'chatType': dto.messageType,
-      'fromId': ownerId,
+      'ownerId': ownerId,
       'toId': id,
     });
 
@@ -500,7 +510,7 @@ class ChatSessionController extends ChatBaseController {
 
       final lastChat = await db.chatsDao.getLastChat(userId.value);
       final response = await apiService.getChatList({
-        'fromId': userId.value,
+        'ownerId': userId.value,
         'sequence': lastChat?.sequence ?? 0,
       });
 
@@ -528,8 +538,42 @@ class ChatSessionController extends ChatBaseController {
     }
   }
 
+  /// 应用服务端下发的已读游标（WS 211 READ_CURSOR_UPDATED）。
+  ///
+  /// data 契约（见 im-business `ChatServiceImpl`）：
+  /// `{sessionId, toId, chatType, readSeq, unread, timestamp}`。
+  /// chatType 用消息信封码（1000 单聊 / 1001 群聊），与 [Chats.chatType] 同一口径。
+  Future<void> applyReadCursor(dynamic data) async {
+    if (data is! Map) return;
+    final payload = Map<String, dynamic>.from(data);
+
+    final toId = payload['toId']?.toString();
+    if (toId == null || toId.isEmpty) return;
+
+    final chatType = int.tryParse(payload['chatType']?.toString() ?? '');
+    final chat = await findChatByTargetId(
+      toId,
+      chatType ?? MessageType.singleMessage.code,
+    );
+    if (chat == null) return;
+
+    final unread = int.tryParse(payload['unread']?.toString() ?? '') ?? 0;
+    if (chat.unread == unread) return;
+
+    chat.unread = unread;
+    await db.chatsDao.updateChat(chat);
+
+    final index = chatList.indexWhere((c) => c.chatId == chat.chatId);
+    if (index != -1) {
+      chatList[index] = chat;
+      chatList.refresh();
+    }
+    Get.log('📖 已读游标同步: chatId=${chat.chatId}, unread=$unread');
+  }
+
   /// 按置顶优先、时间降序排序会话列表
   void sortChatList() {
+    _dedupeChatList();
     chatList.sort((a, b) {
       if (a.isTop != b.isTop) {
         return b.isTop.compareTo(a.isTop);
@@ -537,6 +581,33 @@ class ChatSessionController extends ChatBaseController {
       return b.messageTime.compareTo(a.messageTime);
     });
     chatList.refresh();
+  }
+
+  /// 同一会话（ownerId + toId + chatType）在列表里只保留一条。
+  ///
+  /// DB 层已按 (ownerId,toId) upsert 去重，但内存 [chatList] 在 [_createChat] 里是无条件
+  /// `add` 的：并发收到同一好友的多条消息时，首条建会话尚未落库，后续查不到便各自新建，
+  /// 于是列表里堆出多条同一好友的会话（末条消息还各不相同）。这里在每次排序前兜底去重，
+  /// 冲突时保留更新的一条（sequence 更大，其次 messageTime 更大）。
+  void _dedupeChatList() {
+    final Map<String, Chats> seen = {};
+    for (final chat in chatList) {
+      final key = '${chat.ownerId}|${chat.toId}|${chat.chatType}';
+      final existing = seen[key];
+      if (existing == null) {
+        seen[key] = chat;
+        continue;
+      }
+      final keepCurrent = chat.sequence > existing.sequence ||
+          (chat.sequence == existing.sequence &&
+              chat.messageTime >= existing.messageTime);
+      if (keepCurrent) seen[key] = chat;
+    }
+    if (seen.length != chatList.length) {
+      chatList
+        ..clear()
+        ..addAll(seen.values);
+    }
   }
 
   // ==================== 回调 ====================

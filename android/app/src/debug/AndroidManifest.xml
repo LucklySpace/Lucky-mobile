@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- The INTERNET permission is required for development. Specifically,
          the Flutter tool needs it to communicate with the running application
          to allow setting breakpoints, to provide hot reload, etc.
@@ -6,4 +7,16 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!--
+        明文 HTTP 只在 debug 构建里放行。
+
+        dev 环境的网关（http://host:9191）与长连接（ws://）都是明文，Android 9(API 28)+ 默认禁止，
+        所以开发必须打开；但这个开关此前写在 main 的 AndroidManifest 里，等于**release 包也一并放行了明文**，
+        生产上任何 http 请求都能被中间人读取/篡改。放到 debug source set 后，release 包自动收紧。
+        （生产 AppConfig 本就会切到 https/wss，不受影响。）
+    -->
+    <application
+        android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic" />
 </manifest>

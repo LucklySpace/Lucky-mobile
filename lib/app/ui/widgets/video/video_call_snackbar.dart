@@ -44,7 +44,7 @@ class VideoCallSnackbar {
           radius: AppSizes.radius24,
           backgroundImage: NetworkImage(avatar),
         ),
-        SizedBox(width: AppSizes.spacing16),
+        const SizedBox(width: AppSizes.spacing16),
         // 用户名和通话请求文本
         Expanded(
           child: Column(
@@ -53,15 +53,15 @@ class VideoCallSnackbar {
             children: [
               Text(
                 username,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: AppSizes.font18,
                   color: AppColors.textWhite,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              SizedBox(height: AppSizes.spacing6),
+              const SizedBox(height: AppSizes.spacing6),
               Text(
-                '视频通话请求',
+                'call.video_request'.tr,
                 style: TextStyle(
                   fontSize: AppSizes.font14,
                   color: AppColors.themed.textHint,
@@ -80,13 +80,13 @@ class VideoCallSnackbar {
             backgroundColor: AppColors.success,
             padding: const EdgeInsets.all(AppSizes.spacing4),
           ),
-          icon: Icon(
+          icon: const Icon(
             Icons.videocam_rounded,
             color: AppColors.textWhite,
             size: AppSizes.iconLarge,
           ),
         ),
-        SizedBox(width: AppSizes.spacing12),
+        const SizedBox(width: AppSizes.spacing12),
         // 拒绝按钮
         IconButton(
           onPressed: () {
@@ -97,7 +97,7 @@ class VideoCallSnackbar {
             backgroundColor: AppColors.error,
             padding: const EdgeInsets.all(AppSizes.spacing4),
           ),
-          icon: Icon(
+          icon: const Icon(
             Icons.call_end_rounded,
             color: AppColors.textWhite,
             size: AppSizes.iconLarge,

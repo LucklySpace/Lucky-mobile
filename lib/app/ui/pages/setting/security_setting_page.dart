@@ -1,13 +1,17 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
+import '../../../controller/contact_controller.dart';
+import '../../../models/friend.dart';
+import '../../widgets/dialog/app_dialog.dart';
 import '../../widgets/icon/icon_font.dart';
 
 /// 账号与安全页面
 class SecuritySettingPage extends StatelessWidget {
-  SecuritySettingPage({super.key});
+  const SecuritySettingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -15,37 +19,36 @@ class SecuritySettingPage extends StatelessWidget {
       backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
-        physics: const BouncingScrollPhysics(),
         children: [
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
 
           // 账号安全
-          _buildSection('账号安全', [
-            _buildSettingTile('修改密码'),
-            _buildSettingTile('绑定手机'),
-            _buildSettingTile('绑定邮箱'),
-            _buildSettingTile('账号注销'),
+          _buildSection('security.account_section'.tr, [
+            _buildSettingTile('security.change_password'.tr),
+            _buildSettingTile('security.bind_phone'.tr),
+            _buildSettingTile('security.bind_email'.tr),
+            _buildSettingTile('security.delete_account'.tr),
           ]),
 
           // 登录安全
-          _buildSection('登录安全', [
-            _buildSwitchTile('指纹登录', true),
-            _buildSwitchTile('面容登录', false),
+          _buildSection('security.login_section'.tr, [
+            _buildSwitchTile('security.fingerprint'.tr, true),
+            _buildSwitchTile('security.face_id'.tr, false),
           ]),
 
           // 隐私设置
-          _buildSection('隐私设置', [
-            _buildSettingTile('加好友设置'),
-            _buildSettingTile('加群设置'),
-            _buildSwitchTile('显示在线状态', true),
+          _buildSection('security.privacy_section'.tr, [
+            _buildSettingTile('security.add_friend_setting'.tr),
+            _buildSettingTile('security.add_group_setting'.tr),
+            _buildSwitchTile('security.show_online'.tr, true),
           ]),
 
           // 黑名单管理
-          _buildSection('黑名单', [
+          _buildSection('security.blacklist'.tr, [
             _buildBlackListTile(),
           ]),
 
-          SizedBox(height: AppSizes.spacing32),
+          const SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -53,14 +56,14 @@ class SecuritySettingPage extends StatelessWidget {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: const Text('账号与安全'),
+      title: Text('security.title'.tr),
       centerTitle: true,
       backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_ios_new,
             color: AppColors.themed.textPrimary, size: 20),
-        onPressed: () => Get.back(),
+        onPressed: Get.back,
       ),
     );
   }
@@ -109,9 +112,9 @@ class SecuritySettingPage extends StatelessWidget {
   Widget _buildSettingTile(String title) {
     return InkWell(
       onTap: () {
-        Get.snackbar('提示', '功能开发中',
+        Get.snackbar('info'.tr, 'common.developing'.tr,
             snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: AppColors.themed.cardSurface.withOpacity(0.9),
+            backgroundColor: AppColors.themed.cardSurface.withValues(alpha: 0.9),
             colorText: AppColors.themed.textPrimary);
       },
       borderRadius: BorderRadius.circular(AppSizes.radius12),
@@ -152,7 +155,7 @@ class SecuritySettingPage extends StatelessWidget {
           Switch(
             value: value,
             onChanged: (newValue) {},
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),
@@ -163,7 +166,7 @@ class SecuritySettingPage extends StatelessWidget {
   Widget _buildBlackListTile() {
     return InkWell(
       onTap: () =>
-          Get.to(() => BlacklistPage(), transition: Transition.cupertino),
+          Get.to(() => const BlacklistPage(), transition: Transition.cupertino),
       borderRadius: BorderRadius.circular(AppSizes.radius12),
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -172,7 +175,7 @@ class SecuritySettingPage extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '黑名单',
+                'security.blacklist'.tr,
                 style: TextStyle(
                     fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
               ),
@@ -191,7 +194,7 @@ class SecuritySettingPage extends StatelessWidget {
                     fontWeight: FontWeight.bold),
               ),
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Icon(Iconfont.fromName('right'),
                 size: 14, color: AppColors.themed.textHint),
           ],
@@ -201,49 +204,78 @@ class SecuritySettingPage extends StatelessWidget {
   }
 }
 
-/// 黑名单管理页面
-class BlacklistPage extends StatelessWidget {
-  BlacklistPage({super.key});
+/// 黑名单管理页面。
+///
+/// **这是解除拉黑的唯一入口**：拉黑后对方会从联系人列表消失，好友资料页也就进不去了，
+/// 设置页里的那个开关够不着——所以解除必须在这里做，否则拉黑就是个单向死胡同。
+class BlacklistPage extends StatefulWidget {
+  const BlacklistPage({super.key});
 
-  final List<Map<String, dynamic>> _blacklist = const [
-    {'name': '用户A', 'reason': '骚扰消息', 'time': '2024-01-10'},
-    {'name': '用户B', 'reason': '不当言论', 'time': '2024-01-08'},
-    {'name': '用户C', 'reason': '广告推销', 'time': '2024-01-05'},
-  ];
+  @override
+  State<BlacklistPage> createState() => _BlacklistPageState();
+}
+
+class _BlacklistPageState extends State<BlacklistPage> {
+  ContactController get _contact => Get.find<ContactController>();
+
+  List<Friend> _blacklist = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final list = await _contact.fetchBlacklist();
+    if (!mounted) return;
+    setState(() {
+      _blacklist = list;
+      _loading = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.themed.pageBackground,
       appBar: AppBar(
-        title: const Text('黑名单'),
+        title: Text('security.blacklist'.tr),
         centerTitle: true,
         backgroundColor: AppColors.themed.cardSurface,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary, size: 20),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
       ),
-      body: _blacklist.isEmpty
-          ? _buildEmptyState()
-          : ListView.builder(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(vertical: AppSizes.spacing12),
-              itemCount: _blacklist.length,
-              itemBuilder: (context, index) {
-                final user = _blacklist[index];
-                return Column(
-                  children: [
-                    _buildBlacklistItem(context, user),
-                    if (index < _blacklist.length - 1)
-                      Divider(
-                          height: 1, indent: 76, color: AppColors.themed.divider),
-                  ],
-                );
-              },
-            ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _blacklist.isEmpty
+              ? _buildEmptyState()
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView.builder(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSizes.spacing12),
+                    itemCount: _blacklist.length,
+                    itemBuilder: (context, index) {
+                      final friend = _blacklist[index];
+                      return Column(
+                        children: [
+                          _buildBlacklistItem(friend),
+                          if (index < _blacklist.length - 1)
+                            Divider(
+                                height: 1,
+                                indent: 76,
+                                color: AppColors.themed.divider),
+                        ],
+                      );
+                    },
+                  ),
+                ),
     );
   }
 
@@ -253,9 +285,9 @@ class BlacklistPage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 80, color: AppColors.themed.textHint.withOpacity(0.3)),
-          SizedBox(height: AppSizes.spacing16),
-          Text('暂无黑名单用户',
+              size: 80, color: AppColors.themed.textHint.withValues(alpha: 0.3)),
+          const SizedBox(height: AppSizes.spacing16),
+          Text('security.blacklist_empty'.tr,
               style: TextStyle(
                   fontSize: AppSizes.font15, color: AppColors.themed.textHint)),
         ],
@@ -263,7 +295,9 @@ class BlacklistPage extends StatelessWidget {
     );
   }
 
-  Widget _buildBlacklistItem(BuildContext context, Map<String, dynamic> user) {
+  Widget _buildBlacklistItem(Friend friend) {
+    final name = friend.displayName;
+    final avatar = friend.fullAvatar;
     return Container(
       color: AppColors.themed.cardSurface,
       child: Padding(
@@ -271,41 +305,30 @@ class BlacklistPage extends StatelessWidget {
             horizontal: AppSizes.spacing20, vertical: AppSizes.spacing12),
         child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppSizes.radius8),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                user['name'][0],
-                style: TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20),
-              ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppSizes.radius8),
+              child: avatar.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: avatar,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => _avatarFallback(name),
+                    )
+                  : _avatarFallback(name),
             ),
-            SizedBox(width: AppSizes.spacing16),
+            const SizedBox(width: AppSizes.spacing16),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(user['name'],
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 16,
-                          color: AppColors.themed.textPrimary)),
-                  SizedBox(height: 4),
-                  Text('原因: ${user['reason']}',
-                      style: TextStyle(
-                          color: AppColors.themed.textSecondary, fontSize: 13)),
-                ],
-              ),
+              child: Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                      color: AppColors.themed.textPrimary)),
             ),
             TextButton(
-              onPressed: () => _showUnblockDialog(user['name']),
+              onPressed: () => _unblock(friend),
               style: TextButton.styleFrom(
                 backgroundColor: AppColors.themed.pageBackground,
                 foregroundColor: AppColors.primary,
@@ -314,8 +337,9 @@ class BlacklistPage extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppSizes.radius16)),
               ),
-              child: const Text('解除',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+              child: Text('security.unblock'.tr,
+                  style:
+                      const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
             ),
           ],
         ),
@@ -323,22 +347,32 @@ class BlacklistPage extends StatelessWidget {
     );
   }
 
-  void _showUnblockDialog(String name) {
-    Get.dialog(
-      AlertDialog(
-        title: const Text('解除拉黑'),
-        content: Text('确定要将 $name 移出黑名单吗？'),
-        actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('取消')),
-          TextButton(
-            onPressed: () {
-              Get.back();
-              Get.snackbar('提示', '已解除拉黑', snackPosition: SnackPosition.BOTTOM);
-            },
-            child: const Text('确定', style: TextStyle(color: AppColors.primary)),
-          ),
-        ],
+  Widget _avatarFallback(String name) {
+    return Container(
+      width: 48,
+      height: 48,
+      color: AppColors.primary.withValues(alpha: 0.1),
+      alignment: Alignment.center,
+      child: Text(
+        name.isNotEmpty ? name.characters.first : '?',
+        style: const TextStyle(
+            color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 20),
       ),
     );
+  }
+
+  Future<void> _unblock(Friend friend) async {
+    final name = friend.displayName;
+    final confirm = await AppDialog.confirm(
+      title: 'security.unblock_title'.tr,
+      content: 'security.unblock_confirm'.trParams({'name': name}),
+    );
+    if (!confirm) return;
+
+    final ok = await _contact.unblockFriend(friend.friendId);
+    if (ok && mounted) {
+      // 就地移除，避免再拉一次接口
+      setState(() => _blacklist.removeWhere((f) => f.friendId == friend.friendId));
+    }
   }
 }

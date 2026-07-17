@@ -7,7 +7,7 @@ import '../../../services/notification_service.dart';
 
 /// 消息通知设置页面
 class NotificationSettingPage extends GetView<LocalNotificationService> {
-  NotificationSettingPage({super.key});
+  const NotificationSettingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -15,11 +15,10 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
       backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: Obx(() => ListView(
-            physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.symmetric(vertical: AppSizes.spacing12),
             children: [
               // 消息通知总开关
-              _buildSettingGroup('基础设置', [
+              _buildSettingGroup('notification.basic'.tr, [
                 _buildSwitchTile(
                   'settings.notification.enable'.tr,
                   controller.enableNotification.value,
@@ -29,10 +28,10 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
               ]),
 
               if (controller.enableNotification.value) ...[
-                SizedBox(height: AppSizes.spacing20),
+                const SizedBox(height: AppSizes.spacing20),
 
                 // 通知内容显示
-                _buildSettingGroup('内容显示', [
+                _buildSettingGroup('notification.content'.tr, [
                   _buildSwitchTile(
                     'settings.notification.show_preview'.tr,
                     controller.showPreview.value,
@@ -41,10 +40,10 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
                   ),
                 ]),
 
-                SizedBox(height: AppSizes.spacing20),
+                const SizedBox(height: AppSizes.spacing20),
 
                 // 提醒方式
-                _buildSettingGroup('提醒方式', [
+                _buildSettingGroup('notification.method'.tr, [
                   _buildSwitchTile(
                     'settings.notification.sound'.tr,
                     controller.sound.value,
@@ -57,7 +56,7 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
                   ),
                 ]),
               ],
-              SizedBox(height: AppSizes.spacing32),
+              const SizedBox(height: AppSizes.spacing32),
             ],
           )),
     );
@@ -72,7 +71,7 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
       leading: IconButton(
         icon: Icon(Icons.arrow_back_ios_new,
             color: AppColors.themed.textPrimary, size: 20),
-        onPressed: () => Get.back(),
+        onPressed: Get.back,
       ),
     );
   }
@@ -152,7 +151,7 @@ class NotificationSettingPage extends GetView<LocalNotificationService> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),

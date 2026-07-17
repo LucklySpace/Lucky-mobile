@@ -2,24 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_im/constants/app_colors.dart';
 import 'package:flutter_im/constants/app_sizes.dart';
 
-/// @class : BaseDialog
-/// @description : 弹窗基类
+/// 弹窗容器基类：居中圆角卡片 + 缩放入场动画。
+///
+/// 仅供**自定义内容**的弹窗复用容器外观（如分享应用/分享文章）。
+/// 确认框、输入框、底部菜单请直接用 [AppDialog]，不要在此之上另起一套。
 class BaseDialog extends StatefulWidget {
-  ///child
+  /// 卡片内容
   final Widget child;
 
-  ///圆角
+  /// 圆角
   final double shape;
 
-  ///左右边距
+  /// 左右边距
   final double horizontal;
 
-  BaseDialog({
-    Key? key,
+  const BaseDialog({
+    super.key,
     this.shape = AppSizes.radius12,
     this.horizontal = AppSizes.spacing24,
     required this.child,
-  }) : super(key: key);
+  });
 
   @override
   State<BaseDialog> createState() => _BaseDialogState();
@@ -27,11 +29,9 @@ class BaseDialog extends StatefulWidget {
 
 class _BaseDialogState extends State<BaseDialog>
     with SingleTickerProviderStateMixin {
-  ///动画加载控制器
-  late AnimationController scaleController;
-  late Animation<double> scaleAnimation;
+  late final AnimationController scaleController;
+  late final Animation<double> scaleAnimation;
 
-  ///初始化动画控制器
   @override
   void initState() {
     super.initState();
@@ -43,46 +43,43 @@ class _BaseDialogState extends State<BaseDialog>
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-
-        ///透明样式
-        type: MaterialType.transparency,
-
-        ///dialog居中
-        child: Center(
-
-            ///取消ListView滑动阴影
-            child: ScrollConfiguration(
-                behavior: const ScrollBehavior(),
-
-                ///ListView 的shrinkWrap属性可适应高度（有多少占多少）
-                child: ScaleTransition(
-                    alignment: Alignment.center,
-                    scale: scaleAnimation,
-                    child: ListView(shrinkWrap: true, children: [
-                      ///背景及内容、边距、圆角等，必须包裹在ListView中
-                      Container(
-                          width: double.infinity,
-                          margin: EdgeInsets.symmetric(
-                              horizontal: widget.horizontal),
-                          child: Container(
-                            decoration: ShapeDecoration(
-                              color: AppColors.themed.cardSurface,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(widget.shape),
-                                ),
-                              ),
-                            ),
-                            child: widget.child,
-                          ))
-                    ])))));
-  }
-
-  @override
   void dispose() {
     scaleController.dispose();
     super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: Center(
+        child: ScrollConfiguration(
+          // 取消 ListView 滑动阴影
+          behavior: const ScrollBehavior(),
+          // 用 ListView + shrinkWrap 让卡片高度自适应内容
+          child: ScaleTransition(
+            alignment: Alignment.center,
+            scale: scaleAnimation,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                Container(
+                  width: double.infinity,
+                  margin: EdgeInsets.symmetric(horizontal: widget.horizontal),
+                  decoration: ShapeDecoration(
+                    color: AppColors.themed.cardSurface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.all(Radius.circular(widget.shape)),
+                    ),
+                  ),
+                  child: widget.child,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

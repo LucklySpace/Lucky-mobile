@@ -28,11 +28,13 @@ class UserProfilePage extends GetView<UserController> {
     final locationController = TextEditingController();
     final signatureController = TextEditingController();
     final gender = RxInt(-1);
-    final avatarUrl = RxString("");
+    final avatarUrl = RxString('');
 
     return PopScope(
       canPop: true,
-      onPopInvoked: (didPop) {
+      // onPopInvoked 已废弃：它拿不到返回手势携带的结果，且与 Android 13+ 的
+      // 预测式返回（predictive back）语义不匹配。新 API 是 onPopInvokedWithResult。
+      onPopInvokedWithResult: (didPop, result) {
         if (controller.isEditing.value) {
           controller.isEditing.value = false;
         }
@@ -55,15 +57,14 @@ class UserProfilePage extends GetView<UserController> {
           backgroundColor: AppColors.themed.pageBackground,
           appBar: _buildAppBar(isEditing),
           body: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
             child: Column(
               children: [
-                SizedBox(height: AppSizes.spacing24),
+                const SizedBox(height: AppSizes.spacing24),
 
                 /// 头像区域
                 _buildAvatarSection(context, avatarUrl.value, isEditing),
 
-                SizedBox(height: AppSizes.spacing32),
+                const SizedBox(height: AppSizes.spacing32),
 
                 /// 基本信息列表
                 Container(
@@ -71,14 +72,14 @@ class UserProfilePage extends GetView<UserController> {
                   child: Column(
                     children: [
                       _buildInfoTile(
-                        label: '名字',
+                        label: 'user_profile.name'.tr,
                         content: _buildTextField(usernameController, isEditing,
-                            hint: '设置名字'),
+                            hint: 'user_profile.name_hint'.tr),
                       ),
                       Divider(
                           height: 1, indent: 20, color: AppColors.themed.divider),
                       _buildInfoTile(
-                        label: '性别',
+                        label: 'user_profile.gender'.tr,
                         content: isEditing
                             ? _buildGenderSelector(gender)
                             : Text(_getGenderText(gender.value),
@@ -87,28 +88,30 @@ class UserProfilePage extends GetView<UserController> {
                       Divider(
                           height: 1, indent: 20, color: AppColors.themed.divider),
                       _buildInfoTile(
-                        label: '生日',
+                        label: 'user_profile.birthday'.tr,
                         content: isEditing
-                            ? _buildClickableField(birthdayController, '选择日期',
+                            ? _buildClickableField(
+                                birthdayController,
+                                'user_profile.birthday_hint'.tr,
                                 () => _selectBirthDate(birthdayController))
                             : Text(
                                 birthdayController.text.isEmpty
-                                    ? '未设置'
+                                    ? 'user_profile.not_set'.tr
                                     : birthdayController.text,
                                 style: _contentStyle),
                       ),
                       Divider(
                           height: 1, indent: 20, color: AppColors.themed.divider),
                       _buildInfoTile(
-                        label: '地区',
+                        label: 'user_profile.region'.tr,
                         content: _buildTextField(locationController, isEditing,
-                            hint: '添加地区'),
+                            hint: 'user_profile.region_hint'.tr),
                       ),
                     ],
                   ),
                 ),
 
-                SizedBox(height: AppSizes.spacing12),
+                const SizedBox(height: AppSizes.spacing12),
 
                 /// 个性签名区域
                 Container(
@@ -118,12 +121,12 @@ class UserProfilePage extends GetView<UserController> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('个性签名',
+                      Text('user_profile.signature'.tr,
                           style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w500,
                               color: AppColors.themed.textPrimary)),
-                      SizedBox(height: AppSizes.spacing12),
+                      const SizedBox(height: AppSizes.spacing12),
                       isEditing
                           ? TextField(
                               controller: signatureController,
@@ -134,7 +137,7 @@ class UserProfilePage extends GetView<UserController> {
                                   height: 1.5,
                                   color: AppColors.themed.textPrimary),
                               decoration: InputDecoration(
-                                hintText: '写点什么吧...',
+                                hintText: 'user_profile.signature_hint'.tr,
                                 hintStyle:
                                     TextStyle(color: AppColors.themed.textHint),
                                 border: OutlineInputBorder(
@@ -145,12 +148,12 @@ class UserProfilePage extends GetView<UserController> {
                                 filled: true,
                                 fillColor: AppColors.themed.pageBackground,
                                 contentPadding: const EdgeInsets.all(12),
-                                counterText: "",
+                                counterText: '',
                               ),
                             )
                           : Text(
                               signatureController.text.isEmpty
-                                  ? '暂无签名'
+                                  ? 'user_profile.no_signature'.tr
                                   : signatureController.text,
                               style: TextStyle(
                                 fontSize: 15,
@@ -165,7 +168,7 @@ class UserProfilePage extends GetView<UserController> {
                 ),
 
                 if (isEditing) ...[
-                  SizedBox(height: AppSizes.spacing40),
+                  const SizedBox(height: AppSizes.spacing40),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: AppSizes.spacing32),
@@ -179,7 +182,7 @@ class UserProfilePage extends GetView<UserController> {
                     ),
                   ),
                 ],
-                SizedBox(height: AppSizes.spacing40),
+                const SizedBox(height: AppSizes.spacing40),
               ],
             ),
           ),
@@ -194,27 +197,27 @@ class UserProfilePage extends GetView<UserController> {
   /// 构建 AppBar
   AppBar _buildAppBar(bool isEditing) {
     return AppBar(
-      title: const Text('个人资料'),
+      title: Text('user_profile.title'.tr),
       centerTitle: true,
       backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_ios_new,
             color: AppColors.themed.textPrimary, size: 20),
-        onPressed: () => Get.back(),
+        onPressed: Get.back,
       ),
       actions: [
         TextButton(
           onPressed: () => controller.isEditing.toggle(),
           child: Text(
-            isEditing ? '取消' : '编辑',
-            style: TextStyle(
+            isEditing ? 'user_profile.cancel'.tr : 'user_profile.edit'.tr,
+            style: const TextStyle(
                 color: AppColors.primary,
                 fontSize: 16,
                 fontWeight: FontWeight.w500),
           ),
         ),
-        SizedBox(width: 8),
+        const SizedBox(width: 8),
       ],
     );
   }
@@ -236,7 +239,7 @@ class UserProfilePage extends GetView<UserController> {
                   borderRadius: BorderRadius.circular(AppSizes.radius20),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -275,7 +278,7 @@ class UserProfilePage extends GetView<UserController> {
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 3),
                   ),
-                  child: Icon(Icons.camera_alt_rounded,
+                  child: const Icon(Icons.camera_alt_rounded,
                       size: 16, color: Colors.white),
                 ),
               ),
@@ -314,7 +317,7 @@ class UserProfilePage extends GetView<UserController> {
       {String? hint}) {
     if (!isEditing) {
       return Text(
-        controller.text.isEmpty ? '未设置' : controller.text,
+        controller.text.isEmpty ? 'user_profile.not_set'.tr : controller.text,
         style: _contentStyle,
         overflow: TextOverflow.ellipsis,
       );
@@ -351,7 +354,7 @@ class UserProfilePage extends GetView<UserController> {
                   : AppColors.themed.textSecondary,
             ),
           ),
-          SizedBox(width: 4),
+          const SizedBox(width: 4),
           Icon(Iconfont.fromName('right'), size: 12, color: AppColors.themed.textHint),
         ],
       ),
@@ -363,9 +366,9 @@ class UserProfilePage extends GetView<UserController> {
     return Obx(() => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildGenderChip('男', 1, gender),
-            SizedBox(width: 12),
-            _buildGenderChip('女', 0, gender),
+            _buildGenderChip('user_profile.male'.tr, 1, gender),
+            const SizedBox(width: 12),
+            _buildGenderChip('user_profile.female'.tr, 0, gender),
           ],
         ));
   }
@@ -421,8 +424,8 @@ class UserProfilePage extends GetView<UserController> {
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppSizes.radius12)),
         ),
-        child: const Text('保存修改',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        child: Text('user_profile.save'.tr,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       ),
     );
   }
@@ -438,7 +441,8 @@ class UserProfilePage extends GetView<UserController> {
     RxString avatarUrl,
   ) async {
     if (usernameController.text.trim().isEmpty) {
-      Get.snackbar('提示', '名字不能为空', snackPosition: SnackPosition.TOP);
+      Get.snackbar('info'.tr, 'user_profile.name_required'.tr,
+          snackPosition: SnackPosition.TOP);
       return;
     }
 
@@ -476,11 +480,11 @@ class UserProfilePage extends GetView<UserController> {
   String _getGenderText(int? gender) {
     switch (gender) {
       case 0:
-        return '女';
+        return 'user_profile.female'.tr;
       case 1:
-        return '男';
+        return 'user_profile.male'.tr;
       default:
-        return '未设置';
+        return 'user_profile.not_set'.tr;
     }
   }
 
@@ -490,7 +494,7 @@ class UserProfilePage extends GetView<UserController> {
       backgroundColor: Colors.transparent,
       builder: (BuildContext context) {
         return Container(
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
@@ -498,22 +502,22 @@ class UserProfilePage extends GetView<UserController> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 Container(
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
                         color: Colors.grey[300],
                         borderRadius: BorderRadius.circular(2))),
-                SizedBox(height: 20),
+                const SizedBox(height: 20),
                 ListTile(
                   leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                           color: Colors.blue[50], shape: BoxShape.circle),
-                      child: Icon(Icons.camera_alt, color: Colors.blue)),
-                  title: const Text('拍摄照片',
-                      style: TextStyle(fontWeight: FontWeight.w500)),
+                      child: const Icon(Icons.camera_alt, color: Colors.blue)),
+                  title: Text('user_profile.take_photo'.tr,
+                      style: const TextStyle(fontWeight: FontWeight.w500)),
                   onTap: () {
                     Navigator.pop(context);
                     getImage();
@@ -524,16 +528,16 @@ class UserProfilePage extends GetView<UserController> {
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                           color: Colors.purple[50], shape: BoxShape.circle),
-                      child: Icon(Icons.photo_library,
+                      child: const Icon(Icons.photo_library,
                           color: Colors.purple)),
-                  title: const Text('从相册选取',
-                      style: TextStyle(fontWeight: FontWeight.w500)),
+                  title: Text('user_profile.from_album'.tr,
+                      style: const TextStyle(fontWeight: FontWeight.w500)),
                   onTap: () {
                     Navigator.pop(context);
                     chooseImage();
                   },
                 ),
-                SizedBox(height: 20),
+                const SizedBox(height: 20),
               ],
             ),
           ),
@@ -564,9 +568,9 @@ class UserProfilePage extends GetView<UserController> {
       final File? cropped =
           await CropperImage.crop(originalImage, AppConfig.cropImageTimeout);
       if (cropped != null) {
-        final String? imageUrl = await controller.uploadImage(cropped);
-        if (imageUrl != null) {
-          // 这里可以根据业务逻辑处理上传后的 URL
+        final imageUrl = await controller.uploadImage(cropped);
+        if (imageUrl.isNotEmpty) {
+          await controller.updateAvatar(imageUrl);
         }
       }
     } catch (e) {
@@ -576,7 +580,8 @@ class UserProfilePage extends GetView<UserController> {
 
   Future<void> _selectBirthDate(TextEditingController controller) async {
     DateTime initialDate = DateTime.now();
-    if (controller.text.isNotEmpty && controller.text != '未设置') {
+    if (controller.text.isNotEmpty &&
+        controller.text != 'user_profile.not_set'.tr) {
       try {
         initialDate = DateTime.parse(controller.text);
       } catch (_) {}

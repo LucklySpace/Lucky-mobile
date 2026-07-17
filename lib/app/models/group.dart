@@ -24,8 +24,8 @@ class Group {
   /// 群简介
   final String? introduction;
 
-  /// 群公告
-  final String? announcement;
+  /// 群通知
+  final String? notification;
 
   /// 创建时间
   final int? createTime;
@@ -37,7 +37,7 @@ class Group {
   final int? muteAll;
 
   /// 群状态 (0: 正常, 1: 已解散)
-  final int? status;
+  final int? groupStatus;
 
   const Group({
     required this.groupId,
@@ -47,11 +47,11 @@ class Group {
     this.groupType,
     this.memberCount,
     this.introduction,
-    this.announcement,
+    this.notification,
     this.createTime,
     this.joinType,
     this.muteAll,
-    this.status,
+    this.groupStatus,
   });
 
   /// 从 JSON 解析
@@ -73,8 +73,7 @@ class Group {
               ? int.tryParse(json['memberCount'].toString())
               : null),
       introduction: json['introduction']?.toString(),
-      announcement: json['announcement']?.toString() ??
-          json['notification']?.toString(),
+      notification: json['notification']?.toString(),
       createTime: json['createTime'] is int
           ? json['createTime']
           : (json['createTime'] != null
@@ -82,11 +81,7 @@ class Group {
               : null),
       joinType: _parseOptionalInt(json['joinType'] ?? json['applyJoinType']),
       muteAll: _parseOptionalInt(json['muteAll'] ?? json['mute']),
-      status: json['status'] is int
-          ? json['status']
-          : (json['status'] != null
-              ? int.tryParse(json['status'].toString())
-              : null),
+      groupStatus: _parseOptionalInt(json['groupStatus']),
     );
   }
 
@@ -100,16 +95,16 @@ class Group {
       'groupType': groupType,
       'memberCount': memberCount,
       'introduction': introduction,
-      'announcement': announcement,
+      'notification': notification,
       'createTime': createTime,
       'joinType': joinType,
       'muteAll': muteAll,
-      'status': status,
+      'groupStatus': groupStatus,
     };
   }
 
   /// 是否为正常状态
-  bool get isActive => status == 0 || status == null;
+  bool get isActive => groupStatus == 0 || groupStatus == null;
 
   /// 完整头像 URL
   String get fullAvatar => AppConfig.getFullUrl(groupAvatar);
@@ -125,11 +120,11 @@ class Group {
     int? groupType,
     int? memberCount,
     String? introduction,
-    String? announcement,
+    String? notification,
     int? createTime,
     int? joinType,
     int? muteAll,
-    int? status,
+    int? groupStatus,
   }) {
     return Group(
       groupId: groupId ?? this.groupId,
@@ -139,11 +134,11 @@ class Group {
       groupType: groupType ?? this.groupType,
       memberCount: memberCount ?? this.memberCount,
       introduction: introduction ?? this.introduction,
-      announcement: announcement ?? this.announcement,
+      notification: notification ?? this.notification,
       createTime: createTime ?? this.createTime,
       joinType: joinType ?? this.joinType,
       muteAll: muteAll ?? this.muteAll,
-      status: status ?? this.status,
+      groupStatus: groupStatus ?? this.groupStatus,
     );
   }
 

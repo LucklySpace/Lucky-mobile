@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
@@ -23,7 +24,8 @@ class FriendPickerList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (friends.isEmpty) {
       return Center(
-        child: Text('暂无可选好友', style: TextStyle(color: AppColors.themed.textHint)),
+        child: Text('contacts.no_selectable'.tr,
+            style: TextStyle(color: AppColors.themed.textHint)),
       );
     }
 
@@ -57,7 +59,7 @@ class FriendPickerList extends StatelessWidget {
                           )
                         : _avatar(),
                   ),
-                  SizedBox(width: AppSizes.spacing12),
+                  const SizedBox(width: AppSizes.spacing12),
                   Expanded(
                     child: Text(
                       friend.displayName,

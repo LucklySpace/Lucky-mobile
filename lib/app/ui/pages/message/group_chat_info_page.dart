@@ -16,6 +16,7 @@ import '../../../models/group.dart';
 import '../../../models/group_invite_request.dart';
 import '../../../models/group_member.dart';
 import '../../widgets/chat/chat_conversation_settings.dart';
+import '../../widgets/dialog/app_dialog.dart';
 import '../../widgets/icon/icon_font.dart';
 import '../../widgets/profile/profile_section_widgets.dart';
 
@@ -77,11 +78,11 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(strokeWidth: 2))
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
           : RefreshIndicator(
               onRefresh: _loadData,
               child: SingleChildScrollView(
@@ -101,7 +102,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                     _buildSettingsSection(),
                     ProfileSectionWidgets.sectionGap(),
                     _buildActionsSection(),
-                    SizedBox(height: AppSizes.spacing24),
+                    const SizedBox(height: AppSizes.spacing24),
                   ],
                 ),
               ),
@@ -138,7 +139,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                 ),
             ],
           ),
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
           Wrap(
             spacing: AppSizes.spacing12,
             runSpacing: AppSizes.spacing12,
@@ -173,7 +174,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
               ),
               child: Icon(Icons.add, color: AppColors.themed.textSecondary),
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 4),
           ],
         ),
       ),
@@ -182,7 +183,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
 
   Widget _buildMemberTile(GroupMember member) {
     final avatar = AppConfig.getFullUrl(member.avatar);
-    final isSelf = member.memberId == _controller.userId.value;
+    final isSelf = member.userId == _controller.userId.value;
     final roleLabel = member.isOwner
         ? 'group.owner'.tr
         : member.isAdmin
@@ -215,17 +216,17 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                     bottom: 0,
                     child: Container(
                       padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: AppColors.error,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.volume_off,
+                      child: const Icon(Icons.volume_off,
                           size: 10, color: Colors.white),
                     ),
                   ),
               ],
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 4),
             Text(
               member.displayName,
               style: TextStyle(
@@ -239,7 +240,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
             if (roleLabel != null)
               Text(
                 roleLabel,
-                style: TextStyle(fontSize: 10, color: AppColors.primary),
+                style: const TextStyle(fontSize: 10, color: AppColors.primary),
               ),
           ],
         ),
@@ -257,7 +258,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
   }
 
   Widget _buildGroupInfoSection() {
-    final announcement = _groupInfo?.announcement ?? '';
+    final announcement = _groupInfo?.notification ?? '';
     final joinType = _groupInfo?.joinType ?? GroupJoinMode.approval;
     final canEdit = _controller.group.hasAdminPermission(_groupId);
     final me = _controller.group.getCurrentMember(_groupId);
@@ -271,6 +272,14 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
 
     return ProfileSectionWidgets.surfaceSection(
       children: [
+        // 群头像修改入口（仅管理员）。此前 _pickGroupAvatar 实现完整却没有任何入口调用它。
+        if (canEdit)
+          ProfileSectionWidgets.infoTile(
+            label: 'group.avatar'.tr,
+            value: 'common.tap_to_edit'.tr,
+            trailingIcon: Icons.chevron_right,
+            onTap: _pickGroupAvatar,
+          ),
         ProfileSectionWidgets.infoTile(
           label: 'group.name_label'.tr,
           value: _displayName,
@@ -324,7 +333,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
               color: AppColors.themed.textPrimary,
             ),
           ),
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
           ..._pendingRequests.map(_buildPendingRequestTile),
         ],
       ),
@@ -357,7 +366,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                     child: _memberPlaceholder(),
                   ),
           ),
-          SizedBox(width: AppSizes.spacing12),
+          const SizedBox(width: AppSizes.spacing12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,12 +375,12 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                   request.applyUserName.isNotEmpty
                       ? request.applyUserName
                       : request.applyUserId,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: AppSizes.font15,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: TextStyle(
@@ -386,7 +395,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
           ),
           TextButton(
             onPressed: () => _handleInviteDecision(request, false),
-            child: Text('group.refuse'.tr, style: TextStyle(color: AppColors.error)),
+            child: Text('group.refuse'.tr, style: const TextStyle(color: AppColors.error)),
           ),
           TextButton(
             onPressed: () => _handleInviteDecision(request, true),
@@ -462,25 +471,11 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
   }
 
   Future<void> _editGroupName() async {
-    final controller = TextEditingController(text: _displayName);
-    final name = await Get.dialog<String>(
-      AlertDialog(
-        title: const Text('修改群名称'),
-        content: TextField(
-          controller: controller,
-          maxLength: 50,
-          decoration: InputDecoration(hintText: '请输入群名称'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('取消')),
-          TextButton(
-            onPressed: () => Get.back(result: controller.text.trim()),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+    final name = await AppDialog.input(
+      title: 'group.edit_name'.tr,
+      hintText: 'group.input_name_hint'.tr,
+      initialValue: _displayName,
     );
-    controller.dispose();
 
     if (name == null || name.isEmpty || name == _displayName) return;
     final ok = await _controller.group.updateGroupName(_groupId, name);
@@ -506,17 +501,17 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
       Container(
         decoration: BoxDecoration(
           color: AppColors.themed.cardSurface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         ),
         child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Padding(
-                padding: EdgeInsets.all(16),
+              Padding(
+                padding: const EdgeInsets.all(16),
                 child: Text(
-                  '选择加入方式',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  'group.select_join_mode'.tr,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
               ...[
@@ -528,7 +523,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                 return ListTile(
                   title: Text(GroupJoinMode.label(mode)),
                   trailing: selected
-                      ? Icon(Icons.check, color: AppColors.primary)
+                      ? const Icon(Icons.check, color: AppColors.primary)
                       : null,
                   onTap: () async {
                     Get.back();
@@ -539,7 +534,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                   },
                 );
               }),
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
             ],
           ),
         ),
@@ -549,25 +544,13 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
 
   Future<void> _editMyAlias() async {
     final me = _controller.group.getCurrentMember(_groupId);
-    final controller = TextEditingController(text: me?.alias ?? me?.name ?? '');
-    final alias = await Get.dialog<String>(
-      AlertDialog(
-        title: const Text('我在本群的昵称'),
-        content: TextField(
-          controller: controller,
-          maxLength: 50,
-          decoration: InputDecoration(hintText: '群内昵称'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('取消')),
-          TextButton(
-            onPressed: () => Get.back(result: controller.text.trim()),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+    final alias = await AppDialog.input(
+      title: 'group.my_alias'.tr,
+      hintText: 'group.alias_hint'.tr,
+      initialValue: me?.alias ?? me?.name ?? '',
+      // 群昵称允许清空（清空即恢复显示原名）
+      allowEmpty: true,
     );
-    controller.dispose();
 
     if (alias == null) return;
 
@@ -586,25 +569,25 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
         constraints: BoxConstraints(maxHeight: Get.height * 0.7),
         decoration: BoxDecoration(
           color: AppColors.themed.cardSurface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         ),
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
-                '全部成员',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                'group.all_members'.tr,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
             Expanded(
               child: ListView.separated(
                 itemCount: members.length,
                 separatorBuilder: (_, __) =>
-                    Divider(height: 1, indent: 72),
+                    const Divider(height: 1, indent: 72),
                 itemBuilder: (_, index) {
                   final member = members[index];
-                  final isSelf = member.memberId == _controller.userId.value;
+                  final isSelf = member.userId == _controller.userId.value;
                   final memberAvatar = AppConfig.getFullUrl(member.avatar);
                   return ListTile(
                     leading: ClipRRect(
@@ -622,9 +605,9 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                     ),
                     title: Text(member.displayName),
                     subtitle: member.isOwner
-                        ? const Text('群主')
+                        ? Text('group.owner'.tr)
                         : member.isAdmin
-                            ? const Text('管理员')
+                            ? Text('group.admin'.tr)
                             : null,
                     trailing: member.isMuted
                         ? Icon(Icons.volume_off,
@@ -648,7 +631,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
   }
 
   void _showMemberActions(GroupMember member) {
-    if (member.memberId == _controller.userId.value) return;
+    if (member.userId == _controller.userId.value) return;
 
     final group = _controller.group;
     final isOwner = group.isOwner(_groupId);
@@ -663,26 +646,30 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
 
     if (isOwner) {
       actions.add(ListTile(
-        leading: Icon(Icons.admin_panel_settings_outlined),
-        title: Text(member.isAdmin ? '取消管理员' : '设为管理员'),
+        leading: const Icon(Icons.admin_panel_settings_outlined),
+        title: Text(
+            member.isAdmin ? 'group.unset_admin'.tr : 'group.set_admin'.tr),
         onTap: () async {
           Get.back();
           await group.setAdmin(
             _groupId,
-            member.memberId,
+            member.userId,
             asAdmin: !member.isAdmin,
           );
           if (mounted) setState(() {});
         },
       ));
       actions.add(ListTile(
-        leading: Icon(Icons.swap_horiz),
-        title: const Text('转让群主'),
+        leading: const Icon(Icons.swap_horiz),
+        title: Text('group.transfer_owner'.tr),
         onTap: () async {
           Get.back();
-          final confirm = await _confirm('确定将群主转让给 ${member.displayName}？');
-          if (confirm != true) return;
-          await group.transferOwner(_groupId, member.memberId);
+          final confirm = await _confirm(
+              'group.transfer_confirm'.trArgs([member.displayName]),
+              title: 'group.transfer_owner'.tr,
+              danger: true);
+          if (!confirm) return;
+          await group.transferOwner(_groupId, member.userId);
           if (mounted) setState(() {});
         },
       ));
@@ -690,23 +677,26 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
 
     actions.add(ListTile(
       leading: Icon(member.isMuted ? Icons.volume_up : Icons.volume_off),
-      title: Text(member.isMuted ? '取消禁言' : '禁言'),
+      title: Text(member.isMuted ? 'group.unmute'.tr : 'group.mute'.tr),
       onTap: () async {
         Get.back();
-        await group.muteMember(_groupId, member.memberId, !member.isMuted);
+        await group.muteMember(_groupId, member.userId, !member.isMuted);
         if (mounted) setState(() {});
       },
     ));
 
     if (!targetIsOwner) {
       actions.add(ListTile(
-        leading: Icon(Icons.person_remove_outlined, color: AppColors.error),
-        title: const Text('移出群聊', style: TextStyle(color: AppColors.error)),
+        leading: const Icon(Icons.person_remove_outlined, color: AppColors.error),
+        title: Text('group.kick'.tr, style: const TextStyle(color: AppColors.error)),
         onTap: () async {
           Get.back();
-          final confirm = await _confirm('确定将 ${member.displayName} 移出群聊？');
-          if (confirm != true) return;
-          await group.kickMember(_groupId, member.memberId);
+          final confirm = await _confirm(
+              'group.kick_confirm'.trArgs([member.displayName]),
+              title: 'group.kick'.tr,
+              danger: true);
+          if (!confirm) return;
+          await group.kickMember(_groupId, member.userId);
           if (mounted) setState(() {});
         },
       ));
@@ -716,7 +706,7 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
       Container(
         decoration: BoxDecoration(
           color: AppColors.themed.cardSurface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         ),
         child: SafeArea(
           child: Column(
@@ -726,14 +716,14 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   member.displayName,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               ...actions,
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
             ],
           ),
         ),
@@ -741,24 +731,21 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
     );
   }
 
-  Future<bool?> _confirm(String message) {
-    return Get.dialog<bool>(
-      AlertDialog(
-        content: Text(message),
-        actions: [
-          TextButton(onPressed: () => Get.back(result: false), child: const Text('取消')),
-          TextButton(
-            onPressed: () => Get.back(result: true),
-            child: const Text('确定', style: TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
+  /// 全局统一走 [AppDialog]（见 widgets/dialog/app_dialog.dart），不要再用原生 AlertDialog。
+  /// [danger] 为真时确认按钮为红色（退群/解散/踢人这类不可逆操作）。
+  Future<bool> _confirm(String message, {String? title, bool danger = false}) {
+    final fn = danger ? AppDialog.danger : AppDialog.confirm;
+    return fn(
+      title: title ?? 'info'.tr,
+      content: message,
+      confirmText: danger ? 'confirm'.tr : null,
     );
   }
 
   Future<void> _handleQuitGroup() async {
-    final confirm = await _confirm('确定退出该群聊？');
-    if (confirm != true) return;
+    final confirm = await _confirm('group.quit_confirm'.tr,
+        title: 'group.quit'.tr, danger: true);
+    if (!confirm) return;
 
     final ok = await _controller.group.quitGroup(_groupId);
     if (!ok) return;
@@ -766,12 +753,13 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
     await _controller.removeChat(_chat);
     Get.back();
     Get.back();
-    Get.snackbar('提示', '已退出群聊');
+    Get.snackbar('info'.tr, 'group.quit_success'.tr);
   }
 
   Future<void> _handleDismissGroup() async {
-    final confirm = await _confirm('解散后群聊将无法恢复，确定解散？');
-    if (confirm != true) return;
+    final confirm = await _confirm('group.dismiss_confirm'.tr,
+        title: 'group.dismiss'.tr, danger: true);
+    if (!confirm) return;
 
     final ok = await _controller.group.dismissGroup(_groupId);
     if (!ok) return;
@@ -779,6 +767,6 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
     await _controller.removeChat(_chat);
     Get.back();
     Get.back();
-    Get.snackbar('提示', '群聊已解散');
+    Get.snackbar('info'.tr, 'group.dismiss_success'.tr);
   }
 }

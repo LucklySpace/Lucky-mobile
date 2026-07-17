@@ -45,7 +45,7 @@ class _ChatInfoPageState extends State<ChatInfoPage> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary, size: 20),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
       ),
       body: SingleChildScrollView(
@@ -56,7 +56,8 @@ class _ChatInfoPageState extends State<ChatInfoPage> {
               imageUrl: _chat.fullAvatar,
               title: _chat.name.isNotEmpty ? _chat.name : 'common.unknown_user'.tr,
               meta: _chat.toId.isNotEmpty ? 'ID: ${_chat.toId}' : null,
-              onAvatarTap: _chat.toId.isNotEmpty
+              // 整卡可点进用户资料（此前只有头像可点，且不易发现）
+              onTap: _chat.toId.isNotEmpty
                   ? () => Get.toNamed(
                         '${Routes.HOME}${Routes.FRIEND_PROFILE}',
                         arguments: {'userId': _chat.toId},

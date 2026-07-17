@@ -17,7 +17,7 @@ class ChatAvatar extends StatelessWidget {
   final BoxShape avatarShape; // 头像形状
 
   /// 构造函数
-  ChatAvatar({
+  const ChatAvatar({
     super.key,
     required this.chats,
     this.avatarShape = BoxShape.rectangle,

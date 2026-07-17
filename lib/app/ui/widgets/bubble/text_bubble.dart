@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // 用于Clipboard
@@ -7,8 +6,11 @@ import 'package:get/get.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../controller/chat_controller.dart';
 import '../../../models/message_receive.dart';
-import '../icon/icon_font.dart';
+import '../chat/forward_target_sheet.dart';
+import '../emoji/twemoji_text.dart';
+import 'bubble_frame.dart';
 
 class MessageBubble extends StatefulWidget {
   final IMessage message;
@@ -16,7 +18,7 @@ class MessageBubble extends StatefulWidget {
   final String name;
   final String avatar;
 
-  MessageBubble({
+  const MessageBubble({
     Key? key,
     required this.message,
     required this.isMe,
@@ -38,7 +40,7 @@ class _MessageBubbleState extends State<MessageBubble> {
     height: 1.25,
   );
 
-  static final _linkStyle = TextStyle(
+  static const _linkStyle = TextStyle(
     fontSize: AppSizes.font16,
     color: AppColors.primary,
     decoration: TextDecoration.underline,
@@ -63,53 +65,30 @@ class _MessageBubbleState extends State<MessageBubble> {
   @override
   Widget build(BuildContext context) {
     final isMe = widget.isMe;
+    final message = widget.message;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSizes.spacing16, vertical: AppSizes.spacing8),
-      child: Row(
-        mainAxisAlignment:
-            isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!isMe) _buildAvatar(),
-          SizedBox(width: AppSizes.spacing8),
-          Flexible(
-            child: Column(
-              crossAxisAlignment:
-                  isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-              children: [
-                _buildNameRow(),
-                SizedBox(height: AppSizes.spacing4),
-                GestureDetector(
-                  onLongPress: () {
-                    _showPopupMenu(context);
-                  },
-                  child: Container(
-                    key: _containerKey, // 添加key以便获取容器位置
-                    padding: const EdgeInsets.all(AppSizes.spacing8),
-                    decoration: BoxDecoration(
-                      color: isMe
-                          ? AppColors.primary.withOpacity(0.2)
-                          : AppColors.themed.cardSurface,
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(AppSizes.radius16),
-                        topRight: const Radius.circular(AppSizes.radius16),
-                        bottomLeft: Radius.circular(
-                            isMe ? AppSizes.radius16 : AppSizes.radius4),
-                        bottomRight: Radius.circular(
-                            isMe ? AppSizes.radius4 : AppSizes.radius16),
-                      ),
-                    ),
-                    child: _buildMessageContent(context),
-                  ),
-                ),
-              ],
-            ),
+    return BubbleFrame(
+      isMe: isMe,
+      name: widget.name,
+      avatar: widget.avatar,
+      senderId: message.fromId,
+      messageTime: message.messageTime,
+      sendStatus: message.sendStatus,
+      onResend: () => Get.find<ChatController>().resendMessage(message),
+      child: GestureDetector(
+        onLongPress: () => _showPopupMenu(context),
+        child: Container(
+          key: _containerKey, // 添加key以便获取容器位置
+          padding: const EdgeInsets.all(AppSizes.spacing8),
+          decoration: BoxDecoration(
+            color: isMe
+                ? AppColors.primary.withValues(alpha: 0.2)
+                : AppColors.themed.cardSurface,
+            // 四角统一圆角，与图片/视频气泡一致（不再用不对称尖尾角）
+            borderRadius: BorderRadius.circular(AppSizes.radius12),
           ),
-          SizedBox(width: AppSizes.spacing8),
-          if (isMe) _buildAvatar(),
-        ],
+          child: _buildMessageContent(context),
+        ),
       ),
     );
   }
@@ -132,22 +111,24 @@ class _MessageBubbleState extends State<MessageBubble> {
 
     // 构建菜单项列表
     List<Widget> menuItems = [
-      _buildPopupMenuItem('copy', Icons.copy, '复制'),
+      _buildPopupMenuItem('copy', Icons.copy, 'chat.copy'.tr),
       _buildVerticalDivider(),
-      _buildPopupMenuItem('delete', Icons.delete, '删除'),
+      _buildPopupMenuItem('delete', Icons.delete, 'chat.delete'.tr),
       _buildVerticalDivider(),
-      _buildPopupMenuItem('forward', Icons.forward, '转发'),
+      _buildPopupMenuItem('forward', Icons.forward, 'chat.forward'.tr),
+      _buildVerticalDivider(),
+      _buildPopupMenuItem('multiSelect', Icons.checklist, 'chat.multi_select'.tr),
     ];
 
     // 如果是自己的消息，添加撤回选项
     if (widget.isMe) {
       menuItems.insert(3, _buildVerticalDivider());
-      menuItems.insert(4, _buildPopupMenuItem('retract', Icons.undo, '撤回'));
+      menuItems.insert(4, _buildPopupMenuItem('retract', Icons.undo, 'chat.recall'.tr));
     }
 
     // 计算菜单宽度：每个项目40px宽 + 分割线1px宽 + 项目间间距
-    final double itemWidth = AppSizes.spacing40; // 从60减少到40
-    final double dividerWidth = AppSizes.spacing1;
+    const double itemWidth = AppSizes.spacing40; // 从60减少到40
+    const double dividerWidth = AppSizes.spacing1;
     final double menuWidth = ((menuItems.length + 1) ~/ 2) * itemWidth +
         (menuItems.length ~/ 2) * dividerWidth;
 
@@ -248,6 +229,9 @@ class _MessageBubbleState extends State<MessageBubble> {
             case 'forward':
               _forwardMessage();
               break;
+            case 'multiSelect':
+              Get.find<ChatController>().enterSelectionMode(widget.message);
+              break;
           }
         });
       },
@@ -259,7 +243,7 @@ class _MessageBubbleState extends State<MessageBubble> {
           children: [
             Icon(icon, size: AppSizes.iconSmall, color: AppColors.primary),
             // 图标从20减少到16
-            SizedBox(height: AppSizes.spacing2),
+            const SizedBox(height: AppSizes.spacing2),
             // 间距从3减少到2
             Text(
               text,
@@ -279,46 +263,30 @@ class _MessageBubbleState extends State<MessageBubble> {
         TextMessageBody.fromMessageBody(widget.message.messageBody)?.text ?? '';
     if (text.isNotEmpty) {
       Clipboard.setData(ClipboardData(text: text));
-      Get.snackbar('提示', '消息已复制到剪贴板');
+      Get.snackbar('info'.tr, 'chat.copied'.tr);
     }
   }
 
   void _deleteMessage() {
-    // 实际项目中需要调用删除消息的API或方法
-    Get.snackbar('提示', '消息已删除');
+    // 本地删除（微信语义：仅删本端）
+    Get.find<ChatController>().message.deleteMessagesLocal([widget.message]);
   }
 
   void _retractMessage() {
-    // 实际项目中需要调用撤回消息的API或方法
-    Get.snackbar('提示', '消息已撤回');
+    // 走真实撤回链路（HTTP recall + 广播）
+    Get.find<ChatController>().recallMessage(widget.message);
   }
 
-  void _forwardMessage() {
-    // 实际项目中需要跳转到转发页面
-    Get.snackbar('提示', '转发功能');
+  Future<void> _forwardMessage() async {
+    final targets = await ForwardTargetSheet.show(context);
+    if (targets == null || targets.isEmpty) return;
+    final controller = Get.find<ChatController>();
+    for (final target in targets) {
+      await controller.message.forwardMessage(widget.message, target);
+    }
+    Get.snackbar('info'.tr, 'chat.forwarded'.tr);
   }
 
-  Widget _buildNameRow() {
-    final nameStyle = TextStyle(
-      fontSize: AppSizes.font12,
-      color: widget.isMe ? AppColors.themed.textSecondary : AppColors.themed.textHint,
-      fontWeight: FontWeight.w500,
-    );
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (!widget.isMe) ...[
-          Text(widget.name, style: nameStyle),
-          SizedBox(width: AppSizes.spacing8),
-        ],
-        if (widget.isMe) ...[
-          SizedBox(width: AppSizes.spacing8),
-          Text(widget.name, style: nameStyle),
-        ],
-      ],
-    );
-  }
 
   Widget _buildMessageContent(BuildContext context) {
     final text = widget.message.getMessageBodyText().trim();
@@ -327,17 +295,20 @@ class _MessageBubbleState extends State<MessageBubble> {
       return const SizedBox.shrink();
     }
 
-    // 优先使用快速判断（性能优化）
+    // 无 URL 的普通消息（绝大多数）：TwemojiText 做 emoji 图片化，跨端字形一致
     if (!containsUrl(text)) {
-      return Text(text, style: _textStyle);
+      return TwemojiText(text, style: _textStyle);
     }
 
-    // 否则拆分并构造 RichText spans
+    // 带 URL：拆 URL span，非 URL 段同样做 emoji 图片化
     final spans = _parseTextToSpans(text);
     return RichText(
       text: TextSpan(children: spans, style: _textStyle),
     );
   }
+
+  /// emoji 图相对字号（与文本字号一致，略放大补偿视觉尺寸）
+  double get _emojiSize => (_textStyle.fontSize ?? AppSizes.font16) * 1.2;
 
   /// -------------------------
   /// URL 相关独立方法（入口/工具）
@@ -349,25 +320,6 @@ class _MessageBubbleState extends State<MessageBubble> {
     return _urlRegex.hasMatch(text);
   }
 
-  /// 提取文本中所有可能的 URL（未归一化）
-  static List<String> extractUrls(String text) {
-    final List<String> urls = [];
-    if (text.isEmpty) return urls;
-
-    final matches = _urlRegex.allMatches(text);
-    for (final match in matches) {
-      var raw = match.group(0) ?? '';
-      if (raw.isEmpty) continue;
-
-      // 清理前导和尾随常见符号，例如括号、句号、逗号、分号、冒号、感叹号、问号
-      raw = _trimEnclosingPunctuation(raw);
-
-      if (raw.isNotEmpty) {
-        urls.add(raw);
-      }
-    }
-    return urls;
-  }
 
   /// 归一化 URL：若缺少 scheme，则自动补 https://
   static String normalizeUrl(String url) {
@@ -434,8 +386,8 @@ class _MessageBubbleState extends State<MessageBubble> {
     // 使用正则匹配到所有 URL，循环拼接文本片段
     final matches = _urlRegex.allMatches(text).toList();
     if (matches.isEmpty) {
-      // 防护：若正则没匹配到，直接返回整段文本
-      spans.add(TextSpan(text: text));
+      // 防护：若正则没匹配到，整段做 emoji 图片化后返回
+      spans.addAll(TwemojiText.buildInlineSpans(text, emojiSize: _emojiSize));
       return spans;
     }
 
@@ -444,9 +396,11 @@ class _MessageBubbleState extends State<MessageBubble> {
       final start = match.start;
       final end = match.end;
 
-      // 前半段普通文本
+      // 前半段普通文本（emoji 图片化）
       if (start > lastEnd) {
-        spans.add(TextSpan(text: text.substring(lastEnd, start)));
+        spans.addAll(TwemojiText.buildInlineSpans(
+            text.substring(lastEnd, start),
+            emojiSize: _emojiSize));
       }
 
       // raw url 可能包含末尾标点或前导括号，清理后再使用
@@ -480,65 +434,17 @@ class _MessageBubbleState extends State<MessageBubble> {
       lastEnd = end;
     }
 
-    // 尾部普通文本
+    // 尾部普通文本（emoji 图片化）
     if (lastEnd < text.length) {
-      spans.add(TextSpan(text: text.substring(lastEnd)));
+      spans.addAll(TwemojiText.buildInlineSpans(text.substring(lastEnd),
+          emojiSize: _emojiSize));
     }
 
     return spans;
   }
 
-  Widget _buildAvatar() {
-    return GestureDetector(
-      onTap: () {
-        if (!widget.isMe) {
-          Get.toNamed("${Routes.HOME}${Routes.FRIEND_PROFILE}",
-              arguments: {'userId': widget.message.fromId});
-        }
-      },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppSizes.radius8),
-        child: CachedNetworkImage(
-          imageUrl: widget.avatar,
-          width: AppSizes.spacing40,
-          height: AppSizes.spacing40,
-          fit: BoxFit.cover,
-          placeholder: (context, url) => Container(
-            color: AppColors.themed.border,
-            child: Iconfont.buildIcon(
-                icon: Iconfont.person,
-                size: AppSizes.iconMedium,
-                color: AppColors.themed.textHint),
-          ),
-          errorWidget: (context, url, error) => Container(
-            color: AppColors.themed.border,
-            child: Iconfont.buildIcon(
-                icon: Iconfont.person,
-                size: AppSizes.iconMedium,
-                color: AppColors.themed.textHint),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
-/// 内部：表示底部菜单的一个 action
-class _PopupAction {
-  final String key;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? iconColor;
-
-  _PopupAction({
-    required this.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.iconColor,
-  });
-}
 
 /// 自定义绘制类，用于绘制带小箭头的菜单背景
 /// 箭头位置会根据菜单宽度自动居中

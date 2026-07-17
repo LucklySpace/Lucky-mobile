@@ -11,7 +11,7 @@ import '../../widgets/icon/icon_font.dart';
 /// 通讯录页面
 /// 展示好友列表、新的朋友、群聊等入口
 class ContactsPage extends GetView<ContactController> {
-  ContactsPage({super.key});
+  const ContactsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +25,7 @@ class ContactsPage extends GetView<ContactController> {
       appBar: _buildAppBar(context),
       body: Obx(() {
         if (controller.isLoading.value && controller.contactsList.isEmpty) {
-          return Center(
+          return const Center(
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
@@ -37,8 +37,7 @@ class ContactsPage extends GetView<ContactController> {
           onRefresh: controller.fetchContacts,
           color: AppColors.primary,
           child: CustomScrollView(
-            physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics()),
+            physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               /// 顶部功能项
               SliverToBoxAdapter(
@@ -49,25 +48,25 @@ class ContactsPage extends GetView<ContactController> {
                       _buildFuncItem(
                         icon: Iconfont.addFriend,
                         color: Colors.orange,
-                        title: '新的朋友',
+                        title: 'contacts.new_friends'.tr,
                         badgeCount: controller.newFriendRequestCount.value,
                         onTap: () => Get.toNamed(
-                            "${Routes.HOME}${Routes.FRIEND_REQUESTS}"),
+                            '${Routes.HOME}${Routes.FRIEND_REQUESTS}'),
                       ),
                       Divider(
                           height: 1, indent: 60, color: AppColors.themed.divider),
                       _buildFuncItem(
                         icon: Iconfont.contacts,
                         color: Colors.green,
-                        title: '群聊',
-                        onTap: () => Get.toNamed("${Routes.HOME}${Routes.GROUPS_LIST}")
+                        title: 'contacts.group_chats'.tr,
+                        onTap: () => Get.toNamed('${Routes.HOME}${Routes.GROUPS_LIST}')
                       ),
                     ],
                   ),
                 ),
               ),
 
-              SliverToBoxAdapter(
+              const SliverToBoxAdapter(
                   child: SizedBox(height: AppSizes.spacing12)),
 
               /// 好友列表
@@ -84,7 +83,7 @@ class ContactsPage extends GetView<ContactController> {
                             name: friend.displayName,
                             onTap: () {
                               Get.toNamed(
-                                  "${Routes.HOME}${Routes.FRIEND_PROFILE}",
+                                  '${Routes.HOME}${Routes.FRIEND_PROFILE}',
                                   arguments: {'userId': friend.friendId});
                             },
                           ),
@@ -108,7 +107,8 @@ class ContactsPage extends GetView<ContactController> {
                         vertical: AppSizes.spacing20),
                     alignment: Alignment.center,
                     child: Text(
-                      '${controller.contactsList.length} 位联系人',
+                      'friend.count'.trParams(
+                          {'count': '${controller.contactsList.length}'}),
                       style: TextStyle(
                           color: AppColors.themed.textHint, fontSize: AppSizes.font14),
                     ),
@@ -124,7 +124,7 @@ class ContactsPage extends GetView<ContactController> {
   /// 构建 AppBar
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
-      title: const Text('通讯录'),
+      title: Text('contacts'.tr),
       centerTitle: true,
       backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
@@ -133,13 +133,13 @@ class ContactsPage extends GetView<ContactController> {
       actions: [
         IconButton(
           icon: Icon(Iconfont.search, color: AppColors.themed.textPrimary, size: 22),
-          onPressed: () => Get.toNamed("${Routes.HOME}${Routes.SEARCH}"),
+          onPressed: () => Get.toNamed('${Routes.HOME}${Routes.SEARCH}'),
         ),
         IconButton(
           icon: Icon(Iconfont.add, color: AppColors.themed.textPrimary, size: 22),
-          onPressed: () => Get.toNamed("${Routes.HOME}${Routes.ADD_FRIEND}"),
+          onPressed: () => Get.toNamed('${Routes.HOME}${Routes.ADD_FRIEND}'),
         ),
-        SizedBox(width: AppSizes.spacing8),
+        const SizedBox(width: AppSizes.spacing8),
       ],
     );
   }
@@ -168,7 +168,7 @@ class ContactsPage extends GetView<ContactController> {
               ),
               child: Icon(icon, color: Colors.white, size: 24),
             ),
-            SizedBox(width: AppSizes.spacing12),
+            const SizedBox(width: AppSizes.spacing12),
             Expanded(
               child: Text(
                 title,
@@ -188,13 +188,13 @@ class ContactsPage extends GetView<ContactController> {
                 ),
                 child: Text(
                   '$badgeCount',
-                  style: TextStyle(
+                  style: const TextStyle(
                       color: Colors.white,
                       fontSize: 10,
                       fontWeight: FontWeight.bold),
                 ),
               ),
-            SizedBox(width: 4),
+            const SizedBox(width: 4),
             Icon(Iconfont.fromName('right'),
                 size: 14, color: AppColors.themed.textHint),
           ],

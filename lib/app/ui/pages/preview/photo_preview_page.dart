@@ -17,6 +17,14 @@ class PhotoPreviewPage extends StatefulWidget {
 class _PhotoPreviewPageState extends State<PhotoPreviewPage> {
   late int currentIndex;
   late List<String> galleryItems;
+
+  /// 与 [galleryItems] 一一对应的 Hero tag。
+  ///
+  /// 不能直接拿 URL 当 tag：同一张图被发送多次时会出现多个同 tag 的 Hero，
+  /// 一旦它们同时可见，Flutter 会抛「multiple heroes share the same tag」。
+  /// 由消息列表侧按 messageId 生成唯一 tag 后透传进来，两侧必须用同一个值才能接上转场动画。
+  late List<String> heroTags;
+
   late PageController pageController;
 
   @override
@@ -28,6 +36,7 @@ class _PhotoPreviewPageState extends State<PhotoPreviewPage> {
     // 获取传递的参数
     final args = Get.arguments as Map<String, dynamic>;
     galleryItems = List<String>.from(args['images'] ?? []);
+    heroTags = List<String>.from(args['heroTags'] ?? galleryItems);
     currentIndex = args['index'] ?? 0;
     pageController = PageController(initialPage: currentIndex);
   }
@@ -112,7 +121,7 @@ class _PhotoPreviewPageState extends State<PhotoPreviewPage> {
       initialScale: PhotoViewComputedScale.contained,
       minScale: PhotoViewComputedScale.contained,
       maxScale: PhotoViewComputedScale.covered * 2.5,
-      heroAttributes: PhotoViewHeroAttributes(tag: item),
+      heroAttributes: PhotoViewHeroAttributes(tag: heroTags[index]),
       onTapUp: (context, details, controllerValue) async {
         // 退出预览时，先恢复状态栏和导航栏，再进行路由跳转
         // 这样可以避免返回后的页面在系统 UI 弹出时产生布局跳动
@@ -123,18 +132,4 @@ class _PhotoPreviewPageState extends State<PhotoPreviewPage> {
     );
   }
 
-  /// 保存图片逻辑 (TODO: 实现具体的保存逻辑)
-  void _saveImage() async {
-    // 这里可以接入保存图片到相册的逻辑
-    // 需要 permission_handler 和 image_gallery_saver 等插件
-    // 暂时仅做提示
-    Get.snackbar(
-      '提示',
-      '长按图片或点击下载按钮保存功能开发中',
-      snackPosition: SnackPosition.TOP,
-      colorText: Colors.white,
-      backgroundColor: Colors.black54,
-      margin: const EdgeInsets.all(20),
-    );
-  }
 }

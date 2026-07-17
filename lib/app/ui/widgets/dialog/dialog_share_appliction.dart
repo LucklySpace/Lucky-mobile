@@ -11,7 +11,7 @@ import 'dialog_base.dart';
 class ShareApplicationDialog extends StatelessWidget {
   final String url;
 
-  ShareApplicationDialog({Key? key, this.url = 'https://www.baidu.com'})
+  const ShareApplicationDialog({Key? key, this.url = 'https://www.baidu.com'})
       : super(key: key);
 
   @override
@@ -21,23 +21,23 @@ class ShareApplicationDialog extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        SizedBox(height: AppSizes.spacing32),
+        const SizedBox(height: AppSizes.spacing32),
         Text(
-          '分享应用',
+          'share.app_title'.tr,
           style: TextStyle(
               fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
         ),
-        SizedBox(height: AppSizes.spacing6),
+        const SizedBox(height: AppSizes.spacing6),
         Text(
-          '扫描二维码下载',
+          'share.scan_download'.tr,
           style:
               TextStyle(fontSize: AppSizes.font14, color: AppColors.themed.textHint),
         ),
-        SizedBox(height: AppSizes.spacing10),
+        const SizedBox(height: AppSizes.spacing10),
         // Use Icon instead of Image if asset is missing
         Icon(Icons.qr_code,
             size: AppSizes.spacing120, color: AppColors.themed.textPrimary),
-        SizedBox(height: AppSizes.spacing20),
+        const SizedBox(height: AppSizes.spacing20),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
@@ -47,40 +47,38 @@ class ShareApplicationDialog extends StatelessWidget {
 
             ///保存在本地
             _buildShareIcon(AppColors.warning, Icons.download, () {
-              Get.snackbar('提示', '保存功能开发中');
+              Get.snackbar('info'.tr, 'share.save_developing'.tr);
             }),
           ],
         ),
-        SizedBox(height: AppSizes.spacing6),
+        const SizedBox(height: AppSizes.spacing6),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             ///在浏览器打开
             Text(
-              '浏览器打开',
+              'share.open_browser'.tr,
               style: TextStyle(
                   fontSize: AppSizes.font13, color: AppColors.themed.textHint),
             ),
 
             ///保存在本地
             Text(
-              '保存本地',
+              'share.save_local'.tr,
               style: TextStyle(
                   fontSize: AppSizes.font13, color: AppColors.themed.textHint),
             ),
           ],
         ),
-        SizedBox(height: AppSizes.spacing32),
+        const SizedBox(height: AppSizes.spacing32),
         Divider(height: AppSizes.spacing1, color: AppColors.themed.divider),
         SizedBox(
           width: double.infinity,
           height: AppSizes.spacing60,
           child: TextButton(
-            onPressed: () {
-              Get.back();
-            },
+            onPressed: Get.back,
             child: Text(
-              '取消',
+              'cancel'.tr,
               style: TextStyle(
                   fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
             ),

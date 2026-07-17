@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../constants/app_message.dart' show MessageType, MessageContentType, IMessageReadStatus;
 import '../../utils/api_response.dart';
 import 'group_message.dart';
+import 'message_status.dart';
 import 'single_message.dart';
 
 /// 新版 Message DTO，参考后端 IMessage 定义并扩展
@@ -78,6 +79,10 @@ class IMessage {
   /// 消息类型（单聊/群聊/系统等）
   final int messageType;
 
+  /// 发送状态。服务端下发的消息一律是 [MessageSendStatus.sent]；
+  /// 只有本端发出的消息才会经历 sending → sent / failed。
+  final MessageSendStatus sendStatus;
+
   const IMessage({
     required this.fromId,
     this.messageTempId,
@@ -94,7 +99,42 @@ class IMessage {
     this.groupId,
     required this.messageType,
     this.extra,
+    this.sendStatus = MessageSendStatus.sent,
   });
+
+  /// 复制并改写部分字段（主要用于推进发送状态）
+  IMessage copyWith({
+    String? messageId,
+    MessageSendStatus? sendStatus,
+    int? sequence,
+    MessageBody? messageBody,
+  }) {
+    return IMessage(
+      fromId: fromId,
+      messageTempId: messageTempId,
+      messageId: messageId ?? this.messageId,
+      messageContentType: messageContentType,
+      messageBody: messageBody ?? this.messageBody,
+      messageTime: messageTime,
+      readStatus: readStatus,
+      sequence: sequence ?? this.sequence,
+      replyMessage: replyMessage,
+      mentionedUserIds: mentionedUserIds,
+      mentionAll: mentionAll,
+      toId: toId,
+      groupId: groupId,
+      messageType: messageType,
+      extra: extra,
+      sendStatus: sendStatus ?? this.sendStatus,
+    );
+  }
+
+  /// 图片消息的 Hero 转场 tag。
+  ///
+  /// 必须全局唯一：直接用 URL 当 tag 的话，同一张图被发送多次就会出现多个同 tag 的 Hero，
+  /// 它们同时可见时 Flutter 会抛「multiple heroes share the same tag」。
+  /// 气泡与图片预览页**必须调用同一个方法**取值，否则 tag 对不上、转场动画直接失效。
+  String get imageHeroTag => 'image-$messageId-$sequence';
 
   /// 归一化 WS/HTTP 原始 payload（解包 message 外壳、protobuf Struct.value 等）
   static Map<String, dynamic> normalizePayload(dynamic raw) {
@@ -246,20 +286,22 @@ class IMessage {
           json['messageType'] != null)
         'messageContentType': json['messageType'],
     });
-    final bodyMap = _messageBodyMap(json['messageBody']);
+    final bodyMap = _messageBodyMap(json['message']);
 
     return IMessage(
       fromId: json['fromUserId']?.toString() ?? json['fromId']?.toString() ?? '',
-      messageTempId: json['clientMessageId']?.toString(),
+      messageTempId: json['messageTempId']?.toString() ?? json['clientMessageId']?.toString(),
       messageId: json['messageId']?.toString() ?? '',
       messageContentType: contentType,
       messageBody: _parseMessageBody(bodyMap, contentType),
       messageTime: ApiResponse.parseEpochMillis(json['messageTime']),
       readStatus: IMessageReadStatus.UNREAD.code,
       sequence: _parseIntSafely(json['sequence']),
-      extra: json['ext'] is Map
-          ? Map<String, dynamic>.from(json['ext'])
-          : null,
+      extra: json['extra'] is Map
+          ? Map<String, dynamic>.from(json['extra'])
+          : (json['ext'] is Map
+              ? Map<String, dynamic>.from(json['ext'])
+              : null),
       toId: chatMessageType == MessageType.singleMessage.code
           ? json['toId']?.toString()
           : null,
@@ -365,8 +407,10 @@ class IMessage {
         return TextMessageBody.fromJson(json);
       case MessageContentType.image:
       case MessageContentType.gif:
-      case MessageContentType.sticker:
         return ImageMessageBody.fromJson(json);
+      // 贴纸体是 {id,url,name}，与图片体的 path 不同；按图片解析会拿到空 path → 渲染空白
+      case MessageContentType.sticker:
+        return StickerMessageBody.fromJson(json);
       case MessageContentType.video:
         return VideoMessageBody.fromJson(json);
       case MessageContentType.audio:
@@ -387,6 +431,12 @@ class IMessage {
         return RecallMessageBody.fromJson(json);
       case MessageContentType.editMessage:
         return EditMessageBody.fromJson(json);
+      case MessageContentType.mergeMessage:
+        return MergeMessageBody.fromJson(json);
+      case MessageContentType.forward:
+        return ForwardMessageBody.fromJson(json);
+      case MessageContentType.callRecord:
+        return CallRecordMessageBody.fromJson(json);
       case MessageContentType.unknown:
         break;
       default:
@@ -423,10 +473,17 @@ class IMessage {
 
   /// 将 Message DTO 转换为 SingleMessage (本地存储用)
   static SingleMessage toSingleMessage(IMessage dto, String ownerId) {
+    final toId = dto.toId ?? '';
     return SingleMessage(
       messageId: dto.messageId,
       fromId: dto.fromId,
-      toId: dto.toId ?? '',
+      toId: toId,
+      // 会话身份（本地派生列，服务端不下发）：两个方向都指向对端，供 (peerId, sequence) 索引定位会话
+      peerId: SingleMessage.derivePeerId(
+        ownerId: ownerId,
+        fromId: dto.fromId,
+        toId: toId,
+      ),
       ownerId: ownerId,
       messageBody: jsonEncode(dto.messageBody?.toJson() ?? {}),
       messageContentType: dto.messageContentType,
@@ -435,6 +492,8 @@ class IMessage {
       readStatus: dto.readStatus,
       sequence: dto.sequence,
       extra: dto.extra != null ? jsonEncode(dto.extra) : '',
+      sendStatus: dto.sendStatus.code,
+      messageTempId: dto.messageTempId,
     );
   }
 
@@ -452,6 +511,8 @@ class IMessage {
       readStatus: dto.readStatus,
       sequence: dto.sequence,
       extra: dto.extra != null ? jsonEncode(dto.extra) : '',
+      sendStatus: dto.sendStatus.code,
+      messageTempId: dto.messageTempId,
     );
   }
 
@@ -470,6 +531,8 @@ class IMessage {
       sequence: message.sequence,
       extra:
           message.extra?.isNotEmpty == true ? _tryDecode(message.extra) : null,
+      sendStatus: MessageSendStatus.fromCode(message.sendStatus),
+      messageTempId: message.messageTempId,
     );
   }
 
@@ -488,6 +551,8 @@ class IMessage {
       sequence: message.sequence,
       extra:
           message.extra?.isNotEmpty == true ? _tryDecode(message.extra) : null,
+      sendStatus: MessageSendStatus.fromCode(message.sendStatus),
+      messageTempId: message.messageTempId,
     );
   }
 
@@ -516,23 +581,42 @@ class IMessage {
   }
 
   /// 构建消息请求参数（对齐后端 IMSingleMessage / IMGroupMessage）
+  /// 生成客户端临时 ID（乐观发送的本地主键，也是服务端回包的关联键）
+  static String newTempId(String fromId) =>
+      '${DateTime.now().millisecondsSinceEpoch}-${fromId.hashCode.abs()}-${_tempSeq++}';
+
+  static int _tempSeq = 0;
+
+  /// 构建发送请求体。
+  ///
+  /// `mentionedUserIds` / `mentionAll` 对应后端 `IMessage` 上的同名字段——此前**根本没传**，
+  /// 所以输入框里的 @ 面板看着能用，服务端却收不到任何提及信息：@某人不会产生提醒，
+  /// @全体也绕不过群成员策略里的「可@全体」校验（那个开关等于白配）。
   static Map<String, dynamic> buildRequest({
     required String fromId,
     required String targetId,
     required int messageType,
     required MessageBody body,
     required int contentType,
+    String? messageTempId,
+    int? messageTime,
+    List<String>? mentionedUserIds,
+    bool mentionAll = false,
   }) {
     final isGroup = messageType == MessageType.groupMessage.code;
+    final mentions = mentionedUserIds ?? const <String>[];
+
     return {
       'fromId': fromId,
       if (isGroup) 'groupId': targetId else 'toId': targetId,
       'messageType': messageType,
       'messageContentType': contentType,
       'messageBody': body.toJson(),
-      'messageTime': DateTime.now().millisecondsSinceEpoch,
-      'messageTempId':
-          '${DateTime.now().millisecondsSinceEpoch}-${fromId.hashCode.abs()}',
+      'messageTime': messageTime ?? DateTime.now().millisecondsSinceEpoch,
+      'messageTempId': messageTempId ?? newTempId(fromId),
+      // 提及只在群聊里有意义，单聊带上只会是噪音
+      if (isGroup && mentions.isNotEmpty) 'mentionedUserIds': mentions,
+      if (isGroup && mentionAll) 'mentionAll': true,
     };
   }
 }
@@ -625,6 +709,191 @@ class ImageMessageBody extends MessageBody {
   }
 }
 
+/// 表情包（贴纸）消息体，对应后端 `StickerMessageBody`（messageContentType=130）。
+///
+/// 字段是 `{id, url, name}` 而**不是** ImageMessageBody 的 `path`——url 由发送端直接内嵌进
+/// 消息体（服务端不做 RPC 回查），接收端拿 url 直接渲染即可。
+class StickerMessageBody extends MessageBody {
+  /// 表情包条目 ID（emojiId）
+  final String? id;
+
+  /// 图片地址（发送时内嵌，接收端直接用）
+  final String? url;
+
+  /// 表情名称/描述
+  final String? name;
+
+  const StickerMessageBody({this.id, this.url, this.name});
+
+  factory StickerMessageBody.fromJson(Map<String, dynamic> json) {
+    return StickerMessageBody(
+      id: json['id']?.toString(),
+      url: json['url']?.toString(),
+      name: json['name']?.toString(),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'url': url,
+        'name': name,
+      };
+
+  static StickerMessageBody? fromMessageBody(MessageBody? messageBody) {
+    if (messageBody is StickerMessageBody) return messageBody;
+    return null;
+  }
+}
+
+/// 合并转发消息体，对应后端 `MergeMessageBody`（messageContentType=459）
+class MergeMessageBody extends MessageBody {
+  /// 被合并的原始消息列表（保持后端下发的原样结构）
+  final List<Map<String, dynamic>> messages;
+
+  const MergeMessageBody({this.messages = const []});
+
+  factory MergeMessageBody.fromJson(Map<String, dynamic> json) {
+    final raw = json['messages'];
+    return MergeMessageBody(
+      messages: raw is List
+          ? raw
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .toList()
+          : const [],
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() => {'messages': messages};
+
+  static MergeMessageBody? fromMessageBody(MessageBody? messageBody) {
+    if (messageBody is MergeMessageBody) return messageBody;
+    return null;
+  }
+}
+
+/// 合并转发卡片里的单条记录，对齐 lucky-client `ForwardRecord`。
+class ForwardRecord {
+  final String fromId;
+  final String? name;
+  final int messageContentType;
+  final Map<String, dynamic> messageBody;
+  final int? messageTime;
+
+  const ForwardRecord({
+    required this.fromId,
+    this.name,
+    required this.messageContentType,
+    this.messageBody = const {},
+    this.messageTime,
+  });
+
+  factory ForwardRecord.fromJson(Map<String, dynamic> json) {
+    final body = json['messageBody'];
+    return ForwardRecord(
+      fromId: json['fromId']?.toString() ?? '',
+      name: json['name']?.toString(),
+      messageContentType:
+          int.tryParse(json['messageContentType']?.toString() ?? '') ?? 0,
+      messageBody: body is Map ? Map<String, dynamic>.from(body) : const {},
+      messageTime: int.tryParse(json['messageTime']?.toString() ?? ''),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'fromId': fromId,
+        if (name != null) 'name': name,
+        'messageContentType': messageContentType,
+        'messageBody': messageBody,
+        if (messageTime != null) 'messageTime': messageTime,
+      };
+}
+
+/// 合并转发消息体（「聊天记录」卡片），对应 [MessageContentType.forward]（340），
+/// 与 lucky-client `FORWARD` + `{title, records}` 跨端对齐。
+class ForwardMessageBody extends MessageBody {
+  final String title;
+  final List<ForwardRecord> records;
+
+  const ForwardMessageBody({this.title = '聊天记录', this.records = const []});
+
+  factory ForwardMessageBody.fromJson(Map<String, dynamic> json) {
+    final raw = json['records'];
+    return ForwardMessageBody(
+      title: json['title']?.toString() ?? '聊天记录',
+      records: raw is List
+          ? raw
+              .whereType<Map>()
+              .map((e) => ForwardRecord.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : const [],
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() =>
+      {'title': title, 'records': records.map((e) => e.toJson()).toList()};
+
+  static ForwardMessageBody? fromMessageBody(MessageBody? messageBody) {
+    if (messageBody is ForwardMessageBody) return messageBody;
+    return null;
+  }
+}
+
+/// 通话记录消息体，对应后端 `CallRecordMessageBody`（messageContentType=600）。
+///
+/// 通话结束后由 im-live 落库并推送，用于在会话流里渲染「通话时长 / 已取消 / 已拒绝 / 未接听」气泡。
+/// [initiatorId] 决定渲染成主叫还是被叫视角。
+class CallRecordMessageBody extends MessageBody {
+  final String? roomId;
+
+  /// 见 [CallMediaType]：1 视频，2 语音
+  final int? callMediaType;
+
+  /// 见 [CallResult]：0 已接通 / 1 已取消 / 2 已拒绝 / 3 未接听 / 4 异常结束
+  final int? callResult;
+
+  /// 通话时长（秒），未接通为 0
+  final int? durationSec;
+
+  /// 发起人 userId
+  final String? initiatorId;
+
+  const CallRecordMessageBody({
+    this.roomId,
+    this.callMediaType,
+    this.callResult,
+    this.durationSec,
+    this.initiatorId,
+  });
+
+  factory CallRecordMessageBody.fromJson(Map<String, dynamic> json) {
+    return CallRecordMessageBody(
+      roomId: json['roomId']?.toString(),
+      callMediaType: IMessage._parseIntSafely(json['callMediaType']),
+      callResult: IMessage._parseIntSafely(json['callResult']),
+      durationSec: IMessage._parseIntSafely(json['durationSec']),
+      initiatorId: json['initiatorId']?.toString(),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'roomId': roomId,
+        'callMediaType': callMediaType,
+        'callResult': callResult,
+        'durationSec': durationSec,
+        'initiatorId': initiatorId,
+      };
+
+  static CallRecordMessageBody? fromMessageBody(MessageBody? messageBody) {
+    if (messageBody is CallRecordMessageBody) return messageBody;
+    return null;
+  }
+}
+
 /// 视频消息体
 class VideoMessageBody extends MessageBody {
   final String? path;
@@ -665,14 +934,29 @@ class AudioMessageBody extends MessageBody {
   final int? duration;
   final int? size;
 
-  const AudioMessageBody({this.path, this.duration, this.size});
+  /// 语音是否已读（与 lucky-client 的 AudioMessageBody.isRead 对齐）。
+  /// 仅对**收到的**语音有意义：未读时气泡旁显示红点，播放后置 true 并持久化。
+  /// null 视作未读（后端新消息未带该字段时的默认），自己发的语音永不显示红点。
+  final bool? isRead;
+
+  const AudioMessageBody({this.path, this.duration, this.size, this.isRead});
 
   factory AudioMessageBody.fromJson(Map<String, dynamic> json) {
     return AudioMessageBody(
       path: json['path']?.toString() ?? json['key']?.toString(),
       duration: IMessage._parseIntSafely(json['duration']),
       size: IMessage._parseIntSafely(json['size']),
+      isRead: _parseBool(json['isRead']),
     );
+  }
+
+  /// 兼容后端可能的 bool / 0-1 / "true" 多种表示；缺省返回 null（区分「未带字段」）。
+  static bool? _parseBool(dynamic v) {
+    if (v == null) return null;
+    if (v is bool) return v;
+    if (v is num) return v != 0;
+    final s = v.toString().toLowerCase();
+    return s == 'true' || s == '1';
   }
 
   @override
@@ -681,8 +965,16 @@ class AudioMessageBody extends MessageBody {
       if (path != null) ...{'key': path, 'path': path},
       'duration': duration,
       'size': size,
+      if (isRead != null) 'isRead': isRead,
     };
   }
+
+  AudioMessageBody copyWith({bool? isRead}) => AudioMessageBody(
+        path: path,
+        duration: duration,
+        size: size,
+        isRead: isRead ?? this.isRead,
+      );
 
   static AudioMessageBody? fromMessageBody(MessageBody? messageBody) {
     if (messageBody is AudioMessageBody) return messageBody;

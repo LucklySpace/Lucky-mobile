@@ -1,3 +1,4 @@
+// ignore_for_file: constant_identifier_names — 主题常量沿用 SCREAMING_CASE 约定
 import 'package:flutter/material.dart';
 
 class AppTheme {
@@ -19,7 +20,7 @@ class AppTheme {
   static const Gradient bg_btn_gradient = LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-    colors: [const Color(0xFF8BD5FF), const Color(0xFF3BDCB1)],
+    colors: [Color(0xFF8BD5FF), Color(0xFF3BDCB1)],
   );
 
   static const Color bg_page = Color(0xFFFFFFFF);

@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 
 class AIChatPage extends StatelessWidget {
-  AIChatPage({super.key});
+  const AIChatPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('AI 对话'),
+        title: Text('ai.title'.tr),
         backgroundColor: AppColors.primary,
       ),
       body: Column(
@@ -18,9 +19,9 @@ class AIChatPage extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(AppSizes.spacing10),
-              children: const [
+              children: [
                 // 这里可以添加聊天记录
-                Text('AI: 你好！有什么我可以帮助你的吗？'),
+                Text('AI: ${'ai.greeting'.tr}'),
                 // ...
               ],
             ),
@@ -32,21 +33,21 @@ class AIChatPage extends StatelessWidget {
                 Expanded(
                   child: TextField(
                     decoration: InputDecoration(
-                      hintText: '输入你的消息...',
+                      hintText: 'ai.input_hint'.tr,
                       border: OutlineInputBorder(
                         borderSide: BorderSide(color: AppColors.themed.border),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(color: AppColors.themed.border),
                       ),
-                      focusedBorder: OutlineInputBorder(
+                      focusedBorder: const OutlineInputBorder(
                         borderSide: BorderSide(color: AppColors.primary),
                       ),
                     ),
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.send, color: AppColors.primary),
+                  icon: const Icon(Icons.send, color: AppColors.primary),
                   onPressed: () {
                     // 发送消息的逻辑
                   },

@@ -7,7 +7,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 声音与振动设置页面
 class SoundSettingPage extends StatefulWidget {
-  SoundSettingPage({super.key});
+  const SoundSettingPage({super.key});
 
   @override
   State<SoundSettingPage> createState() => _SoundSettingPageState();
@@ -28,43 +28,42 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
       backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
-        physics: const BouncingScrollPhysics(),
         children: [
-          _buildSection('提示音设置', [
+          _buildSection('sound.section'.tr, [
             _buildSwitchTile(
-              '私聊消息提示音',
+              'sound.private_msg'.tr,
               _messageSound,
               (value) => setState(() => _messageSound = value),
             ),
             _buildSwitchTile(
-              '群聊消息提示音',
+              'sound.group_msg'.tr,
               _groupSound,
               (value) => setState(() => _groupSound = value),
             ),
             _buildSwitchTile(
-              '通话铃声',
+              'sound.call'.tr,
               _callSound,
               (value) => setState(() => _callSound = value),
             ),
           ]),
-          SizedBox(height: AppSizes.spacing20),
-          _buildSection('铃声选择', [
+          const SizedBox(height: AppSizes.spacing20),
+          _buildSection('sound.ringtone_section'.tr, [
             _buildSettingTile(
-              '消息铃声',
+              'sound.msg_ringtone'.tr,
               _getRingtoneName(_ringtone),
               _showRingtoneSelector,
             ),
           ]),
-          SizedBox(height: AppSizes.spacing20),
-          _buildSection('振动设置', [
+          const SizedBox(height: AppSizes.spacing20),
+          _buildSection('sound.vibration_section'.tr, [
             _buildSwitchTile(
-              '启用振动',
+              'sound.enable_vibration'.tr,
               _vibrate,
               (value) => setState(() => _vibrate = value),
             ),
             if (_vibrate) _buildVibrateIntensitySelector(),
           ]),
-          SizedBox(height: AppSizes.spacing32),
+          const SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -72,14 +71,14 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: const Text('声音与振动'),
+      title: Text('sound.title'.tr),
       centerTitle: true,
       backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_ios_new,
             color: AppColors.themed.textPrimary, size: 20),
-        onPressed: () => Get.back(),
+        onPressed: Get.back,
       ),
     );
   }
@@ -145,7 +144,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),
@@ -179,7 +178,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
                 fontSize: AppSizes.font14,
               ),
             ),
-            SizedBox(width: AppSizes.spacing4),
+            const SizedBox(width: AppSizes.spacing4),
             Icon(Iconfont.fromName('right'),
                 size: 14, color: AppColors.themed.textHint),
           ],
@@ -195,13 +194,13 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '振动强度',
+            'sound.vibration_intensity'.tr,
             style: TextStyle(
               fontSize: AppSizes.font14,
               color: AppColors.themed.textSecondary,
             ),
           ),
-          SizedBox(height: AppSizes.spacing16),
+          const SizedBox(height: AppSizes.spacing16),
           Row(
             children: List.generate(5, (index) {
               final intensity = index + 1;
@@ -224,7 +223,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: AppColors.primary.withOpacity(0.3),
+                                color: AppColors.primary.withValues(alpha: 0.3),
                                 blurRadius: 4,
                                 offset: const Offset(0, 2),
                               )
@@ -255,15 +254,15 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
   String _getRingtoneName(String code) {
     switch (code) {
       case 'default':
-        return '默认铃声';
+        return 'sound.ringtone_default'.tr;
       case 'silent':
-        return '静音';
+        return 'sound.ringtone_silent'.tr;
       case 'classic':
-        return '经典';
+        return 'sound.ringtone_classic'.tr;
       case 'modern':
-        return '现代';
+        return 'sound.ringtone_modern'.tr;
       default:
-        return '默认铃声';
+        return 'sound.ringtone_default'.tr;
     }
   }
 
@@ -274,23 +273,23 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
         decoration: BoxDecoration(
           color: AppColors.themed.cardSurface,
           borderRadius:
-              BorderRadius.vertical(top: Radius.circular(AppSizes.radius20)),
+              const BorderRadius.vertical(top: Radius.circular(AppSizes.radius20)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '选择铃声',
-              style: TextStyle(
+              'sound.select_ringtone'.tr,
+              style: const TextStyle(
                   fontSize: AppSizes.font18, fontWeight: FontWeight.bold),
             ),
-            SizedBox(height: AppSizes.spacing16),
+            const SizedBox(height: AppSizes.spacing16),
             ...['default', 'silent', 'classic', 'modern'].map((type) {
               final isSelected = _ringtone == type;
               return ListTile(
                 title: Text(_getRingtoneName(type)),
                 trailing: isSelected
-                    ? Icon(Icons.check_circle, color: AppColors.primary)
+                    ? const Icon(Icons.check_circle, color: AppColors.primary)
                     : null,
                 onTap: () {
                   setState(() => _ringtone = type);
@@ -298,7 +297,7 @@ class _SoundSettingPageState extends State<SoundSettingPage> {
                 },
               );
             }).toList(),
-            SizedBox(height: AppSizes.spacing20),
+            const SizedBox(height: AppSizes.spacing20),
           ],
         ),
       ),

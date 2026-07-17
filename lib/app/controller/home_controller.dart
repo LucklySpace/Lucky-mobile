@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../../constants/app_constant.dart';
+import '../core/auth/session_user_mixin.dart';
 import '../core/handlers/error_handler.dart';
 import 'contact_controller.dart';
 
@@ -16,8 +17,11 @@ import 'contact_controller.dart';
 /// - 语言切换
 /// - 屏幕方向控制
 /// - 用户偏好设置持久化
-class HomeController extends GetxController {
+class HomeController extends GetxController with SessionUserMixin {
   // ==================== 常量定义 ====================
+
+  /// 消息 tab 的索引（[_navItems] 的首项）。
+  static const int _messageTabIndex = 0;
 
   static const _localeZhCN = Locale('zh', 'CN');
   static const _localeEnUS = Locale('en', 'US');
@@ -29,7 +33,9 @@ class HomeController extends GetxController {
   // ==================== 响应式状态 ====================
 
   /// 当前选中的底部导航栏索引
-  final RxInt currentIndex = 0.obs;
+  final RxInt currentIndex = _messageTabIndex.obs;
+
+  AuthEventSubscription? _authSubscription;
 
   /// 当前语言
   final Rx<Locale> currentLocale = const Locale('zh', 'CN').obs;
@@ -45,6 +51,18 @@ class HomeController extends GetxController {
 
     // 设置屏幕为竖屏模式
     _setPortraitOrientation();
+
+    // 本控制器是 permanent 的，登出不会销毁 → currentIndex 会残留在退出登录时所在的「我的」tab，
+    // 导致下次登录直接落在「我的」而不是消息页。会话清除时显式复位。
+    _authSubscription = bindAuthEvents(
+      onSessionCleared: () => currentIndex.value = _messageTabIndex,
+    );
+  }
+
+  @override
+  void onClose() {
+    _authSubscription?.cancel();
+    super.onClose();
   }
 
   // ==================== 导航栏管理 ====================

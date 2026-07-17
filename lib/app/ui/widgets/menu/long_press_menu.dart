@@ -14,7 +14,7 @@ class LongPressMenu extends StatefulWidget {
   final Offset offset; // 全局偏移 (dx, dy)
   final double maxMenuWidth;
 
-  LongPressMenu({
+  const LongPressMenu({
     Key? key,
     required this.child,
     required this.items,
@@ -62,7 +62,7 @@ class _LongPressMenuState extends State<LongPressMenu>
     final padding = MediaQuery.of(context).padding;
 
     // 计算菜单尺寸（估算）：每项高度 48
-    final itemHeight = AppSizes.spacing48;
+    const itemHeight = AppSizes.spacing48;
     final menuHeight = itemHeight * widget.items.length + AppSizes.spacing8;
     final menuWidth =
         widget.maxMenuWidth.clamp(120.0, screenSize.width - AppSizes.spacing24);
@@ -84,15 +84,16 @@ class _LongPressMenuState extends State<LongPressMenu>
           menuHeight -
           AppSizes.spacing10 +
           widget.offset.dy;
-      if (top < padding.top + AppSizes.spacing8)
+      if (top < padding.top + AppSizes.spacing8) {
         top = padding.top + AppSizes.spacing8;
+      }
     }
 
     _overlayEntry = OverlayEntry(builder: (ctx) {
       return GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onTap: () => _dismissMenu(),
-        onSecondaryTap: () => _dismissMenu(),
+        onTap: _dismissMenu,
+        onSecondaryTap: _dismissMenu,
         child: Material(
           color: Colors.transparent,
           child: Stack(
@@ -120,7 +121,7 @@ class _LongPressMenuState extends State<LongPressMenu>
       );
     });
 
-    Overlay.of(context)!.insert(_overlayEntry!);
+    Overlay.of(context).insert(_overlayEntry!);
     _controller.forward();
   }
 
@@ -136,11 +137,11 @@ class _LongPressMenuState extends State<LongPressMenu>
         decoration: ShapeDecoration(
           color: bg,
           shape: shape,
-          shadows: [
+          shadows: const [
             BoxShadow(
                 color: AppColors.shadow,
                 blurRadius: AppSizes.radius8,
-                offset: const Offset(0, AppSizes.spacing2)),
+                offset: Offset(0, AppSizes.spacing2)),
           ],
         ),
         child: Column(
@@ -162,7 +163,7 @@ class _LongPressMenuState extends State<LongPressMenu>
                       Icon(it.icon,
                           size: AppSizes.iconSmall,
                           color: AppColors.themed.textPrimary),
-                      SizedBox(width: AppSizes.spacing12),
+                      const SizedBox(width: AppSizes.spacing12),
                     ],
                     Expanded(
                         child: Text(it.title,

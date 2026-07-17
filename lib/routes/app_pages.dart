@@ -5,6 +5,7 @@ import '../app/ui/pages/contacts/add_friend_page.dart';
 import '../app/ui/pages/contacts/create_group_page.dart';
 import '../app/ui/pages/contacts/friend_form_page.dart';
 import '../app/ui/pages/contacts/friend_profile_page.dart';
+import '../app/ui/pages/contacts/friend_settings_page.dart';
 import '../app/ui/pages/contacts/friend_requests_page.dart';
 import '../app/ui/pages/contacts/groups_list_page.dart';
 import '../app/ui/pages/home/home_page.dart';
@@ -17,8 +18,10 @@ import '../app/ui/pages/message/message_page.dart';
 import '../app/ui/pages/my/my_qr_code_page.dart';
 import '../app/ui/pages/my/user_profile_page.dart';
 import '../app/ui/pages/preview/photo_preview_page.dart';
+import '../app/ui/pages/preview/video_player_page.dart';
 import '../app/ui/pages/scan/scan_page.dart';
 import '../app/ui/pages/search/search_page.dart';
+import '../app/ui/pages/search/chat_message_search_page.dart';
 import '../app/ui/pages/search/search_category_page.dart';
 import '../app/ui/pages/setting/about_page.dart';
 import '../app/ui/pages/setting/language_setting_page.dart';
@@ -60,7 +63,7 @@ class AppPages {
     /// 登录页面：用户登录界面
     GetPage(
       name: Routes.LOGIN,
-      page: () => LoginPage(),
+      page: () => const LoginPage(),
       middlewares: [
         RouteGuestMiddleware(),
       ],
@@ -71,7 +74,7 @@ class AppPages {
     /// WebView 页面：展示外部网页内容
     GetPage(
       name: Routes.WEB_VIEW,
-      page: () => WebViewPage(),
+      page: () => const WebViewPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -79,7 +82,7 @@ class AppPages {
     /// 首页：应用主界面，包含消息、通讯录等功能入口
     GetPage(
       name: Routes.HOME,
-      page: () => HomePage(),
+      page: () => const HomePage(),
       middlewares: [
         RouteAuthMiddleware(), // 登录验证中间件，未登录时跳转到登录页面
       ],
@@ -102,7 +105,7 @@ class AppPages {
     /// 消息页面：显示具体聊天会话的消息列表和输入框
     GetPage(
       name: Routes.MESSAGE,
-      page: () => MessagePage(),
+      page: MessagePage.new,
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -110,7 +113,7 @@ class AppPages {
     /// 聊天信息页面：单聊详情
     GetPage(
       name: Routes.CHAT_INFO,
-      page: () => ChatInfoPage(),
+      page: () => const ChatInfoPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -118,7 +121,7 @@ class AppPages {
     /// 群聊详情与管理
     GetPage(
       name: Routes.GROUP_CHAT_INFO,
-      page: () => GroupChatInfoPage(),
+      page: () => const GroupChatInfoPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -126,7 +129,7 @@ class AppPages {
     /// 群公告
     GetPage(
       name: Routes.GROUP_ANNOUNCEMENT,
-      page: () => GroupAnnouncementPage(),
+      page: () => const GroupAnnouncementPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -134,7 +137,7 @@ class AppPages {
     /// 邀请群成员
     GetPage(
       name: Routes.INVITE_GROUP_MEMBERS,
-      page: () => InviteGroupMembersPage(),
+      page: () => const InviteGroupMembersPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -142,7 +145,7 @@ class AppPages {
     /// 添加好友页面：搜索和添加新好友
     GetPage(
       name: Routes.ADD_FRIEND,
-      page: () => AddFriendPage(),
+      page: AddFriendPage.new,
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -158,7 +161,15 @@ class AppPages {
     /// 好友资料页面：显示好友的详细信息
     GetPage(
       name: Routes.FRIEND_PROFILE,
-      page: () => FriendProfilePage(),
+      page: () => const FriendProfilePage(),
+      transitionDuration: _defaultTransitionDuration,
+      curve: _defaultCurve,
+    ),
+
+    /// 好友设置页：编辑备注 / 删除联系人（由资料页右上角「···」进入）
+    GetPage(
+      name: Routes.FRIEND_SETTINGS,
+      page: () => const FriendSettingsPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -166,7 +177,7 @@ class AppPages {
     /// 好友表单：发送请求 / 审批 / 备注
     GetPage(
       name: Routes.FRIEND_FORM,
-      page: () => FriendFormPage(),
+      page: () => const FriendFormPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -174,7 +185,7 @@ class AppPages {
     /// 我的二维码页面：展示用户二维码以便添加好友
     GetPage(
       name: Routes.MY_QR_CODE,
-      page: () => MyQRCodePage(),
+      page: () => const MyQRCodePage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -182,7 +193,7 @@ class AppPages {
     /// 好友请求页面：处理收到的好友请求
     GetPage(
       name: Routes.FRIEND_REQUESTS,
-      page: () => FriendRequestsPage(),
+      page: () => const FriendRequestsPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -190,7 +201,7 @@ class AppPages {
     /// 扫一扫页面：扫描二维码添加好友或处理其他操作
     GetPage(
       name: Routes.SCAN,
-      page: () => ScanPage(),
+      page: () => const ScanPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -198,7 +209,15 @@ class AppPages {
     /// 搜索页面：搜索用户、群聊或消息
     GetPage(
       name: Routes.SEARCH,
-      page: () => SearchPage(),
+      page: () => const SearchPage(),
+      transitionDuration: _defaultTransitionDuration,
+      curve: _defaultCurve,
+    ),
+
+    /// 会话内消息搜索结果
+    GetPage(
+      name: Routes.CHAT_MESSAGE_SEARCH,
+      page: () => const ChatMessageSearchPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -206,7 +225,7 @@ class AppPages {
     /// 搜索分类完整结果
     GetPage(
       name: Routes.SEARCH_CATEGORY,
-      page: () => SearchCategoryPage(),
+      page: () => const SearchCategoryPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -214,7 +233,7 @@ class AppPages {
     /// 群聊列表
     GetPage(
       name: Routes.GROUPS_LIST,
-      page: () => GroupsListPage(),
+      page: () => const GroupsListPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -222,7 +241,7 @@ class AppPages {
     /// 创建群聊
     GetPage(
       name: Routes.CREATE_GROUP,
-      page: () => CreateGroupPage(),
+      page: () => const CreateGroupPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -230,7 +249,7 @@ class AppPages {
     /// 用户资料页面
     GetPage(
       name: Routes.USER_PROFILE,
-      page: () => UserProfilePage(),
+      page: UserProfilePage.new,
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -238,7 +257,7 @@ class AppPages {
     /// 视频通话页面
     GetPage(
       name: Routes.VIDEO_CALL,
-      page: () => VideoCallPage(),
+      page: () => const VideoCallPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -246,7 +265,7 @@ class AppPages {
     /// 钱包页面
     GetPage(
       name: Routes.WALLET,
-      page: () => WalletPage(),
+      page: () => const WalletPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -254,7 +273,7 @@ class AppPages {
     /// 转账页面
     GetPage(
       name: Routes.TRANSFER,
-      page: () => WalletTransferPage(),
+      page: () => const WalletTransferPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -262,7 +281,7 @@ class AppPages {
     /// 支付页面
     GetPage(
       name: Routes.PAYMENT,
-      page: () => WalletPaymentPage(),
+      page: () => const WalletPaymentPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -270,7 +289,7 @@ class AppPages {
     /// 交易详情页面
     GetPage(
       name: Routes.TRANSACTION_DETAIL,
-      page: () => WalletTransactionDetailPage(),
+      page: () => const WalletTransactionDetailPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -278,7 +297,7 @@ class AppPages {
     /// 交易结果页面
     GetPage(
       name: Routes.WALLET_RESULT,
-      page: () => WalletResultPage(),
+      page: () => const WalletResultPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -286,7 +305,7 @@ class AppPages {
     /// 收款页面
     GetPage(
       name: Routes.WALLET_RECEIVE,
-      page: () => WalletReceivePage(),
+      page: () => const WalletReceivePage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -295,15 +314,21 @@ class AppPages {
     /// 使用 noTransition 配合 Hero 动画，避免过渡动画冲突
     GetPage(
       name: Routes.PHOTO_PREVIEW,
-      page: () => PhotoPreviewPage(),
+      page: () => const PhotoPreviewPage(),
       transitionDuration: Duration.zero,
       transition: Transition.noTransition,
+    ),
+
+    /// 视频播放页面
+    GetPage(
+      name: Routes.VIDEO_PREVIEW,
+      page: () => const VideoPlayerPage(),
     ),
 
     /// 设置页面
     GetPage(
       name: Routes.SETTING,
-      page: () => SettingPage(),
+      page: () => const SettingPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
       children: settingChildRoutes,
@@ -315,7 +340,7 @@ class AppPages {
     /// 账号与安全设置
     GetPage(
       name: '/security',
-      page: () => SecuritySettingPage(),
+      page: () => const SecuritySettingPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -323,7 +348,7 @@ class AppPages {
     /// 消息通知设置
     GetPage(
       name: '/notification',
-      page: () => NotificationSettingPage(),
+      page: () => const NotificationSettingPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -331,7 +356,7 @@ class AppPages {
     /// 多语言设置
     GetPage(
       name: '/language',
-      page: () => LanguageSettingPage(),
+      page: () => const LanguageSettingPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -339,7 +364,7 @@ class AppPages {
     /// 存储管理设置
     GetPage(
       name: '/storage',
-      page: () => StorageSettingPage(),
+      page: () => const StorageSettingPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -347,7 +372,7 @@ class AppPages {
     /// 关于页面
     GetPage(
       name: '/about',
-      page: () => AboutPage(),
+      page: () => const AboutPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -355,7 +380,7 @@ class AppPages {
     /// 检查更新页面
     GetPage(
       name: '/update',
-      page: () => UpdatePage(),
+      page: () => const UpdatePage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),
@@ -364,7 +389,7 @@ class AppPages {
   /// 未知路由：处理无效路由，显示 404 页面
   static final unknownRoute = GetPage(
     name: Routes.UNKNOWN,
-    page: () => UnknownView(),
+    page: () => const UnknownView(),
     transitionDuration: _defaultTransitionDuration,
     curve: _defaultCurve,
   );

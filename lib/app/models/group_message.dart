@@ -1,7 +1,14 @@
 import 'package:floor/floor.dart';
 
+import 'message_status.dart';
+
 /// 群聊消息表
-@Entity(tableName: 'group_message')
+///
+/// 索引 `(ownerId, groupId, sequence)` 服务会话内分页（`getMessagesByPage`/`getLastMessage`）：
+/// 列序对齐查询的等值条件 `ownerId=? AND groupId=?`，`sequence` 作第三列服务排序键。
+@Entity(tableName: 'group_message', indices: [
+  Index(value: ['ownerId', 'groupId', 'sequence'])
+])
 class GroupMessage {
   /// 消息 ID（主键）
   @primaryKey
@@ -37,6 +44,12 @@ class GroupMessage {
   /// 扩展字段，可存放附加 JSON 信息
   String? extra;
 
+  /// 发送状态：见 [MessageSendStatus]（0 发送中 / 1 已发送 / 2 发送失败）
+  int sendStatus;
+
+  /// 客户端生成的临时 ID（乐观发送时作为主键占位，服务端回包后换成真实 messageId）
+  String? messageTempId;
+
   GroupMessage({
     required this.messageId,
     required this.fromId,
@@ -49,6 +62,8 @@ class GroupMessage {
     required this.readStatus,
     required this.sequence,
     this.extra,
+    this.sendStatus = MessageSendStatus.sentCode,
+    this.messageTempId,
   });
 
   Map<String, dynamic> toJson() {
@@ -64,6 +79,8 @@ class GroupMessage {
       'readStatus': readStatus,
       'sequence': sequence,
       'extra': extra,
+      'sendStatus': sendStatus,
+      'messageTempId': messageTempId,
     };
   }
 
@@ -81,6 +98,8 @@ class GroupMessage {
       readStatus: json['readStatus'] as int,
       sequence: json['sequence'] as int,
       extra: json['extra'] as String?,
+      sendStatus: json['sendStatus'] as int? ?? MessageSendStatus.sentCode,
+      messageTempId: json['messageTempId'] as String?,
     );
   }
 }

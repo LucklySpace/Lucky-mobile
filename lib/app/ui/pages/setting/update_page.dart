@@ -8,7 +8,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 检查更新页面
 class UpdatePage extends StatefulWidget {
-  UpdatePage({super.key});
+  const UpdatePage({super.key});
 
   @override
   State<UpdatePage> createState() => _UpdatePageState();
@@ -27,29 +27,28 @@ class _UpdatePageState extends State<UpdatePage> {
       backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
-        physics: const BouncingScrollPhysics(),
         children: [
-          SizedBox(height: AppSizes.spacing20),
+          const SizedBox(height: AppSizes.spacing20),
 
           // 应用信息卡片
           _buildAppInfoCard(),
 
-          SizedBox(height: AppSizes.spacing24),
+          const SizedBox(height: AppSizes.spacing24),
 
           // 更新设置
-          _buildSettingGroup('设置', [
-            _buildSwitchItem('自动检查更新', true, (value) {}),
-            _buildSwitchItem('仅 Wi-Fi 下更新', true, (value) {}),
+          _buildSettingGroup('update.settings'.tr, [
+            _buildSwitchItem('update.auto_check'.tr, true, (value) {}),
+            _buildSwitchItem('update.wifi_only'.tr, true, (value) {}),
             _buildCheckUpdateItem(),
           ]),
 
           // 更新信息
           if (_hasUpdate) ...[
-            SizedBox(height: AppSizes.spacing24),
+            const SizedBox(height: AppSizes.spacing24),
             _buildUpdateInfo(),
           ],
 
-          SizedBox(height: AppSizes.spacing32),
+          const SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -57,14 +56,14 @@ class _UpdatePageState extends State<UpdatePage> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: const Text('检查更新'),
+      title: Text('update.check'.tr),
       centerTitle: true,
       backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_ios_new,
             color: AppColors.themed.textPrimary, size: 20),
-        onPressed: () => Get.back(),
+        onPressed: Get.back,
       ),
     );
   }
@@ -79,7 +78,7 @@ class _UpdatePageState extends State<UpdatePage> {
         borderRadius: BorderRadius.circular(AppSizes.radius16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -95,7 +94,7 @@ class _UpdatePageState extends State<UpdatePage> {
               borderRadius: BorderRadius.circular(AppSizes.radius20),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: AppColors.primary.withValues(alpha: 0.1),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
@@ -120,7 +119,7 @@ class _UpdatePageState extends State<UpdatePage> {
                       ),
                       borderRadius: BorderRadius.circular(AppSizes.radius16),
                     ),
-                    child: Icon(
+                    child: const Icon(
                       Icons.chat_bubble_rounded,
                       size: 40,
                       color: AppColors.white,
@@ -130,7 +129,7 @@ class _UpdatePageState extends State<UpdatePage> {
               ),
             ),
           ),
-          SizedBox(height: AppSizes.spacing16),
+          const SizedBox(height: AppSizes.spacing16),
 
           // 应用信息
           Text(
@@ -141,22 +140,22 @@ class _UpdatePageState extends State<UpdatePage> {
               color: AppColors.themed.textPrimary,
             ),
           ),
-          SizedBox(height: AppSizes.spacing4),
+          const SizedBox(height: AppSizes.spacing4),
           Text(
-            '当前版本 ${AppConfig.version}',
+            'update.current_version'.trParams({'version': AppConfig.version}),
             style: TextStyle(
               fontSize: AppSizes.font14,
               color: AppColors.themed.textSecondary,
             ),
           ),
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
 
           // 状态行
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               color: (_hasUpdate && !_isChecking)
-                  ? AppColors.error.withOpacity(0.1)
+                  ? AppColors.error.withValues(alpha: 0.1)
                   : AppColors.themed.pageBackground,
               borderRadius: BorderRadius.circular(AppSizes.radius20),
             ),
@@ -168,15 +167,17 @@ class _UpdatePageState extends State<UpdatePage> {
                     width: 6,
                     height: 6,
                     margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       color: AppColors.error,
                       shape: BoxShape.circle,
                     ),
                   ),
                 Text(
                   _isChecking
-                      ? '正在检查更新...'
-                      : (_hasUpdate ? '发现新版本 V$_newVersion' : '已是最新版本'),
+                      ? 'update.checking'.tr
+                      : (_hasUpdate
+                          ? 'update.found'.trParams({'version': _newVersion ?? ''})
+                          : 'update.latest'.tr),
                   style: TextStyle(
                     fontSize: AppSizes.font12,
                     color:
@@ -204,13 +205,13 @@ class _UpdatePageState extends State<UpdatePage> {
           children: [
             Expanded(
               child: Text(
-                '检查更新',
+                'update.check'.tr,
                 style: TextStyle(
                     fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
               ),
             ),
             if (_isChecking)
-              SizedBox(
+              const SizedBox(
                 width: 16,
                 height: 16,
                 child: CircularProgressIndicator(
@@ -237,7 +238,7 @@ class _UpdatePageState extends State<UpdatePage> {
         borderRadius: BorderRadius.circular(AppSizes.radius16),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
+            color: AppColors.primary.withValues(alpha: 0.05),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -265,16 +266,16 @@ class _UpdatePageState extends State<UpdatePage> {
                   ),
                 ),
               ),
-              SizedBox(width: AppSizes.spacing8),
+              const SizedBox(width: AppSizes.spacing8),
               Text(
-                '版本 V$_newVersion',
+                'update.version'.trParams({'version': _newVersion ?? ''}),
                 style: TextStyle(
                   fontSize: AppSizes.font18,
                   fontWeight: FontWeight.bold,
                   color: AppColors.themed.textPrimary,
                 ),
               ),
-              Spacer(),
+              const Spacer(),
               if (_updateSize != null)
                 Text(
                   _updateSize!,
@@ -285,16 +286,16 @@ class _UpdatePageState extends State<UpdatePage> {
                 ),
             ],
           ),
-          SizedBox(height: AppSizes.spacing20),
+          const SizedBox(height: AppSizes.spacing20),
           Text(
-            '更新日志',
+            'update.changelog'.tr,
             style: TextStyle(
               fontSize: AppSizes.font15,
               fontWeight: FontWeight.w600,
               color: AppColors.themed.textPrimary,
             ),
           ),
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
           ...(_updateLog.map((log) => Padding(
                 padding: const EdgeInsets.only(bottom: AppSizes.spacing8),
                 child: Row(
@@ -304,7 +305,7 @@ class _UpdatePageState extends State<UpdatePage> {
                       margin: const EdgeInsets.only(top: 8, right: 10),
                       width: 6,
                       height: 6,
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: AppColors.primary,
                         shape: BoxShape.circle,
                       ),
@@ -322,7 +323,7 @@ class _UpdatePageState extends State<UpdatePage> {
                   ],
                 ),
               ))),
-          SizedBox(height: AppSizes.spacing24),
+          const SizedBox(height: AppSizes.spacing24),
           SizedBox(
             width: double.infinity,
             height: 50,
@@ -332,14 +333,14 @@ class _UpdatePageState extends State<UpdatePage> {
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
                 elevation: 4,
-                shadowColor: AppColors.primary.withOpacity(0.3),
+                shadowColor: AppColors.primary.withValues(alpha: 0.3),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSizes.radius24),
                 ),
               ),
-              child: const Text(
-                '立即更新',
-                style: TextStyle(
+              child: Text(
+                'update.download'.tr,
+                style: const TextStyle(
                   fontSize: AppSizes.font16,
                   fontWeight: FontWeight.bold,
                 ),
@@ -414,7 +415,7 @@ class _UpdatePageState extends State<UpdatePage> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),
@@ -446,10 +447,10 @@ class _UpdatePageState extends State<UpdatePage> {
 
   void _downloadUpdate() {
     Get.snackbar(
-      '提示',
-      '正在下载更新...',
+      'info'.tr,
+      'update.downloading'.tr,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.themed.cardSurface.withOpacity(0.9),
+      backgroundColor: AppColors.themed.cardSurface.withValues(alpha: 0.9),
       colorText: AppColors.themed.textPrimary,
     );
     // TODO: 实现实际的下载更新逻辑

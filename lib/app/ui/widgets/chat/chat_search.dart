@@ -12,14 +12,14 @@ class ChatSearchDecoration extends StatelessWidget {
   static const _borderRadius = AppSizes.radius35; // 搜索栏圆角
   static const _horizontalMargin = AppSizes.spacing36; // 水平边距
   static const _iconPaddingLeft = AppSizes.spacing20; // 图标左侧内边距
-  static final _iconPaddingRight = AppSizes.spacing16; // 图标右侧内边距
+  static const _iconPaddingRight = AppSizes.spacing16; // 图标右侧内边距
   static Color get _backgroundColor => Get.isDarkMode
       ? AppColors.themed.inputFill
       : AppColors.inverseSurface;
   static Color get _iconColor => AppColors.themed.textHint;
-  static const _searchText = '搜索'; // 默认占位文本
+  static String get _searchText => 'search'.tr; // 默认占位文本
 
-  ChatSearchDecoration({super.key});
+  const ChatSearchDecoration({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -28,14 +28,14 @@ class ChatSearchDecoration extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: _horizontalMargin),
       decoration: BoxDecoration(
         color: _backgroundColor,
-        borderRadius: BorderRadius.all(Radius.circular(_borderRadius)),
+        borderRadius: const BorderRadius.all(Radius.circular(_borderRadius)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           /// 搜索图标
           Padding(
-            padding: EdgeInsets.only(
+            padding: const EdgeInsets.only(
               left: _iconPaddingLeft,
               right: _iconPaddingRight,
             ),

@@ -155,13 +155,13 @@ class _FriendFormPageState extends State<FriendFormPage> {
         case FriendFormMode.sendRequest:
           success = await _controller.sendFriendRequest(
             _args.targetUserId,
-            text.isEmpty ? '请求添加您为好友' : text,
+            text.isEmpty ? 'friend.request_add'.tr : text,
           );
           break;
         case FriendFormMode.approveRequest:
           final requestId = _args.requestId;
           if (requestId == null || requestId.isEmpty) {
-            _controller.showError('请求 ID 无效');
+            _controller.showError('friend.request_id_invalid'.tr);
             return;
           }
           success = await _controller.handleFriendApprove(
@@ -198,17 +198,17 @@ class _FriendFormPageState extends State<FriendFormPage> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary, size: 20),
-          onPressed: _submitting ? null : () => Get.back(),
+          onPressed: _submitting ? null : Get.back,
         ),
       ),
       body: Column(
         children: [
           _buildHeader(),
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
           _buildForm(),
           const Spacer(),
           _buildSubmitButton(),
-          SizedBox(height: AppSizes.spacing32),
+          const SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -243,7 +243,7 @@ class _FriendFormPageState extends State<FriendFormPage> {
                   : Icon(Iconfont.person, color: AppColors.themed.textHint, size: 32),
             ),
           ),
-          SizedBox(width: AppSizes.spacing16),
+          const SizedBox(width: AppSizes.spacing16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,7 +256,7 @@ class _FriendFormPageState extends State<FriendFormPage> {
                     color: AppColors.themed.textPrimary,
                   ),
                 ),
-                SizedBox(height: AppSizes.spacing4),
+                const SizedBox(height: AppSizes.spacing4),
                 Text(
                   'ID: ${_args.targetUserId}',
                   style: TextStyle(
@@ -289,7 +289,7 @@ class _FriendFormPageState extends State<FriendFormPage> {
               color: AppColors.themed.textSecondary,
             ),
           ),
-          SizedBox(height: AppSizes.spacing8),
+          const SizedBox(height: AppSizes.spacing8),
           TextField(
             controller: _textController,
             maxLength: _maxLength,
@@ -328,7 +328,7 @@ class _FriendFormPageState extends State<FriendFormPage> {
             elevation: 0,
           ),
           child: _submitting
-              ? SizedBox(
+              ? const SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
@@ -338,7 +338,7 @@ class _FriendFormPageState extends State<FriendFormPage> {
                 )
               : Text(
                   _submitText,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: AppSizes.font16,
                     fontWeight: FontWeight.w600,
                   ),

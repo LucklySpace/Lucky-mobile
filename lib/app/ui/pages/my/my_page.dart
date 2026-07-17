@@ -2,15 +2,17 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../config/app_config.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../controller/user_controller.dart';
+import '../../widgets/dialog/app_dialog.dart';
 import '../../widgets/icon/icon_font.dart';
 
 /// 个人中心页面，展示用户信息和功能入口
 class MyPage extends StatelessWidget {
-  MyPage({super.key});
+  const MyPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -19,23 +21,22 @@ class MyPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.themed.pageBackground,
       body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
         child: Column(
           children: [
             /// 用户信息头部
             _buildHeader(context, userController),
 
-            SizedBox(height: AppSizes.spacing12),
+            const SizedBox(height: AppSizes.spacing12),
 
             /// 功能列表区域
             _buildListSection(context),
 
-            SizedBox(height: AppSizes.spacing12),
+            const SizedBox(height: AppSizes.spacing12),
 
             /// 退出登录
             _buildLogoutButton(context),
 
-            SizedBox(height: AppSizes.spacing32),
+            const SizedBox(height: AppSizes.spacing32),
           ],
         ),
       ),
@@ -49,7 +50,7 @@ class MyPage extends StatelessWidget {
       final username = userInfo?.name ?? 'me.not_logged_in'.tr;
       final signature = userInfo?.selfSignature ?? '';
       final avatarUrl = userInfo?.avatar ?? '';
-      final gender = userInfo?.gender?.toString();
+      final gender = userInfo?.gender.toString();
 
       return Container(
         padding: EdgeInsets.fromLTRB(
@@ -83,7 +84,7 @@ class MyPage extends StatelessWidget {
                         size: 36, color: AppColors.themed.textHint),
               ),
             ),
-            SizedBox(width: AppSizes.spacing16),
+            const SizedBox(width: AppSizes.spacing16),
 
             /// 用户名和个性签名
             Expanded(
@@ -107,11 +108,11 @@ class MyPage extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        SizedBox(width: AppSizes.spacing8),
+                        const SizedBox(width: AppSizes.spacing8),
                         _buildGenderIcon(gender),
                       ],
                     ),
-                    SizedBox(height: AppSizes.spacing8),
+                    const SizedBox(height: AppSizes.spacing8),
                     Text(
                       signature,
                       style: TextStyle(
@@ -144,9 +145,9 @@ class MyPage extends StatelessWidget {
   /// 构建性别图标
   Widget _buildGenderIcon(String? gender) {
     if (gender == '1') {
-      return Icon(Icons.male, color: AppColors.primary, size: 18);
+      return const Icon(Icons.male, color: AppColors.primary, size: 18);
     } else if (gender == '2' || gender == '0') {
-      return Icon(Icons.female, color: AppColors.female, size: 18);
+      return const Icon(Icons.female, color: AppColors.female, size: 18);
     }
     return const SizedBox.shrink();
   }
@@ -157,24 +158,29 @@ class MyPage extends StatelessWidget {
       color: AppColors.themed.cardSurface,
       child: Column(
         children: [
-          _buildListItem(
-            icon: Iconfont.fromName('wenjian'), // 临时使用文件图标代表钱包或资产
-            iconColor: Colors.blue,
-            title: '钱包',
-            onTap: () => Get.toNamed('${Routes.HOME}${Routes.WALLET}'),
-          ),
-          Divider(height: 1, indent: 56, color: AppColors.themed.divider),
+          // 钱包依赖 im-wallet 服务，而 lucky-cloud 里目前没有这个模块（网关配了
+          // /wallet/** 路由但后面没有服务），点进去只会一路报错。
+          // 入口按开关隐藏，后端就绪后把 AppConfig.walletEnabled 打开即可，页面代码原样保留。
+          if (AppConfig.walletEnabled) ...[
+            _buildListItem(
+              icon: Iconfont.fromName('wenjian'),
+              iconColor: Colors.blue,
+              title: 'me.wallet'.tr,
+              onTap: () => Get.toNamed('${Routes.HOME}${Routes.WALLET}'),
+            ),
+            Divider(height: 1, indent: 56, color: AppColors.themed.divider),
+          ],
           _buildListItem(
             icon: Iconfont.scan,
             iconColor: Colors.green,
-            title: '扫一扫',
+            title: 'me.scan'.tr,
             onTap: () => Get.toNamed('${Routes.HOME}${Routes.SCAN}'),
           ),
           Divider(height: 1, indent: 56, color: AppColors.themed.divider),
           _buildListItem(
             icon: Iconfont.setting,
             iconColor: AppColors.primary,
-            title: '设置',
+            title: 'me.settings'.tr,
             onTap: () => Get.toNamed('${Routes.HOME}${Routes.SETTING}'),
           ),
         ],
@@ -224,7 +230,7 @@ class MyPage extends StatelessWidget {
               icon is IconData
                   ? Icon(icon, size: 22, color: iconColor)
                   : Icon(icon as IconData, size: 22, color: iconColor),
-              SizedBox(width: AppSizes.spacing16),
+              const SizedBox(width: AppSizes.spacing16),
             ],
             Expanded(
               child: Text(
@@ -248,23 +254,13 @@ class MyPage extends StatelessWidget {
 
   /// 处理退出登录
   Future<void> _handleLogout(BuildContext context) async {
-    final confirm = await Get.dialog<bool>(
-      AlertDialog(
-        title: const Text('退出登录'),
-        content: const Text('确定要退出当前账号吗？'),
-        actions: [
-          TextButton(
-              onPressed: () => Get.back(result: false),
-              child: const Text('取消')),
-          TextButton(
-            onPressed: () => Get.back(result: true),
-            child: const Text('确定退出', style: TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
+    final confirm = await AppDialog.danger(
+      title: 'me.logout_title'.tr,
+      content: 'me.logout_content'.tr,
+      confirmText: 'me.logout_confirm'.tr,
     );
 
-    if (confirm == true) {
+    if (confirm) {
       await Get.find<UserController>().logout();
     }
   }

@@ -34,29 +34,29 @@ class ShareArticleDialog extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              SizedBox(height: AppSizes.spacing20),
+              const SizedBox(height: AppSizes.spacing20),
               Text(
-                '分享文章',
+                'share.article_title'.tr,
                 style: TextStyle(
                   fontSize: AppSizes.font16,
                   fontWeight: FontWeight.w500,
                   color: AppColors.themed.textPrimary,
                 ),
               ),
-              SizedBox(height: AppSizes.spacing20),
+              const SizedBox(height: AppSizes.spacing20),
               Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSizes.spacing20),
                   child: Text(
                     url,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: AppSizes.font16,
                       color: AppColors.warning,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   )),
-              SizedBox(height: AppSizes.spacing20),
+              const SizedBox(height: AppSizes.spacing20),
               Container(
                   height: AppSizes.spacing36,
                   padding: const EdgeInsets.symmetric(
@@ -73,7 +73,7 @@ class ShareArticleDialog extends StatelessWidget {
                     decoration: InputDecoration(
                         fillColor: AppColors.themed.pageBackground,
                         filled: true,
-                        hintText: '请输入标题',
+                        hintText: 'share.input_title'.tr,
                         hintStyle: TextStyle(
                             fontSize: AppSizes.font14,
                             color: AppColors.themed.textHint),
@@ -84,7 +84,7 @@ class ShareArticleDialog extends StatelessWidget {
                             left: AppSizes.spacing10,
                             right: AppSizes.spacing10)),
                   )),
-              SizedBox(height: AppSizes.spacing20),
+              const SizedBox(height: AppSizes.spacing20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -104,16 +104,16 @@ class ShareArticleDialog extends StatelessWidget {
                           borderRadius:
                               BorderRadius.circular(AppSizes.radius20),
                         ),
-                        child: const Text(
-                          '分享',
-                          style: TextStyle(
+                        child: Text(
+                          'share.share'.tr,
+                          style: const TextStyle(
                               fontSize: AppSizes.font14,
                               color: AppColors.textWhite),
                         ),
                       ))
                 ],
               ),
-              SizedBox(height: AppSizes.spacing20),
+              const SizedBox(height: AppSizes.spacing20),
             ]));
   }
 

@@ -1,5 +1,4 @@
 // badge.dart
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -50,7 +49,7 @@ class CustomBadge extends StatefulWidget {
   /// 徽章与子元素的间隔（若 child 为空不生效）
   final double gap;
 
-  CustomBadge({
+  const CustomBadge({
     Key? key,
     this.child,
     this.status,
@@ -117,7 +116,6 @@ class _BadgeState extends State<CustomBadge>
         case BadgeStatus.warning:
           return AppColors.warning;
         case BadgeStatus.normal:
-        default:
           return AppColors.themed.textHint;
       }
     }
@@ -155,7 +153,7 @@ class _BadgeState extends State<CustomBadge>
           mainAxisSize: MainAxisSize.min,
           children: [
             dot,
-            if (text.isNotEmpty) SizedBox(width: AppSizes.spacing6),
+            if (text.isNotEmpty) const SizedBox(width: AppSizes.spacing6),
             if (text.isNotEmpty)
               Text(
                 text,
@@ -181,9 +179,6 @@ class _BadgeState extends State<CustomBadge>
         final double height = widget.badgeMinSize;
         final double minWidth = widget.badgeMinSize;
         final double paddingH = singleOrDouble ? 0 : AppSizes.spacing6;
-        final double width = singleOrDouble
-            ? minWidth
-            : max(minWidth, content.length * AppSizes.spacing8 + paddingH);
 
         return Container(
           constraints: BoxConstraints(minWidth: minWidth, minHeight: height),
@@ -192,18 +187,18 @@ class _BadgeState extends State<CustomBadge>
           decoration: BoxDecoration(
             color: badgeColor,
             borderRadius: BorderRadius.circular(height / 2),
-            boxShadow: [
+            boxShadow: const [
               BoxShadow(
                   color: AppColors.shadow,
                   blurRadius: 2,
-                  offset: const Offset(0, 1)),
+                  offset: Offset(0, 1)),
             ],
           ),
           alignment: Alignment.center,
           child: Text(
             content,
             style: widget.countTextStyle ??
-                TextStyle(
+                const TextStyle(
                     color: AppColors.textWhite,
                     fontSize: AppSizes.font10,
                     fontWeight: FontWeight.w600),
@@ -307,7 +302,7 @@ class _BadgeState extends State<CustomBadge>
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border:
-                          Border.all(color: color.withOpacity(0.9), width: 1.0),
+                          Border.all(color: color.withValues(alpha: 0.9), width: 1.0),
                     ),
                   ),
                 ),

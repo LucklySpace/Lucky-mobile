@@ -24,6 +24,7 @@ class NfcService extends GetxService {
   }
 
   Future<bool> isAvailable() async {
+    // ignore: deprecated_member_use — nfc_manager 4.x 的 checkAvailability 返回枚举，迁移需真机验证
     return await NfcManager.instance.isAvailable();
   }
 

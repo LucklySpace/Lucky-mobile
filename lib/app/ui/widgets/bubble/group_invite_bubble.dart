@@ -58,7 +58,7 @@ class _GroupInviteBubbleState extends State<GroupInviteBubble> {
     final body = _body;
     if (body == null || !body.isPending || _processing || !_canApprove) return;
     if (body.requestId == null || body.groupId == null) {
-      Get.snackbar('提示', '邀请信息不完整');
+      Get.snackbar('info'.tr, 'group_invite.incomplete'.tr);
       return;
     }
 
@@ -114,9 +114,9 @@ class _GroupInviteBubbleState extends State<GroupInviteBubble> {
     final body = _body;
     final groupName = _isJoinApprove
         ? (body?.userName?.isNotEmpty == true
-            ? '${body!.userName} 申请加入'
-            : '入群审批')
-        : (body?.groupName ?? '群聊邀请');
+            ? 'group_invite.apply_join'.trParams({'name': body!.userName!})
+            : 'group_invite.approve_title'.tr)
+        : (body?.groupName ?? 'group_invite.invite_title'.tr);
     final groupAvatar = AppConfig.getFullUrl(body?.groupAvatar ?? '');
 
     return Padding(
@@ -155,14 +155,14 @@ class _GroupInviteBubbleState extends State<GroupInviteBubble> {
                                 width: 48,
                                 height: 48,
                                 color: AppColors.themed.pageBackground,
-                                child: Icon(Icons.groups_outlined),
+                                child: const Icon(Icons.groups_outlined),
                               ),
                       ),
-                      SizedBox(width: AppSizes.spacing12),
+                      const SizedBox(width: AppSizes.spacing12),
                       Expanded(
                         child: Text(
                           groupName,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: AppSizes.font16,
                             fontWeight: FontWeight.w600,
                           ),
@@ -188,13 +188,15 @@ class _GroupInviteBubbleState extends State<GroupInviteBubble> {
 
   Widget _buildFooter(GroupInviteMessageBody? body) {
     if (body == null) {
-      return Text('邀请信息无效', style: TextStyle(color: AppColors.themed.textHint));
+      return Text('group_invite.invalid'.tr,
+          style: TextStyle(color: AppColors.themed.textHint));
     }
 
     if (body.isPending) {
       if (_canApprove) {
-        final acceptLabel = _isAdminApprover ? '同意' : '接受';
-        final rejectLabel = _isAdminApprover ? '拒绝' : '拒绝';
+        final acceptLabel =
+            _isAdminApprover ? 'group.agree'.tr : 'group_invite.accept'.tr;
+        final rejectLabel = 'group.refuse'.tr;
         return Row(
           children: [
             Expanded(
@@ -203,7 +205,7 @@ class _GroupInviteBubbleState extends State<GroupInviteBubble> {
                 child: Text(rejectLabel),
               ),
             ),
-            SizedBox(width: AppSizes.spacing8),
+            const SizedBox(width: AppSizes.spacing8),
             Expanded(
               child: ElevatedButton(
                 onPressed: _processing ? null : () => _handleApprove(true),
@@ -212,7 +214,7 @@ class _GroupInviteBubbleState extends State<GroupInviteBubble> {
                   foregroundColor: Colors.white,
                 ),
                 child: _processing
-                    ? SizedBox(
+                    ? const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
@@ -225,7 +227,9 @@ class _GroupInviteBubbleState extends State<GroupInviteBubble> {
       }
       return Center(
         child: Text(
-          _isJoinApprove ? '等待管理员处理' : '等待对方处理',
+          _isJoinApprove
+              ? 'group_invite.waiting_admin'.tr
+              : 'group_invite.waiting_peer'.tr,
           style: TextStyle(color: AppColors.themed.textHint),
         ),
       );
@@ -234,15 +238,19 @@ class _GroupInviteBubbleState extends State<GroupInviteBubble> {
     if (body.isApproved) {
       return Center(
         child: Text(
-          _isJoinApprove ? '已同意入群' : '已接受邀请',
-          style: TextStyle(color: AppColors.primary),
+          _isJoinApprove
+              ? 'group_invite.approved'.tr
+              : 'group_invite.accepted'.tr,
+          style: const TextStyle(color: AppColors.primary),
         ),
       );
     }
 
     return Center(
       child: Text(
-        _isJoinApprove ? '已拒绝入群' : '已拒绝邀请',
+        _isJoinApprove
+            ? 'group_invite.rejected_join'.tr
+            : 'group_invite.rejected_invite'.tr,
         style: TextStyle(color: AppColors.themed.textHint),
       ),
     );

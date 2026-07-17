@@ -86,7 +86,7 @@ class _$AppDatabase extends AppDatabase {
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 1,
+      version: 7,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -102,17 +102,21 @@ class _$AppDatabase extends AppDatabase {
       },
       onCreate: (database, version) async {
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `chats` (`chatId` TEXT NOT NULL, `id` TEXT NOT NULL, `chatType` INTEGER NOT NULL, `ownerId` TEXT NOT NULL, `toId` TEXT NOT NULL, `isMute` INTEGER NOT NULL, `isTop` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, `name` TEXT NOT NULL, `avatar` TEXT NOT NULL, `unread` INTEGER NOT NULL, `message` TEXT, `messageContentType` INTEGER, `messageTime` INTEGER NOT NULL, `draft` TEXT, PRIMARY KEY (`chatId`))');
+            'CREATE TABLE IF NOT EXISTS `chats` (`chatId` TEXT NOT NULL, `id` TEXT NOT NULL, `chatType` INTEGER NOT NULL, `ownerId` TEXT NOT NULL, `toId` TEXT NOT NULL, `isMute` INTEGER NOT NULL, `isTop` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, `syncedUpTo` INTEGER NOT NULL, `name` TEXT NOT NULL, `avatar` TEXT NOT NULL, `unread` INTEGER NOT NULL, `message` TEXT, `messageContentType` INTEGER, `messageTime` INTEGER NOT NULL, `draft` TEXT, PRIMARY KEY (`chatId`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `friend` (`userId` TEXT NOT NULL, `friendId` TEXT NOT NULL, `name` TEXT NOT NULL, `alias` TEXT, `avatar` TEXT, `gender` INTEGER, `location` TEXT, `black` INTEGER, `flag` INTEGER, `birthday` TEXT, `selfSignature` TEXT, `sequence` INTEGER, PRIMARY KEY (`userId`, `friendId`))');
+            'CREATE TABLE IF NOT EXISTS `friend` (`userId` TEXT NOT NULL, `friendId` TEXT NOT NULL, `name` TEXT NOT NULL, `alias` TEXT, `avatar` TEXT, `gender` INTEGER, `location` TEXT, `isBlacklisted` INTEGER, `flag` INTEGER, `birthday` TEXT, `selfSignature` TEXT, `sequence` INTEGER, PRIMARY KEY (`userId`, `friendId`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `group_message` (`messageId` TEXT NOT NULL, `fromId` TEXT NOT NULL, `ownerId` TEXT NOT NULL, `groupId` TEXT NOT NULL, `messageBody` TEXT NOT NULL, `messageContentType` INTEGER NOT NULL, `messageTime` INTEGER NOT NULL, `messageType` INTEGER NOT NULL, `readStatus` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, `extra` TEXT, PRIMARY KEY (`messageId`))');
+            'CREATE TABLE IF NOT EXISTS `group_message` (`messageId` TEXT NOT NULL, `fromId` TEXT NOT NULL, `ownerId` TEXT NOT NULL, `groupId` TEXT NOT NULL, `messageBody` TEXT NOT NULL, `messageContentType` INTEGER NOT NULL, `messageTime` INTEGER NOT NULL, `messageType` INTEGER NOT NULL, `readStatus` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, `extra` TEXT, `sendStatus` INTEGER NOT NULL, `messageTempId` TEXT, PRIMARY KEY (`messageId`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `single_message` (`messageId` TEXT NOT NULL, `fromId` TEXT NOT NULL, `toId` TEXT NOT NULL, `ownerId` TEXT NOT NULL, `messageBody` TEXT NOT NULL, `messageContentType` INTEGER NOT NULL, `messageTime` INTEGER NOT NULL, `messageType` INTEGER NOT NULL, `readStatus` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, `extra` TEXT, PRIMARY KEY (`messageId`))');
+            'CREATE TABLE IF NOT EXISTS `single_message` (`messageId` TEXT NOT NULL, `fromId` TEXT NOT NULL, `toId` TEXT NOT NULL, `peerId` TEXT NOT NULL, `ownerId` TEXT NOT NULL, `messageBody` TEXT NOT NULL, `messageContentType` INTEGER NOT NULL, `messageTime` INTEGER NOT NULL, `messageType` INTEGER NOT NULL, `readStatus` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, `extra` TEXT, `sendStatus` INTEGER NOT NULL, `messageTempId` TEXT, PRIMARY KEY (`messageId`))');
         await database.execute(
             'CREATE INDEX `index_chats_chatId_name` ON `chats` (`chatId`, `name`)');
         await database.execute(
             'CREATE INDEX `index_friend_userId_friendId_name` ON `friend` (`userId`, `friendId`, `name`)');
+        await database.execute(
+            'CREATE INDEX `index_group_message_ownerId_groupId_sequence` ON `group_message` (`ownerId`, `groupId`, `sequence`)');
+        await database.execute(
+            'CREATE INDEX `index_single_message_peerId_sequence` ON `single_message` (`peerId`, `sequence`)');
 
         await callback?.onCreate?.call(database, version);
       },
@@ -160,6 +164,7 @@ class _$ChatsDao extends ChatsDao {
                   'isMute': item.isMute,
                   'isTop': item.isTop,
                   'sequence': item.sequence,
+                  'syncedUpTo': item.syncedUpTo,
                   'name': item.name,
                   'avatar': item.avatar,
                   'unread': item.unread,
@@ -181,6 +186,7 @@ class _$ChatsDao extends ChatsDao {
                   'isMute': item.isMute,
                   'isTop': item.isTop,
                   'sequence': item.sequence,
+                  'syncedUpTo': item.syncedUpTo,
                   'name': item.name,
                   'avatar': item.avatar,
                   'unread': item.unread,
@@ -212,6 +218,7 @@ class _$ChatsDao extends ChatsDao {
             isMute: row['isMute'] as int,
             isTop: row['isTop'] as int,
             sequence: row['sequence'] as int,
+            syncedUpTo: row['syncedUpTo'] as int,
             name: row['name'] as String,
             avatar: row['avatar'] as String,
             unread: row['unread'] as int,
@@ -234,6 +241,7 @@ class _$ChatsDao extends ChatsDao {
             isMute: row['isMute'] as int,
             isTop: row['isTop'] as int,
             sequence: row['sequence'] as int,
+            syncedUpTo: row['syncedUpTo'] as int,
             name: row['name'] as String,
             avatar: row['avatar'] as String,
             unread: row['unread'] as int,
@@ -250,20 +258,25 @@ class _$ChatsDao extends ChatsDao {
     String toId,
   ) async {
     return _queryAdapter.queryList(
-        'SELECT * FROM Chats WHERE (ownerId = ?1 and toId = ?2) or (ownerId = ?2 and toId = ?1)',
-        mapper: (Map<String, Object?> row) => Chats(id: row['id'] as String, chatId: row['chatId'] as String, chatType: row['chatType'] as int, ownerId: row['ownerId'] as String, toId: row['toId'] as String, isMute: row['isMute'] as int, isTop: row['isTop'] as int, sequence: row['sequence'] as int, name: row['name'] as String, avatar: row['avatar'] as String, unread: row['unread'] as int, message: row['message'] as String?, messageContentType: row['messageContentType'] as int?, messageTime: row['messageTime'] as int, draft: row['draft'] as String?),
+        'SELECT * FROM Chats WHERE ownerId = ?1 AND toId = ?2',
+        mapper: (Map<String, Object?> row) => Chats(
+            id: row['id'] as String,
+            chatId: row['chatId'] as String,
+            chatType: row['chatType'] as int,
+            ownerId: row['ownerId'] as String,
+            toId: row['toId'] as String,
+            isMute: row['isMute'] as int,
+            isTop: row['isTop'] as int,
+            sequence: row['sequence'] as int,
+            syncedUpTo: row['syncedUpTo'] as int,
+            name: row['name'] as String,
+            avatar: row['avatar'] as String,
+            unread: row['unread'] as int,
+            message: row['message'] as String?,
+            messageContentType: row['messageContentType'] as int?,
+            messageTime: row['messageTime'] as int,
+            draft: row['draft'] as String?),
         arguments: [ownerId, toId]);
-  }
-
-  @override
-  Future<List<Chats>> searchGroupChats(
-    String ownerId,
-    String keyword,
-  ) async {
-    return _queryAdapter.queryList(
-        'SELECT * FROM Chats      WHERE ownerId = ?1      AND chatType = 1001     AND name LIKE \'%\' || ?2 || \'%\'',
-        mapper: (Map<String, Object?> row) => Chats(id: row['id'] as String, chatId: row['chatId'] as String, chatType: row['chatType'] as int, ownerId: row['ownerId'] as String, toId: row['toId'] as String, isMute: row['isMute'] as int, isTop: row['isTop'] as int, sequence: row['sequence'] as int, name: row['name'] as String, avatar: row['avatar'] as String, unread: row['unread'] as int, message: row['message'] as String?, messageContentType: row['messageContentType'] as int?, messageTime: row['messageTime'] as int, draft: row['draft'] as String?),
-        arguments: [ownerId, keyword]);
   }
 
   @override
@@ -276,8 +289,28 @@ class _$ChatsDao extends ChatsDao {
   Future<Chats?> getLastChat(String ownerId) async {
     return _queryAdapter.query(
         'SELECT * FROM Chats WHERE ownerId =?1 ORDER BY messageTime DESC LIMIT 1',
-        mapper: (Map<String, Object?> row) => Chats(id: row['id'] as String, chatId: row['chatId'] as String, chatType: row['chatType'] as int, ownerId: row['ownerId'] as String, toId: row['toId'] as String, isMute: row['isMute'] as int, isTop: row['isTop'] as int, sequence: row['sequence'] as int, name: row['name'] as String, avatar: row['avatar'] as String, unread: row['unread'] as int, message: row['message'] as String?, messageContentType: row['messageContentType'] as int?, messageTime: row['messageTime'] as int, draft: row['draft'] as String?),
+        mapper: (Map<String, Object?> row) => Chats(id: row['id'] as String, chatId: row['chatId'] as String, chatType: row['chatType'] as int, ownerId: row['ownerId'] as String, toId: row['toId'] as String, isMute: row['isMute'] as int, isTop: row['isTop'] as int, sequence: row['sequence'] as int, syncedUpTo: row['syncedUpTo'] as int, name: row['name'] as String, avatar: row['avatar'] as String, unread: row['unread'] as int, message: row['message'] as String?, messageContentType: row['messageContentType'] as int?, messageTime: row['messageTime'] as int, draft: row['draft'] as String?),
         arguments: [ownerId]);
+  }
+
+  @override
+  Future<void> advanceSyncedUpTo(
+    String chatId,
+    int syncedUpTo,
+  ) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE chats SET syncedUpTo = ?2     WHERE chatId = ?1 AND syncedUpTo < ?2',
+        arguments: [chatId, syncedUpTo]);
+  }
+
+  @override
+  Future<void> advanceSyncedUpToIfContiguous(
+    String chatId,
+    int sequence,
+  ) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE chats SET syncedUpTo = ?2     WHERE chatId = ?1 AND syncedUpTo + 1 = ?2',
+        arguments: [chatId, sequence]);
   }
 
   @override
@@ -307,7 +340,7 @@ class _$FriendDao extends FriendDao {
                   'avatar': item.avatar,
                   'gender': item.gender,
                   'location': item.location,
-                  'black': item.black,
+                  'isBlacklisted': item.isBlacklisted,
                   'flag': item.flag,
                   'birthday': item.birthday,
                   'selfSignature': item.selfSignature,
@@ -325,7 +358,7 @@ class _$FriendDao extends FriendDao {
                   'avatar': item.avatar,
                   'gender': item.gender,
                   'location': item.location,
-                  'black': item.black,
+                  'isBlacklisted': item.isBlacklisted,
                   'flag': item.flag,
                   'birthday': item.birthday,
                   'selfSignature': item.selfSignature,
@@ -357,7 +390,7 @@ class _$FriendDao extends FriendDao {
             avatar: row['avatar'] as String?,
             gender: row['gender'] as int?,
             location: row['location'] as String?,
-            black: row['black'] as int?,
+            isBlacklisted: row['isBlacklisted'] as int?,
             flag: row['flag'] as int?,
             birthday: row['birthday'] as String?,
             selfSignature: row['selfSignature'] as String?,
@@ -376,7 +409,7 @@ class _$FriendDao extends FriendDao {
             avatar: row['avatar'] as String?,
             gender: row['gender'] as int?,
             location: row['location'] as String?,
-            black: row['black'] as int?,
+            isBlacklisted: row['isBlacklisted'] as int?,
             flag: row['flag'] as int?,
             birthday: row['birthday'] as String?,
             selfSignature: row['selfSignature'] as String?,
@@ -397,12 +430,13 @@ class _$FriendDao extends FriendDao {
   @override
   Future<List<Friend>> searchFriends(
     String userId,
-    String keyword,
+    String pattern,
+    int limit,
   ) async {
     return _queryAdapter.queryList(
-        'SELECT * FROM Friend      WHERE userId = ?1      AND (name LIKE \'%\' || ?2 || \'%\' OR friendId LIKE \'%\' || ?2 || \'%\')',
-        mapper: (Map<String, Object?> row) => Friend(userId: row['userId'] as String, friendId: row['friendId'] as String, name: row['name'] as String, alias: row['alias'] as String?, avatar: row['avatar'] as String?, gender: row['gender'] as int?, location: row['location'] as String?, black: row['black'] as int?, flag: row['flag'] as int?, birthday: row['birthday'] as String?, selfSignature: row['selfSignature'] as String?, sequence: row['sequence'] as int?),
-        arguments: [userId, keyword]);
+        'SELECT * FROM Friend     WHERE userId = ?1       AND (name LIKE ?2 ESCAPE \'\\\'         OR alias LIKE ?2 ESCAPE \'\\\'         OR friendId LIKE ?2 ESCAPE \'\\\')     ORDER BY name     LIMIT ?3',
+        mapper: (Map<String, Object?> row) => Friend(userId: row['userId'] as String, friendId: row['friendId'] as String, name: row['name'] as String, alias: row['alias'] as String?, avatar: row['avatar'] as String?, gender: row['gender'] as int?, location: row['location'] as String?, isBlacklisted: row['isBlacklisted'] as int?, flag: row['flag'] as int?, birthday: row['birthday'] as String?, selfSignature: row['selfSignature'] as String?, sequence: row['sequence'] as int?),
+        arguments: [userId, pattern, limit]);
   }
 
   @override
@@ -436,6 +470,7 @@ class _$SingleMessageDao extends SingleMessageDao {
                   'messageId': item.messageId,
                   'fromId': item.fromId,
                   'toId': item.toId,
+                  'peerId': item.peerId,
                   'ownerId': item.ownerId,
                   'messageBody': item.messageBody,
                   'messageContentType': item.messageContentType,
@@ -443,7 +478,9 @@ class _$SingleMessageDao extends SingleMessageDao {
                   'messageType': item.messageType,
                   'readStatus': item.readStatus,
                   'sequence': item.sequence,
-                  'extra': item.extra
+                  'extra': item.extra,
+                  'sendStatus': item.sendStatus,
+                  'messageTempId': item.messageTempId
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -455,17 +492,6 @@ class _$SingleMessageDao extends SingleMessageDao {
   final InsertionAdapter<SingleMessage> _singleMessageInsertionAdapter;
 
   @override
-  Future<List<SingleMessage>?> getAllMessages(
-    String fromId,
-    String toId,
-  ) async {
-    return _queryAdapter.queryList(
-        'SELECT * FROM single_message WHERE ( (fromId = ?1 AND toId = ?2 ) OR ( fromId = ?2 AND toId = ?1 ))',
-        mapper: (Map<String, Object?> row) => SingleMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, toId: row['toId'] as String, ownerId: row['ownerId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?),
-        arguments: [fromId, toId]);
-  }
-
-  @override
   Future<void> deleteByMessageId(String messageId) async {
     await _queryAdapter.queryNoReturn(
         'DELETE FROM single_message WHERE messageId = ?1',
@@ -473,57 +499,59 @@ class _$SingleMessageDao extends SingleMessageDao {
   }
 
   @override
-  Future<int> getMaxSequence(
-    String fromId,
-    String toId,
+  Future<void> updateSendStatus(
+    String messageId,
+    int sendStatus,
   ) async {
-    return await _queryAdapter.query(
-        'SELECT COALESCE(MAX(sequence), 0) FROM single_message     WHERE ((fromId = ?1 AND toId = ?2) OR (fromId = ?2 AND toId = ?1))',
-        mapper: (Map<String, Object?> row) => (row.values.first as num).toInt(),
-        arguments: [fromId, toId]) ??
-        0;
+    await _queryAdapter.queryNoReturn(
+        'UPDATE single_message SET sendStatus = ?2 WHERE messageId = ?1',
+        arguments: [messageId, sendStatus]);
+  }
+
+  @override
+  Future<void> requeueStaleSending(String ownerId) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE single_message SET sendStatus = 3 WHERE ownerId = ?1 AND sendStatus = 0',
+        arguments: [ownerId]);
+  }
+
+  @override
+  Future<List<SingleMessage>?> findQueued(String ownerId) async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM single_message     WHERE ownerId = ?1 AND sendStatus = 3     ORDER BY messageTime ASC',
+        mapper: (Map<String, Object?> row) => SingleMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, toId: row['toId'] as String, peerId: row['peerId'] as String, ownerId: row['ownerId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?, sendStatus: row['sendStatus'] as int, messageTempId: row['messageTempId'] as String?),
+        arguments: [ownerId]);
   }
 
   @override
   Future<List<SingleMessage>?> getMessagesByPage(
-    String fromId,
-    String toId,
+    String ownerId,
+    String peerId,
     int limit,
     int offset,
   ) async {
     return _queryAdapter.queryList(
-        'SELECT * FROM single_message      WHERE ((fromId = ?1 AND toId = ?2) OR (fromId = ?2 AND toId = ?1))     ORDER BY messageTime DESC      LIMIT ?3 OFFSET ?4',
-        mapper: (Map<String, Object?> row) => SingleMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, toId: row['toId'] as String, ownerId: row['ownerId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?),
-        arguments: [fromId, toId, limit, offset]);
+        'SELECT * FROM single_message     WHERE peerId = ?2 AND ownerId = ?1     ORDER BY sequence DESC     LIMIT ?3 OFFSET ?4',
+        mapper: (Map<String, Object?> row) => SingleMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, toId: row['toId'] as String, peerId: row['peerId'] as String, ownerId: row['ownerId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?, sendStatus: row['sendStatus'] as int, messageTempId: row['messageTempId'] as String?),
+        arguments: [ownerId, peerId, limit, offset]);
   }
 
   @override
   Future<SingleMessage?> getLastMessage(String ownerId) async {
     return _queryAdapter.query(
-        'SELECT * FROM single_message      WHERE ownerId = ?1     ORDER BY messageTime DESC      LIMIT 1',
-        mapper: (Map<String, Object?> row) => SingleMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, toId: row['toId'] as String, ownerId: row['ownerId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?),
+        'SELECT * FROM single_message     WHERE ownerId = ?1     ORDER BY messageTime DESC     LIMIT 1',
+        mapper: (Map<String, Object?> row) => SingleMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, toId: row['toId'] as String, peerId: row['peerId'] as String, ownerId: row['ownerId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?, sendStatus: row['sendStatus'] as int, messageTempId: row['messageTempId'] as String?),
         arguments: [ownerId]);
   }
 
   @override
-  Future<List<SingleMessage>> searchMessages(
-    String keyword,
-    String userId,
-  ) async {
-    return _queryAdapter.queryList(
-        'SELECT * FROM single_message      WHERE messageBody LIKE \'%\' || ?1 || \'%\'     AND ((fromId = ?2) OR (toId = ?2))     ORDER BY messageTime DESC',
-        mapper: (Map<String, Object?> row) => SingleMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, toId: row['toId'] as String, ownerId: row['ownerId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?),
-        arguments: [keyword, userId]);
-  }
-
-  @override
   Future<void> deleteMessagesByChat(
-    String fromId,
-    String toId,
+    String ownerId,
+    String peerId,
   ) async {
     await _queryAdapter.queryNoReturn(
-        'DELETE FROM single_message     WHERE ((fromId = ?1 AND toId = ?2) OR (fromId = ?2 AND toId = ?1))',
-        arguments: [fromId, toId]);
+        'DELETE FROM single_message     WHERE peerId = ?2 AND ownerId = ?1',
+        arguments: [ownerId, peerId]);
   }
 
   @override
@@ -558,7 +586,9 @@ class _$GroupMessageDao extends GroupMessageDao {
                   'messageType': item.messageType,
                   'readStatus': item.readStatus,
                   'sequence': item.sequence,
-                  'extra': item.extra
+                  'extra': item.extra,
+                  'sendStatus': item.sendStatus,
+                  'messageTempId': item.messageTempId
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -584,7 +614,9 @@ class _$GroupMessageDao extends GroupMessageDao {
             messageType: row['messageType'] as int,
             readStatus: row['readStatus'] as int,
             sequence: row['sequence'] as int,
-            extra: row['extra'] as String?),
+            extra: row['extra'] as String?,
+            sendStatus: row['sendStatus'] as int,
+            messageTempId: row['messageTempId'] as String?),
         arguments: [ownerId]);
   }
 
@@ -596,15 +628,28 @@ class _$GroupMessageDao extends GroupMessageDao {
   }
 
   @override
-  Future<int> getMaxSequence(
-    String ownerId,
-    String groupId,
+  Future<void> updateSendStatus(
+    String messageId,
+    int sendStatus,
   ) async {
-    return await _queryAdapter.query(
-        'SELECT COALESCE(MAX(sequence), 0) FROM group_message     WHERE ownerId = ?1 AND groupId = ?2',
-        mapper: (Map<String, Object?> row) => (row.values.first as num).toInt(),
-        arguments: [ownerId, groupId]) ??
-        0;
+    await _queryAdapter.queryNoReturn(
+        'UPDATE group_message SET sendStatus = ?2 WHERE messageId = ?1',
+        arguments: [messageId, sendStatus]);
+  }
+
+  @override
+  Future<void> requeueStaleSending(String ownerId) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE group_message SET sendStatus = 3 WHERE ownerId = ?1 AND sendStatus = 0',
+        arguments: [ownerId]);
+  }
+
+  @override
+  Future<List<GroupMessage>?> findQueued(String ownerId) async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM group_message     WHERE ownerId = ?1 AND sendStatus = 3     ORDER BY messageTime ASC',
+        mapper: (Map<String, Object?> row) => GroupMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, ownerId: row['ownerId'] as String, groupId: row['groupId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?, sendStatus: row['sendStatus'] as int, messageTempId: row['messageTempId'] as String?),
+        arguments: [ownerId]);
   }
 
   @override
@@ -615,8 +660,8 @@ class _$GroupMessageDao extends GroupMessageDao {
     int offset,
   ) async {
     return _queryAdapter.queryList(
-        'SELECT * FROM group_message      WHERE ownerId = ?1 AND groupId = ?2     ORDER BY messageTime DESC      LIMIT ?3 OFFSET ?4',
-        mapper: (Map<String, Object?> row) => GroupMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, ownerId: row['ownerId'] as String, groupId: row['groupId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?),
+        'SELECT * FROM group_message     WHERE ownerId = ?1 AND groupId = ?2     ORDER BY sequence DESC     LIMIT ?3 OFFSET ?4',
+        mapper: (Map<String, Object?> row) => GroupMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, ownerId: row['ownerId'] as String, groupId: row['groupId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?, sendStatus: row['sendStatus'] as int, messageTempId: row['messageTempId'] as String?),
         arguments: [ownerId, groupId, limit, offset]);
   }
 
@@ -626,20 +671,9 @@ class _$GroupMessageDao extends GroupMessageDao {
     String groupId,
   ) async {
     return _queryAdapter.query(
-        'SELECT * FROM group_message      WHERE ownerId = ?1 AND groupId = ?2     ORDER BY messageTime DESC      LIMIT 1',
-        mapper: (Map<String, Object?> row) => GroupMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, ownerId: row['ownerId'] as String, groupId: row['groupId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?),
+        'SELECT * FROM group_message     WHERE ownerId = ?1 AND groupId = ?2     ORDER BY sequence DESC     LIMIT 1',
+        mapper: (Map<String, Object?> row) => GroupMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, ownerId: row['ownerId'] as String, groupId: row['groupId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?, sendStatus: row['sendStatus'] as int, messageTempId: row['messageTempId'] as String?),
         arguments: [ownerId, groupId]);
-  }
-
-  @override
-  Future<List<GroupMessage>> searchMessages(
-    String keyword,
-    String ownerId,
-  ) async {
-    return _queryAdapter.queryList(
-        'SELECT * FROM group_message      WHERE messageBody LIKE \'%\' || ?1 || \'%\'     AND ownerId = ?2     ORDER BY messageTime DESC',
-        mapper: (Map<String, Object?> row) => GroupMessage(messageId: row['messageId'] as String, fromId: row['fromId'] as String, ownerId: row['ownerId'] as String, groupId: row['groupId'] as String, messageBody: row['messageBody'] as String, messageContentType: row['messageContentType'] as int, messageTime: row['messageTime'] as int, messageType: row['messageType'] as int, readStatus: row['readStatus'] as int, sequence: row['sequence'] as int, extra: row['extra'] as String?),
-        arguments: [keyword, ownerId]);
   }
 
   @override

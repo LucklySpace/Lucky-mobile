@@ -12,7 +12,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 聊天主页面，显示会话列表并支持跳转到聊天详情
 class ChatPage extends GetView<ChatController> {
-  ChatPage({super.key});
+  const ChatPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +32,7 @@ class ChatPage extends GetView<ChatController> {
       title: GetX<UserController>(
         builder: (userCtrl) {
           final userInfo = userCtrl.userInfo.value;
-          final username = userInfo?.name ?? '未登录';
+          final username = userInfo?.name ?? 'me.not_logged_in'.tr;
           final avatarUrl = userInfo?.avatar ?? '';
 
           return InkWell(
@@ -41,7 +41,7 @@ class ChatPage extends GetView<ChatController> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildAvatar(avatarUrl),
-                SizedBox(width: AppSizes.spacing12),
+                const SizedBox(width: AppSizes.spacing12),
                 Text(
                   username,
                   style: TextStyle(
@@ -61,7 +61,7 @@ class ChatPage extends GetView<ChatController> {
           onPressed: () => controller.openSearch(),
         ),
         _buildPopupMenuButton(context),
-        SizedBox(width: AppSizes.spacing8),
+        const SizedBox(width: AppSizes.spacing8),
       ],
     );
   }
@@ -100,16 +100,16 @@ class ChatPage extends GetView<ChatController> {
   Widget _buildPopupMenuButton(BuildContext context) {
     return PopupMenuButton<String>(
       icon: Icon(Iconfont.add, color: AppColors.themed.textPrimary, size: 26),
-      tooltip: '更多操作',
+      tooltip: 'chat.more_actions'.tr,
       elevation: 3,
       position: PopupMenuPosition.under,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSizes.radius8),
       ),
       itemBuilder: (context) => [
-        _buildPopupItem('create_group', Iconfont.add, '创建群聊'),
-        _buildPopupItem('scan', Iconfont.scan, '扫一扫'),
-        _buildPopupItem('add_friend', Iconfont.addFriend, '加好友/群'),
+        _buildPopupItem('create_group', Iconfont.add, 'chat.create_group'.tr),
+        _buildPopupItem('scan', Iconfont.scan, 'scan.title'.tr),
+        _buildPopupItem('add_friend', Iconfont.addFriend, 'chat.add_friend_group'.tr),
       ],
       onSelected: controller.onMenuSelected,
     );
@@ -124,8 +124,8 @@ class ChatPage extends GetView<ChatController> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 20, color: AppColors.themed.textPrimary),
-          SizedBox(width: AppSizes.spacing12),
-          Text(text, style: TextStyle(fontSize: AppSizes.font15)),
+          const SizedBox(width: AppSizes.spacing12),
+          Text(text, style: const TextStyle(fontSize: AppSizes.font15)),
         ],
       ),
     );
@@ -137,29 +137,38 @@ class ChatPage extends GetView<ChatController> {
       return _buildEmptyState();
     }
 
+    final colors = AppColors.themed;
+
     return ListView.separated(
-      physics: const BouncingScrollPhysics(),
+      // 平台自适应滚动手感：iOS 回弹、Android 边缘辉光。
+      // 原本硬编码 BouncingScrollPhysics，等于在 Android 上强行套了一套 iOS 手感。
+      physics: const AlwaysScrollableScrollPhysics(),
       itemCount: chatList.length,
       separatorBuilder: (context, index) => Divider(
         height: 1,
         indent: 72,
-        color: AppColors.themed.divider,
+        color: colors.divider,
       ),
       itemBuilder: (context, index) {
         final chat = chatList[index];
         final isPinned = chat.isTop == 1;
-        final colors = AppColors.themed;
-        return InkWell(
-          onTap: () => controller.changeCurrentChat(chat),
-          child: Container(
-            color: isPinned
-                ? ChatItem.pinnedListTileColor(colors)
-                : colors.cardSurface,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.spacing12,
-              vertical: AppSizes.spacing4,
+
+        // 会话列表会因新消息/置顶而重排。没有 key 时 Flutter 按位置复用 Element，
+        // 重排后条目内容与已复用的 Element 对不上，既浪费重建也可能闪烁。
+        return RepaintBoundary(
+          key: ValueKey(chat.chatId),
+          child: InkWell(
+            onTap: () => controller.changeCurrentChat(chat),
+            child: Container(
+              color: isPinned
+                  ? ChatItem.pinnedListTileColor(colors)
+                  : colors.cardSurface,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSizes.spacing12,
+                vertical: AppSizes.spacing4,
+              ),
+              child: ChatItem(chats: chat),
             ),
-            child: ChatItem(chats: chat),
           ),
         );
       },
@@ -173,10 +182,10 @@ class ChatPage extends GetView<ChatController> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('liaotian'),
-              size: 80, color: AppColors.themed.textHint.withOpacity(0.3)),
-          SizedBox(height: AppSizes.spacing16),
+              size: 80, color: AppColors.themed.textHint.withValues(alpha: 0.3)),
+          const SizedBox(height: AppSizes.spacing16),
           Text(
-            '暂无聊天记录',
+            'chat.no_records'.tr,
             style: TextStyle(
               fontSize: AppSizes.font16,
               color: AppColors.themed.textHint,

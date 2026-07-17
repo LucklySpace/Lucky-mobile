@@ -1,3 +1,4 @@
+// ignore_for_file: constant_identifier_names — 路由常量沿用 SCREAMING_CASE 约定，改名需改全项目每处引用
 /// 应用路由常量定义类
 abstract class Routes {
   /// 未知路由
@@ -51,6 +52,9 @@ abstract class Routes {
   /// 好友信息
   static const FRIEND_PROFILE = '/friend_profile';
 
+  /// 好友设置（编辑备注 / 删除联系人）
+  static const FRIEND_SETTINGS = '/friend_settings';
+
   /// 好友表单（请求/审批/备注）
   static const FRIEND_FORM = '/friend_form';
 
@@ -80,6 +84,7 @@ abstract class Routes {
 
   /// 图片预览
   static const PHOTO_PREVIEW = '/photo_preview';
+  static const VIDEO_PREVIEW = '/video_preview';
 
   /// 群聊列表
   static const GROUPS_LIST = '/groups_list';
@@ -95,5 +100,6 @@ abstract class Routes {
   static const INVITE_GROUP_MEMBERS = '/invite_group_members';
 
   /// 搜索分类结果
+  static const CHAT_MESSAGE_SEARCH = '/chat_message_search';
   static const SEARCH_CATEGORY = '/search_category';
 }

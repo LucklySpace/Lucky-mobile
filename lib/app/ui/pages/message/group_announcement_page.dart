@@ -25,7 +25,7 @@ class _GroupAnnouncementPageState extends State<GroupAnnouncementPage> {
 
   Group? get _groupInfo => _controller.group.getGroupInfo(_groupId);
 
-  String get _announcement => _groupInfo?.announcement ?? '';
+  String get _announcement => _groupInfo?.notification ?? '';
 
   @override
   void initState() {
@@ -125,7 +125,7 @@ class _GroupAnnouncementPageState extends State<GroupAnnouncementPage> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
         title: Text(
           'group.announcement'.tr,

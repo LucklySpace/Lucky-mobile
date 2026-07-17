@@ -10,7 +10,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 新的好友申请页面
 class FriendRequestsPage extends GetView<ContactController> {
-  FriendRequestsPage({super.key});
+  const FriendRequestsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -22,14 +22,14 @@ class FriendRequestsPage extends GetView<ContactController> {
     return Scaffold(
       backgroundColor: AppColors.themed.pageBackground,
       appBar: AppBar(
-        title: const Text('新的朋友'),
+        title: Text('friend.new_friends'.tr),
         elevation: 0,
         centerTitle: true,
         backgroundColor: AppColors.themed.cardSurface,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary, size: 20),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
       ),
       body: Column(
@@ -38,7 +38,7 @@ class FriendRequestsPage extends GetView<ContactController> {
           Expanded(
             child: Obx(() {
               if (controller.isLoadingRequests.value) {
-                return Center(
+                return const Center(
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     valueColor:
@@ -89,7 +89,7 @@ class FriendRequestsPage extends GetView<ContactController> {
           textAlignVertical: TextAlignVertical.center,
           decoration: InputDecoration(
             isDense: true,
-            hintText: '搜索好友',
+            hintText: 'friend.search'.tr,
             hintStyle: TextStyle(
                 color: AppColors.themed.textHint, fontSize: AppSizes.font14),
             prefixIcon:
@@ -111,11 +111,11 @@ class FriendRequestsPage extends GetView<ContactController> {
           Icon(
             Iconfont.fromName('lianxiren3'),
             size: 80,
-            color: AppColors.themed.textHint.withOpacity(0.5),
+            color: AppColors.themed.textHint.withValues(alpha: 0.5),
           ),
-          SizedBox(height: AppSizes.spacing16),
+          const SizedBox(height: AppSizes.spacing16),
           Text(
-            '暂无好友申请',
+            'friend.no_requests'.tr,
             style: TextStyle(
               fontSize: AppSizes.font15,
               color: AppColors.themed.textSecondary,
@@ -157,7 +157,7 @@ class FriendRequestsPage extends GetView<ContactController> {
                   : Icon(Iconfont.person, color: AppColors.themed.textHint, size: 30),
             ),
           ),
-          SizedBox(width: AppSizes.spacing12),
+          const SizedBox(width: AppSizes.spacing12),
           // 名称与消息
           Expanded(
             child: Column(
@@ -171,11 +171,11 @@ class FriendRequestsPage extends GetView<ContactController> {
                     color: AppColors.themed.textPrimary,
                   ),
                 ),
-                SizedBox(height: AppSizes.spacing4),
+                const SizedBox(height: AppSizes.spacing4),
                 Text(
                   request.message?.isNotEmpty == true
                       ? request.message!
-                      : '请求添加您为好友',
+                      : 'friend.request_add'.tr,
                   style: TextStyle(
                     fontSize: AppSizes.font13,
                     color: AppColors.themed.textSecondary,
@@ -186,7 +186,7 @@ class FriendRequestsPage extends GetView<ContactController> {
               ],
             ),
           ),
-          SizedBox(width: AppSizes.spacing12),
+          const SizedBox(width: AppSizes.spacing12),
           // 按钮或状态
           _buildActionButtons(request),
         ],
@@ -213,10 +213,10 @@ class FriendRequestsPage extends GetView<ContactController> {
                 borderRadius: BorderRadius.circular(AppSizes.radius4),
               ),
             ),
-            child:
-                Text('接受', style: TextStyle(fontSize: AppSizes.font14)),
+            child: Text('friend.accept'.tr,
+                style: const TextStyle(fontSize: AppSizes.font14)),
           ),
-          SizedBox(width: AppSizes.spacing8),
+          const SizedBox(width: AppSizes.spacing8),
           TextButton(
             onPressed: () => controller.handleFriendApprove(request.id, false),
             style: TextButton.styleFrom(
@@ -229,15 +229,15 @@ class FriendRequestsPage extends GetView<ContactController> {
                 borderRadius: BorderRadius.circular(AppSizes.radius4),
               ),
             ),
-            child:
-                Text('拒绝', style: TextStyle(fontSize: AppSizes.font14)),
+            child: Text('friend.reject'.tr,
+                style: const TextStyle(fontSize: AppSizes.font14)),
           ),
         ],
       );
     } else if (request.approveStatus == 1) {
       // 已接受
       return Text(
-        '已添加',
+        'friend.added'.tr,
         style: TextStyle(
           color: AppColors.themed.textHint,
           fontSize: AppSizes.font14,
@@ -246,7 +246,7 @@ class FriendRequestsPage extends GetView<ContactController> {
     } else {
       // 已拒绝
       return Text(
-        '已拒绝',
+        'friend.rejected'.tr,
         style: TextStyle(
           color: AppColors.themed.textHint,
           fontSize: AppSizes.font14,

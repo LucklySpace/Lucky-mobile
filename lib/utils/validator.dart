@@ -209,7 +209,7 @@ class Validator {
       return '图片文件无效';
     }
     if (size > AppConstants.maxImageSize) {
-      final maxMB = AppConstants.maxImageSize ~/ (1024 * 1024);
+      const maxMB = AppConstants.maxImageSize ~/ (1024 * 1024);
       return '图片大小不能超过${maxMB}MB';
     }
     return null;
@@ -221,7 +221,7 @@ class Validator {
       return '视频文件无效';
     }
     if (size > AppConstants.maxVideoSize) {
-      final maxMB = AppConstants.maxVideoSize ~/ (1024 * 1024);
+      const maxMB = AppConstants.maxVideoSize ~/ (1024 * 1024);
       return '视频大小不能超过${maxMB}MB';
     }
     return null;
@@ -233,7 +233,7 @@ class Validator {
       return '文件无效';
     }
     if (size > AppConstants.maxFileSize) {
-      final maxMB = AppConstants.maxFileSize ~/ (1024 * 1024);
+      const maxMB = AppConstants.maxFileSize ~/ (1024 * 1024);
       return '文件大小不能超过${maxMB}MB';
     }
     return null;

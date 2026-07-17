@@ -10,13 +10,13 @@ class DateUtil {
   static String formatDate(DateTime date, String fmt) {
     // 定义一个 Map，存储需要替换的部分及对应的值
     Map<String, int> o = {
-      "M+": date.month, // 月份（1-12）
-      "d+": date.day, // 日
-      "h+": date.hour, // 小时（0-23）
-      "m+": date.minute, // 分钟
-      "s+": date.second, // 秒
-      "q+": ((date.month + 2) ~/ 3), // 季度（1-4）
-      "S": date.millisecond, // 毫秒
+      'M+': date.month, // 月份（1-12）
+      'd+': date.day, // 日
+      'h+': date.hour, // 小时（0-23）
+      'm+': date.minute, // 分钟
+      's+': date.second, // 秒
+      'q+': ((date.month + 2) ~/ 3), // 季度（1-4）
+      'S': date.millisecond, // 毫秒
     };
 
     // 替换年份部分，例如 "yyyy" 或 "yy"
@@ -43,43 +43,60 @@ class DateUtil {
     return fmt;
   }
 
+  /// 把可能是「秒级」的时间戳统一成毫秒。
+  ///
+  /// 后端部分接口下发的是**秒级**时间戳（当代约 1.7e9），若直接交给
+  /// [DateTime.fromMillisecondsSinceEpoch] 当毫秒解析，会落到 1970 年（如「70/01/21」）。
+  /// 当代**毫秒**级时间戳约 1.7e12，两者差 3 个数量级：以 1e11 为界即可稳妥区分，
+  /// 秒级补足到毫秒，毫秒级原样返回，0/无效值不处理。
+  static int normalizeToMillis(int timestamp) {
+    if (timestamp > 0 && timestamp < 100000000000) {
+      return timestamp * 1000;
+    }
+    return timestamp;
+  }
+
   /// 根据时间戳获取用户友好的时间显示格式
-  /// [timestamp] 时间戳（毫秒），例如：DateTime.now().millisecondsSinceEpoch
-  /// [timeFormat] 需要显示的时间格式，例如 "yy/MM/dd"
+  /// [timestamp] 时间戳（毫秒或秒，内部会自动归一化），例如：DateTime.now().millisecondsSinceEpoch
+  /// [timeFormat] 跨年等超出友好范围时回退使用的日期格式，例如 "yy/MM/dd"
   /// [mustIncludeTime] 显示日期时是否必须包含时间（小时和分钟）
   /// 返回友好的时间显示字符串
   static String getTimeToDisplay(
       int timestamp, String timeFormat, bool mustIncludeTime) {
-    DateTime currentDate = DateTime.now();
-    DateTime srcDate = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    int deltaTime = currentDate.millisecondsSinceEpoch - timestamp;
-    String timeExtraStr =
-        mustIncludeTime ? " " + formatDate(srcDate, "hh:mm") : "";
+    timestamp = normalizeToMillis(timestamp);
+    if (timestamp <= 0) return '';
 
-    // 如果时间差小于60秒，返回 "刚刚"
-    if (deltaTime < 60 * 1000) return "刚刚";
+    final DateTime currentDate = DateTime.now();
+    final DateTime srcDate = DateTime.fromMillisecondsSinceEpoch(timestamp);
+    final int deltaTime = currentDate.millisecondsSinceEpoch - timestamp;
+    final String timeStr = formatDate(srcDate, 'hh:mm');
+    final String timeExtraStr = mustIncludeTime ? ' $timeStr' : '';
 
-    // 如果是同一天，则只显示时间
-    if (currentDate.year == srcDate.year &&
-        currentDate.month == srcDate.month &&
-        currentDate.day == srcDate.day) {
-      return formatDate(srcDate, "hh:mm");
-    }
+    // 1 分钟内（含轻微时钟偏差导致的未来时间）统一显示 "刚刚"
+    if (deltaTime < 60 * 1000) return '刚刚';
 
-    // 简单计算日期差值（注意：跨月或跨年的情况可能需要更精确的处理）
-    int dayDiff = currentDate.day - srcDate.day;
-    if (dayDiff == 1) return "昨天" + timeExtraStr;
-    if (dayDiff == 2) return "前天" + timeExtraStr;
+    // 同一天：只显示时分
+    if (isSameDay(currentDate, srcDate)) return timeStr;
 
-    // 如果时间差小于7天，返回对应的星期几（中文）加上时间
-    if (deltaTime < 7 * 24 * 3600 * 1000) {
+    // 按自然日计算天数差，跨月/跨年也正确（原先用 day-of-month 相减，8/1 与 7/31 会算错）
+    final int dayDiff =
+        getDaysBetween(getStartOfDay(srcDate), getStartOfDay(currentDate));
+    if (dayDiff == 1) return '昨天$timeExtraStr';
+    if (dayDiff == 2) return '前天$timeExtraStr';
+
+    // 一周内：显示星期几加时间
+    if (dayDiff < 7) {
       // Dart 中，weekday 返回 1（星期一）到 7（星期日）
-      List<String> weekDays = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
-      String weekday = weekDays[srcDate.weekday - 1];
-      return weekday + timeExtraStr;
+      const List<String> weekDays = [
+        '星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'
+      ];
+      return weekDays[srcDate.weekday - 1] + timeExtraStr;
     }
 
-    // 超过7天，则按照指定的格式返回日期，并附加时间（如果需要）
+    // 同一年省略年份，更简洁；跨年才用传入的完整日期格式
+    if (currentDate.year == srcDate.year) {
+      return formatDate(srcDate, 'MM/dd') + timeExtraStr;
+    }
     return formatDate(srcDate, timeFormat) + timeExtraStr;
   }
 
@@ -92,10 +109,11 @@ class DateUtil {
     // 如果 prevTime 为 null，则返回 true
     if (prevTime == null) return true;
 
-    // 将 currentTime 转换为 DateTime 类型
+    // 将 currentTime 转换为 DateTime 类型（int 统一按秒/毫秒归一化，避免秒级戳算出错误间隔）
     DateTime currentDateTime;
     if (currentTime is int) {
-      currentDateTime = DateTime.fromMillisecondsSinceEpoch(currentTime);
+      currentDateTime =
+          DateTime.fromMillisecondsSinceEpoch(normalizeToMillis(currentTime));
     } else if (currentTime is DateTime) {
       currentDateTime = currentTime;
     } else {
@@ -106,7 +124,8 @@ class DateUtil {
     // 将 prevTime 转换为 DateTime 类型
     DateTime prevDateTime;
     if (prevTime is int) {
-      prevDateTime = DateTime.fromMillisecondsSinceEpoch(prevTime);
+      prevDateTime =
+          DateTime.fromMillisecondsSinceEpoch(normalizeToMillis(prevTime));
     } else if (prevTime is DateTime) {
       prevDateTime = prevTime;
     } else {

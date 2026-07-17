@@ -40,7 +40,7 @@ class ApiSigner {
       ..sort((a, b) => a.compareTo(b));
 
     final signString =
-        keys.map((k) => '$k=${params[k]}').join('&') + '&appSecret=$appSecret';
+        '${keys.map((k) => '$k=${params[k]}').join('&')}&appSecret=$appSecret';
 
     return md5.convert(utf8.encode(signString)).toString().toUpperCase();
   }

@@ -1,6 +1,7 @@
 import 'package:floor/floor.dart';
 
 import '../../config/app_config.dart';
+import '../../utils/api_response.dart';
 import '../../utils/chat_preview_text.dart';
 import '../../utils/session_id_cache.dart';
 import 'base_object.dart';
@@ -35,6 +36,18 @@ class Chats extends BaseObject {
   /// 消息序列号，用于去重/排序
   int sequence;
 
+  /// 本会话历史消息**已完整同步到**的 sequence（增量拉取的游标）。
+  ///
+  /// 语义是「(0, syncedUpTo] 区间的消息已全部交付到本地」，而**不是**「本地见过的最大 sequence」。
+  /// 两者在乱序到达时不等价，这个区别正是丢消息的根因：实时消息 seq=7 先落库会把「最大值」顶到 7，
+  /// 于是增量拉取 `sequence > 7` 把 1~6 永久跳过。故本游标**只由历史拉取推进**
+  /// （拉取本身证明了区间完整），实时消息落库不推进它——除非它与游标严格相邻（见
+  /// `ChatsDao.advanceSyncedUpToIfContiguous`），相邻即证明本地持有连续前缀。
+  ///
+  /// 服务端发号允许空洞（段式发号的块尾作废），故不能靠「连续性」判断丢失；
+  /// 游标停在空洞处会由下一次拉取跨过去并推进，自愈。
+  int syncedUpTo;
+
   /// 会话名称（如群名称或对话人昵称）
   String name;
 
@@ -65,6 +78,7 @@ class Chats extends BaseObject {
     required this.isMute,
     required this.isTop,
     required this.sequence,
+    this.syncedUpTo = 0,
     required this.name,
     required this.avatar,
     required this.unread,
@@ -152,18 +166,13 @@ class Chats extends BaseObject {
         messageContentType: messageContentType,
       );
 
-  static int _parseMessageTime(dynamic value) {
-    if (value == null) return 0;
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    if (value is String) {
-      final asInt = int.tryParse(value);
-      if (asInt != null) return asInt;
-      final dt = DateTime.tryParse(value);
-      if (dt != null) return dt.millisecondsSinceEpoch;
-    }
-    return 0;
-  }
+  /// 解析服务端下发的会话时间。
+  ///
+  /// 复用 [ApiResponse.parseEpochMillis]：服务端下发的无时区 ISO 串是 **UTC** 值，必须按 UTC 解，
+  /// 否则在 UTC+8 的机器上会慢 8 小时。此前这里是一份独立拷贝、没做 UTC 处理，结果就是
+  /// 「消息里的时间修好了，会话列表的时间还是错的」——同一个契约只能有一个实现。
+  static int _parseMessageTime(dynamic value) =>
+      ApiResponse.parseEpochMillis(value);
 
   // 添加安全的整数解析方法
   static int _parseIntSafely(dynamic value) {

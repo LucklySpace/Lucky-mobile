@@ -27,31 +27,38 @@ class LoginResponse {
   final String accessToken;
   final String? refreshToken;
   final String userId;
-  final String username;
-  final String? avatar;
-  final int? expireTime;
+  final int? accessExpiration;
+  final int? refreshExpiration;
+  final String? tokenType;
+  final String? version;
 
   LoginResponse({
     required this.accessToken,
     required this.userId,
-    required this.username,
     this.refreshToken,
-    this.avatar,
-    this.expireTime,
+    this.accessExpiration,
+    this.refreshExpiration,
+    this.tokenType,
+    this.version,
   });
 
   factory LoginResponse.fromJson(Map<String, dynamic> json) {
     return LoginResponse(
       accessToken: json['accessToken']?.toString() ?? '',
       userId: json['userId']?.toString() ?? '',
-      username: json['username']?.toString() ?? '',
-      avatar: json['avatar']?.toString(),
       refreshToken: json['refreshToken']?.toString() ?? '',
-      expireTime: json['expireTime'] is int
-          ? json['expireTime']
-          : (json['expireTime'] != null
-              ? int.tryParse(json['expireTime'].toString())
+      accessExpiration: json['accessExpiration'] is int
+          ? json['accessExpiration']
+          : (json['accessExpiration'] != null
+              ? int.tryParse(json['accessExpiration'].toString())
               : null),
+      refreshExpiration: json['refreshExpiration'] is int
+          ? json['refreshExpiration']
+          : (json['refreshExpiration'] != null
+              ? int.tryParse(json['refreshExpiration'].toString())
+              : null),
+      tokenType: json['tokenType']?.toString(),
+      version: json['version']?.toString(),
     );
   }
 
@@ -59,10 +66,11 @@ class LoginResponse {
     return {
       'accessToken': accessToken,
       'userId': userId,
-      'username': username,
-      'avatar': avatar,
       'refreshToken': refreshToken,
-      'expireTime': expireTime,
+      'accessExpiration': accessExpiration,
+      'refreshExpiration': refreshExpiration,
+      'tokenType': tokenType,
+      'version': version,
     };
   }
 }
@@ -94,127 +102,131 @@ class RegisterRequest {
   }
 }
 
-/// 短信验证码请求
-class SmsRequest {
-  final String phone;
-  final String? type; // login, register, reset_password
+/// 滑动验证码 challenge，对应后端 `SliderCaptchaChallengeVo`
+///
+/// 由 `GET /api/auth/slider/challenge?phone=` 签发，短 TTL（默认 2 分钟）且一次性消费，
+/// 是发送短信验证码的前置凭据。[token] 同时是轨迹签名的 HMAC 密钥。
+class SliderCaptchaChallenge {
+  final String challengeId;
+  final String token;
+  final int expireAt;
 
-  SmsRequest({
-    required this.phone,
-    this.type,
+  const SliderCaptchaChallenge({
+    required this.challengeId,
+    required this.token,
+    required this.expireAt,
   });
 
-  Map<String, dynamic> toJson() {
-    return {
-      'phone': phone,
-      if (type != null) 'type': type,
-    };
+  factory SliderCaptchaChallenge.fromJson(Map<String, dynamic> json) {
+    return SliderCaptchaChallenge(
+      challengeId: json['challengeId']?.toString() ?? '',
+      token: json['token']?.toString() ?? '',
+      expireAt: json['expireAt'] is int
+          ? json['expireAt'] as int
+          : int.tryParse(json['expireAt']?.toString() ?? '') ?? 0,
+    );
   }
+
+  bool get isValid => challengeId.isNotEmpty && token.isNotEmpty;
 }
 
-/// 二维码响应模型
+/// 二维码响应模型，对应后端 `QRCodeVo`
+///
+/// 注意 [code] 是二维码凭证 ID（字符串），不是 HTTP 状态码——它在 `Result.data` 内层，
+/// 与外层 Result 信封的 `code` 无关。
 class QRCodeResponse {
-  final String qrCode;
-  final String? qrId;
-  final int? expireTime;
+  final String code;
+  final String status;
+  final String? imageBase64;
+  final int expireAt;
+  final String? message;
+  final Map<String, dynamic>? extra;
 
   QRCodeResponse({
-    required this.qrCode,
-    this.qrId,
-    this.expireTime,
+    required this.code,
+    required this.status,
+    this.imageBase64,
+    required this.expireAt,
+    this.message,
+    this.extra,
   });
 
   factory QRCodeResponse.fromJson(Map<String, dynamic> json) {
     return QRCodeResponse(
-      qrCode: json['qrCode']?.toString() ?? '',
-      qrId: json['qrId']?.toString(),
-      expireTime: json['expireTime'] is int
-          ? json['expireTime']
-          : (json['expireTime'] != null
-              ? int.tryParse(json['expireTime'].toString())
-              : null),
+      code: json['code']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+      imageBase64: json['imageBase64']?.toString(),
+      expireAt: json['expireAt'] is int
+          ? json['expireAt']
+          : int.tryParse(json['expireAt']?.toString() ?? '0') ?? 0,
+      message: json['message']?.toString(),
+      extra: json['extra'] as Map<String, dynamic>?,
     );
   }
 
+  /// 二维码当前状态（解析失败落 [QRCodeStatus.unknown]）
+  QRCodeStatus get statusEnum => QRCodeStatus.fromCode(status);
+
   Map<String, dynamic> toJson() {
     return {
-      'qrCode': qrCode,
-      'qrId': qrId,
-      'expireTime': expireTime,
+      'code': code,
+      'status': status,
+      'imageBase64': imageBase64,
+      'expireAt': expireAt,
+      'message': message,
+      'extra': extra,
     };
   }
 }
 
-/// 扫码登录请求
-class ScanQRCodeRequest {
-  final String qrId;
-  final String? deviceId;
-
-  ScanQRCodeRequest({
-    required this.qrId,
-    this.deviceId,
-  });
-
-  Map<String, dynamic> toJson() {
-    return {
-      'qrId': qrId,
-      if (deviceId != null) 'deviceId': deviceId,
-    };
-  }
-}
-
-/// 二维码状态响应
+/// 二维码状态响应（与 [QRCodeResponse] 同一后端 VO，仅取状态位）
 class QRCodeStatusResponse {
-  final int status; // 0: 待扫描, 1: 已扫描, 2: 已确认, 3: 已取消, 4: 已过期
-  final String? userId;
-  final String? username;
-  final String? avatar;
+  final String status;
 
   QRCodeStatusResponse({
     required this.status,
-    this.userId,
-    this.username,
-    this.avatar,
   });
 
   factory QRCodeStatusResponse.fromJson(Map<String, dynamic> json) {
     return QRCodeStatusResponse(
-      status: json['status'] is int
-          ? json['status']
-          : int.tryParse(json['status']?.toString() ?? '0') ?? 0,
-      userId: json['userId']?.toString(),
-      username: json['username']?.toString(),
-      avatar: json['avatar']?.toString(),
+      status: json['status']?.toString() ?? '',
     );
   }
+
+  QRCodeStatus get statusEnum => QRCodeStatus.fromCode(status);
 
   Map<String, dynamic> toJson() {
     return {
       'status': status,
-      'userId': userId,
-      'username': username,
-      'avatar': avatar,
     };
   }
 }
 
 /// 二维码状态枚举
+///
+/// 取值即后端 `IMConstant.QRCODE_*` 常量（**大写**），状态流转 PENDING → AUTHORIZED。
+/// 移动端扫码后服务端直接置 AUTHORIZED（不经 SCANNED 中间态）。字符串必须逐字对齐，
+/// 否则扫码授权的结果判定会永远落空。
 enum QRCodeStatus {
-  pending(0, '待扫描'),
-  scanned(1, '已扫描'),
-  confirmed(2, '已确认'),
-  cancelled(3, '已取消'),
-  expired(4, '已过期');
+  pending('PENDING', '待扫码'),
+  scanned('SCANNED', '已扫码'),
+  authorized('AUTHORIZED', '已授权'),
+  expired('EXPIRED', '已过期'),
+  invalid('INVALID', '无效'),
+  error('ERROR', '异常'),
+  unknown('', '未知状态');
 
-  final int code;
+  final String code;
   final String description;
 
   const QRCodeStatus(this.code, this.description);
 
-  static QRCodeStatus fromCode(int code) {
+  static QRCodeStatus fromCode(String? code) {
+    if (code == null || code.isEmpty) return QRCodeStatus.unknown;
+    final normalized = code.toUpperCase();
     return QRCodeStatus.values.firstWhere(
-      (status) => status.code == code,
-      orElse: () => QRCodeStatus.pending,
+      (status) => status.code == normalized,
+      orElse: () => QRCodeStatus.unknown,
     );
   }
 }

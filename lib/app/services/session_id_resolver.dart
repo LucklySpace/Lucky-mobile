@@ -22,7 +22,7 @@ class SessionIdResolver {
     final api = Get.find<ApiService>();
 
     final listResponse = await api.getChatList({
-      'fromId': _parseId(uid),
+      'ownerId': _parseId(uid),
       'sequence': 0,
     });
     if (listResponse.isSuccess && listResponse.data != null) {
@@ -42,7 +42,7 @@ class SessionIdResolver {
     }
 
     final createResponse = await api.createChat({
-      'fromId': _parseId(uid),
+      'ownerId': _parseId(uid),
       'toId': _parseId(chat.toId),
       'chatType': chat.chatType,
     });

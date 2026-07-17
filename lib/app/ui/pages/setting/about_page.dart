@@ -9,7 +9,7 @@ import '../../widgets/icon/icon_font.dart';
 
 /// 关于页面
 class AboutPage extends StatelessWidget {
-  AboutPage({super.key});
+  const AboutPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -20,13 +20,12 @@ class AboutPage extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: IntrinsicHeight(
                   child: Column(
                     children: [
-                      SizedBox(height: AppSizes.spacing20),
+                      const SizedBox(height: AppSizes.spacing20),
                       // 应用信息卡片
                       _buildAppInfoCard(),
 
@@ -34,12 +33,12 @@ class AboutPage extends StatelessWidget {
 
                       // 产品信息
                       _buildSettingGroup('', [
-                        _buildSettingItem('官方网站', ''),
-                        _buildSettingItem('开源许可', ''),
+                        _buildSettingItem('about.website'.tr, ''),
+                        _buildSettingItem('about.license'.tr, ''),
                       ]),
 
                       // 自动撑开中间剩余空间
-                      Spacer(),
+                      const Spacer(),
 
                       // 底部版权信息
                       Padding(
@@ -70,7 +69,7 @@ class AboutPage extends StatelessWidget {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: const Text('关于我们'),
+      title: Text('about.title'.tr),
       centerTitle: true,
       elevation: 0,
     );
@@ -102,7 +101,7 @@ class AboutPage extends StatelessWidget {
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(AppSizes.radius12),
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.chat_bubble,
                     size: AppSizes.spacing36,
                     color: AppColors.white,
@@ -111,23 +110,23 @@ class AboutPage extends StatelessWidget {
               },
             ),
           ),
-          SizedBox(width: AppSizes.spacing16),
+          const SizedBox(width: AppSizes.spacing16),
 
           // 应用信息
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   AppConfig.appName,
                   style: TextStyle(
                     fontSize: AppSizes.font18,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                SizedBox(height: AppSizes.spacing4),
+                const SizedBox(height: AppSizes.spacing4),
                 Text(
-                  '版本 ${AppConfig.version}',
+                  'about.version'.trParams({'version': AppConfig.version}),
                   style: TextStyle(
                     fontSize: AppSizes.font14,
                     color: AppColors.themed.textHint,
@@ -190,11 +189,11 @@ class AboutPage extends StatelessWidget {
   Widget _buildSettingItem(String title, String content) {
     return InkWell(
       onTap: () {
-        if (title == "官方网站") {
+        if (title == 'about.website'.tr) {
           _navigateTo(Routes.WEB_VIEW, arguments: {'url': AppConfig.website});
-        } else if (title == '服务条款' || title == '隐私政策') {
+        } else if (title == 'about.terms'.tr || title == 'about.privacy'.tr) {
           // TODO: 显示服务条款或隐私政策
-        } else if (title == '开源许可') {
+        } else if (title == 'about.license'.tr) {
           _showOpenSourceLicenses();
         }
       },
@@ -218,7 +217,7 @@ class AboutPage extends StatelessWidget {
                   fontSize: AppSizes.font14,
                 ),
               ),
-            SizedBox(width: AppSizes.spacing4),
+            const SizedBox(width: AppSizes.spacing4),
             Icon(Iconfont.fromName('right'),
                 size: 14, color: AppColors.themed.textHint),
           ],
@@ -242,14 +241,14 @@ class AboutPage extends StatelessWidget {
     Get.to(
       () => Scaffold(
         appBar: AppBar(
-          title: const Text('开源许可'),
+          title: Text('about.license_title'.tr),
           centerTitle: true,
         ),
         body: ListView(
           padding: const EdgeInsets.all(AppSizes.spacing16),
           children: [
             Text(
-              '本项目使用的开源库：\n\n'
+              '${'about.license_intro'.tr}\n\n'
               '- Flutter\n'
               '- GetX\n'
               '- Dio\n'
@@ -258,7 +257,7 @@ class AboutPage extends StatelessWidget {
               '- Image Picker\n'
               '- Get Storage\n'
               '- Flutter Secure Storage\n'
-              '\n感谢所有开源贡献者！',
+              '\n${'about.license_thanks'.tr}',
               style: TextStyle(
                 fontSize: AppSizes.font14,
                 height: 1.8,

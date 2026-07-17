@@ -14,7 +14,14 @@ class ColorUtil {
 
   // 将颜色转换为十六进制字符串
   static String colorToHex(Color color) {
-    return '#${color.value.toRadixString(16).substring(2)}';
+    return '#${_argb(color).toRadixString(16).padLeft(8, '0').substring(2)}';
+  }
+
+  /// Flutter 3.27 起 Color 的 .value/.red/.green/.blue/.alpha 全部废弃（改用 0~1 的
+  /// .a/.r/.g/.b 浮点分量）。这里统一从浮点分量还原 0~255 的 ARGB 整数。
+  static int _argb(Color color) {
+    int c(double v) => (v * 255).round().clamp(0, 255);
+    return (c(color.a) << 24) | (c(color.r) << 16) | (c(color.g) << 8) | c(color.b);
   }
 
   // 生成随机颜色
@@ -29,11 +36,13 @@ class ColorUtil {
 
   // 调整颜色亮度
   static Color adjustBrightness(Color color, double factor) {
+    int scale(double component) =>
+        (component * 255 * factor).clamp(0, 255).toInt();
     return Color.fromARGB(
-      color.alpha,
-      (color.red * factor).clamp(0, 255).toInt(),
-      (color.green * factor).clamp(0, 255).toInt(),
-      (color.blue * factor).clamp(0, 255).toInt(),
+      (color.a * 255).round(),
+      scale(color.r),
+      scale(color.g),
+      scale(color.b),
     );
   }
 }

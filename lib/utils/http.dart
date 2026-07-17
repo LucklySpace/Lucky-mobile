@@ -75,12 +75,22 @@ class HttpConfig {
   final Function(String message)? onGlobalError;
   final bool enableLogging;
 
+  /// 收到 401 时用 refreshToken 换新令牌。返回 true 表示刷新成功、可以重放原请求。
+  ///
+  /// 由 [Http] 保证**单飞**：并发的 401 只会触发一次刷新，其余请求等这一次的结果。
+  final Future<bool> Function()? onUnauthorized;
+
+  /// 刷新失败（refreshToken 也过期/无效）时回调，通常是跳登录页。
+  final void Function()? onAuthExpired;
+
   HttpConfig({
     required this.baseUrl,
     this.serviceBaseUrls,
     this.staticHeaders,
     this.dynamicHeaderBuilder,
     this.onGlobalError,
+    this.onUnauthorized,
+    this.onAuthExpired,
     this.enableLogging = true,
   });
 }
@@ -114,9 +124,9 @@ class Http {
     _config = config;
     _dio = dio.Dio(dio.BaseOptions(
       baseUrl: config.baseUrl,
-      connectTimeout: Duration(seconds: AppConfig.connectTimeout),
-      receiveTimeout: Duration(seconds: AppConfig.receiveTimeout),
-      sendTimeout: Duration(seconds: AppConfig.sendTimeout),
+      connectTimeout: const Duration(seconds: AppConfig.connectTimeout),
+      receiveTimeout: const Duration(seconds: AppConfig.receiveTimeout),
+      sendTimeout: const Duration(seconds: AppConfig.sendTimeout),
       headers: config.staticHeaders,
     ));
 
@@ -180,6 +190,19 @@ class Http {
           e = await interceptor(e);
         }
 
+        // 内置：401 自动刷新令牌并重放原请求
+        if (await _shouldRetryAfterRefresh(e)) {
+          try {
+            final response = await _replay(e.requestOptions);
+            return handler.resolve(response);
+          } catch (retryError) {
+            if (retryError is dio.DioException) {
+              return handler.next(retryError);
+            }
+            return handler.next(e);
+          }
+        }
+
         // 内置：日志和全局错误回调
         final message = e.message ?? 'Unknown error';
         if (_config?.enableLogging ?? false) {
@@ -191,6 +214,65 @@ class Http {
       },
     ));
   }
+
+  /// 进行中的刷新任务。
+  ///
+  /// **单飞**：令牌过期时往往是一批请求同时 401，如果每个都各自去刷新，会打出 N 个
+  /// refresh 请求；而 refreshToken 通常是一次性的（用掉即轮换），后到的刷新会拿着已作废的
+  /// refreshToken 失败，把用户直接踹到登录页。所以并发的 401 必须共享同一个刷新 Future。
+  Future<bool>? _refreshing;
+
+  Future<bool> _shouldRetryAfterRefresh(dio.DioException e) async {
+    if (e.response?.statusCode != 401) return false;
+
+    final options = e.requestOptions;
+    // refresh 接口自己 401（refreshToken 也废了）→ 不能再套娃刷新
+    if (options.extra['skipAuth'] == true) return false;
+    // 每个请求只重试一次，避免刷新成功但服务端仍返回 401 时无限循环
+    if (options.extra[_retriedKey] == true) return false;
+    if (_config?.onUnauthorized == null) return false;
+
+    final refreshed = await (_refreshing ??= _runRefresh());
+    if (!refreshed) return false;
+
+    options.extra[_retriedKey] = true;
+    return true;
+  }
+
+  Future<bool> _runRefresh() async {
+    try {
+      final ok = await _config!.onUnauthorized!();
+      if (!ok) {
+        _config?.onAuthExpired?.call();
+      }
+      return ok;
+    } catch (e) {
+      debugPrint('❌ 刷新令牌异常: $e');
+      _config?.onAuthExpired?.call();
+      return false;
+    } finally {
+      _refreshing = null;
+    }
+  }
+
+  /// 用刷新后的令牌重放原请求（onRequest 拦截器会重新注入 Authorization 头）
+  Future<dio.Response<dynamic>> _replay(dio.RequestOptions options) {
+    return _dio.request<dynamic>(
+      options.path,
+      data: options.data,
+      queryParameters: options.queryParameters,
+      cancelToken: options.cancelToken,
+      options: dio.Options(
+        method: options.method,
+        headers: options.headers,
+        responseType: options.responseType,
+        contentType: options.contentType,
+        extra: options.extra,
+      ),
+    );
+  }
+
+  static const String _retriedKey = '__retriedAfterRefresh';
 
   // 添加拦截器方法（外部可扩展，参考 Axios）
   void addRequestInterceptor(RequestInterceptor interceptor) {
@@ -369,9 +451,27 @@ class Result<T> {
       code == -1001 || code == -1006 || code == -1000;
 
   /// 从 JSON 转换，支持泛型转换函数
+  /// 稳健地把响应里的整型字段解析成 int。
+  ///
+  /// 后端 `JacksonLongIdConfig` 用 `ToStringSerializer` 把所有 Long/BigInteger 序列化成
+  /// **字符串**（防雪花 ID 在 JS/JSON 里丢精度）。信封里的 `timestamp` 就是 Long，
+  /// 因此收到的是 `"1784087947203"` 而非数字。直接把它塞进 `int timestamp` 字段会抛
+  /// TypeError，异常被 request() 外层 catch 吞掉后，**每个成功响应都会被误判为失败**
+  /// （getPublicKey 就是这样"失败"导致登录拿不到公钥）。这里统一按 String/num 兜住。
+  static int _toInt(dynamic value, int fallback) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? fallback;
+    return fallback;
+  }
+
   factory Result.fromJson(Map<String, dynamic> json,
       [T Function(dynamic)? fromJsonT]) {
     final dataJson = json['data'];
+    final timestamp = _toInt(
+      json['timestamp'],
+      DateTime.now().millisecondsSinceEpoch,
+    );
     T? parsedData;
 
     if (dataJson != null && fromJsonT != null) {
@@ -381,7 +481,7 @@ class Result<T> {
         return Result<T>(
           code: -1,
           message: '响应解析失败: $e',
-          timestamp: json['timestamp'] ?? DateTime.now().millisecondsSinceEpoch,
+          timestamp: timestamp,
         );
       }
     } else if (dataJson is T) {
@@ -389,10 +489,10 @@ class Result<T> {
     }
 
     return Result<T>(
-      code: json['code'] ?? -1,
-      message: json['message'] ?? '',
+      code: _toInt(json['code'], -1),
+      message: json['message']?.toString() ?? '',
       data: parsedData ?? dataJson,
-      timestamp: json['timestamp'] ?? DateTime.now().millisecondsSinceEpoch,
+      timestamp: timestamp,
     );
   }
 

@@ -29,7 +29,7 @@ class ChatItem extends StatelessWidget {
       Color.lerp(colors.cardSurface, colors.inputFill, 0.72)!;
 
   /// 构造函数
-  ChatItem({
+  const ChatItem({
     required this.chats,
     super.key,
   });
@@ -37,7 +37,7 @@ class ChatItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(
+      padding: const EdgeInsets.symmetric(
         vertical: _verticalPadding,
         horizontal: _horizontalPadding,
       ),
@@ -46,7 +46,7 @@ class ChatItem extends StatelessWidget {
         children: [
           /// 聊天头像
           _buildAvatar(),
-          SizedBox(width: _avatarSpacing),
+          const SizedBox(width: _avatarSpacing),
 
           /// 聊天内容（名称、时间、消息）
           _buildContent(),
@@ -107,7 +107,7 @@ class ChatItem extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: _contentSpacing),
+          const SizedBox(height: _contentSpacing),
 
           /// 最新消息或草稿（置顶时右侧显示固钉，不影响日期行）
           Row(
@@ -120,7 +120,7 @@ class ChatItem extends StatelessWidget {
                       if (hasDraft) ...[
                         TextSpan(
                           text: '[${'chat.draft'.tr}] ',
-                          style: TextStyle(color: AppColors.female),
+                          style: const TextStyle(color: AppColors.female),
                         ),
                         TextSpan(text: chats.draft),
                       ] else

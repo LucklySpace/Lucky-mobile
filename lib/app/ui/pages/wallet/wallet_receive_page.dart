@@ -8,15 +8,16 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../constants/app_constant.dart';
 import '../../../controller/wallet_controller.dart';
 import '../../../services/nfc_service.dart';
+import '../../widgets/dialog/app_dialog.dart';
 
 class WalletReceivePage extends GetView<WalletController> {
-  WalletReceivePage({Key? key}) : super(key: key);
+  const WalletReceivePage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('收款'),
+        title: Text('wallet.receive'.tr),
         elevation: 0,
       ),
       body: _buildBody(context),
@@ -35,7 +36,7 @@ class WalletReceivePage extends GetView<WalletController> {
 class ReceiveBody extends StatefulWidget {
   final String address;
 
-  ReceiveBody({Key? key, required this.address}) : super(key: key);
+  const ReceiveBody({Key? key, required this.address}) : super(key: key);
 
   @override
   State<ReceiveBody> createState() => _ReceiveBodyState();
@@ -73,7 +74,7 @@ class _ReceiveBodyState extends State<ReceiveBody> {
       child: Center(
         child: Column(
           children: [
-            SizedBox(height: AppSizes.spacing30),
+            const SizedBox(height: AppSizes.spacing30),
             Container(
               margin:
                   const EdgeInsets.symmetric(horizontal: AppSizes.spacing24),
@@ -81,11 +82,11 @@ class _ReceiveBodyState extends State<ReceiveBody> {
               decoration: BoxDecoration(
                 color: AppColors.themed.cardSurface,
                 borderRadius: BorderRadius.circular(AppSizes.radius20),
-                boxShadow: [
+                boxShadow: const [
                   BoxShadow(
                     color: AppColors.shadow,
                     blurRadius: AppSizes.radius20,
-                    offset: const Offset(0, AppSizes.spacing10),
+                    offset: Offset(0, AppSizes.spacing10),
                   ),
                 ],
               ),
@@ -93,13 +94,13 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '扫一扫，向我付款',
+                    'wallet.scan_to_pay'.tr,
                     style: TextStyle(
                       fontSize: AppSizes.font16,
                       color: AppColors.themed.textSecondary,
                     ),
                   ),
-                  SizedBox(height: AppSizes.spacing24),
+                  const SizedBox(height: AppSizes.spacing24),
                   QrImageView(
                     data: qrData,
                     version: QrVersions.auto,
@@ -109,7 +110,7 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                     errorCorrectionLevel: QrErrorCorrectLevel.M,
                     // TODO: 可以添加 logo
                   ),
-                  SizedBox(height: AppSizes.spacing24),
+                  const SizedBox(height: AppSizes.spacing24),
                   if (_amount != null && _amount!.isNotEmpty)
                     Column(
                       children: [
@@ -117,21 +118,21 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                           TextSpan(
                             children: [
                               TextSpan(
-                                text: '收款金额: ',
-                                style: TextStyle(
+                                text: 'wallet.receive_amount'.tr,
+                                style: const TextStyle(
                                     fontSize: AppSizes.font20,
                                     fontWeight: FontWeight.bold),
                               ),
                               TextSpan(
                                 text: _amount,
-                                style: TextStyle(
+                                style: const TextStyle(
                                     fontSize: AppSizes.font32,
                                     fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
                         ),
-                        SizedBox(height: AppSizes.spacing8),
+                        const SizedBox(height: AppSizes.spacing8),
                       ],
                     ),
                   Container(
@@ -157,17 +158,17 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        SizedBox(width: AppSizes.spacing8),
+                        const SizedBox(width: AppSizes.spacing8),
                         GestureDetector(
                           onTap: () {
                             Clipboard.setData(
                                 ClipboardData(text: widget.address));
-                            Get.showSnackbar(const GetSnackBar(
-                              message: '地址已复制',
-                              duration: Duration(seconds: 1),
+                            Get.showSnackbar(GetSnackBar(
+                              message: 'wallet.address_copied'.tr,
+                              duration: const Duration(seconds: 1),
                             ));
                           },
-                          child: Icon(Icons.copy,
+                          child: const Icon(Icons.copy,
                               size: AppSizes.iconSmall,
                               color: AppColors.primary),
                         ),
@@ -177,20 +178,20 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                 ],
               ),
             ),
-            SizedBox(height: AppSizes.spacing40),
+            const SizedBox(height: AppSizes.spacing40),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (_amount == null || _amount!.isEmpty)
                   _buildActionButton(
                     icon: Icons.edit,
-                    label: '设置金额',
+                    label: 'wallet.set_amount'.tr,
                     onTap: () => _showAmountDialog(context),
                   )
                 else
                   _buildActionButton(
                     icon: Icons.close,
-                    label: '清除金额',
+                    label: 'wallet.clear_amount'.tr,
                     onTap: () {
                       setState(() {
                         _amount = null;
@@ -198,13 +199,13 @@ class _ReceiveBodyState extends State<ReceiveBody> {
                       _updateNfc();
                     },
                   ),
-                SizedBox(width: AppSizes.spacing40),
+                const SizedBox(width: AppSizes.spacing40),
                 _buildActionButton(
                   icon: Icons.share,
-                  label: '保存收款码',
+                  label: 'wallet.save_qr'.tr,
                   onTap: () {
                     // TODO: 实现保存功能
-                    Get.snackbar('提示', '保存功能开发中',
+                    Get.snackbar('info'.tr, 'wallet.save_developing'.tr,
                         snackPosition: SnackPosition.TOP);
                   },
                 ),
@@ -231,17 +232,17 @@ class _ReceiveBodyState extends State<ReceiveBody> {
             decoration: BoxDecoration(
               color: AppColors.themed.cardSurface,
               shape: BoxShape.circle,
-              boxShadow: [
+              boxShadow: const [
                 BoxShadow(
                   color: AppColors.shadow,
                   blurRadius: AppSizes.radius10,
-                  offset: const Offset(0, AppSizes.spacing5),
+                  offset: Offset(0, AppSizes.spacing5),
                 ),
               ],
             ),
             child: Icon(icon, color: AppColors.primary),
           ),
-          SizedBox(height: AppSizes.spacing8),
+          const SizedBox(height: AppSizes.spacing8),
           Text(
             label,
             style: TextStyle(
@@ -252,45 +253,22 @@ class _ReceiveBodyState extends State<ReceiveBody> {
     );
   }
 
-  void _showAmountDialog(BuildContext context) {
-    final controller = TextEditingController(text: _amount);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('设置收款金额'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: '请输入金额',
-            suffixText: 'COIN',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final val = double.tryParse(controller.text);
-              if (val != null && val > 0) {
-                setState(() {
-                  _amount = controller.text.trim();
-                });
-                _updateNfc();
-                Navigator.pop(context);
-              } else {
-                Get.snackbar('错误', '请输入有效的金额',
-                    snackPosition: SnackPosition.TOP);
-              }
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+  Future<void> _showAmountDialog(BuildContext context) async {
+    final input = await AppDialog.input(
+      title: 'wallet.set_receive_amount'.tr,
+      hintText: 'wallet.input_amount'.tr,
+      initialValue: _amount,
+      maxLength: 20,
     );
+    if (input == null) return;
+
+    final val = double.tryParse(input);
+    if (val == null || val <= 0) {
+      Get.snackbar('error'.tr, 'wallet.invalid_amount'.tr,
+          snackPosition: SnackPosition.TOP);
+      return;
+    }
+    setState(() => _amount = input);
+    _updateNfc();
   }
 }

@@ -51,7 +51,7 @@ class WebSocketUtility {
       _reconnectTimer = null;
     }
     onOpen();
-    _webSocket.stream.listen((data) => webSocketOnMessage(data),
+    _webSocket.stream.listen(webSocketOnMessage,
         onError: webSocketOnError, onDone: webSocketOnDone);
   }
 

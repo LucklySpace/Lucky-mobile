@@ -26,7 +26,7 @@ class UnknownView extends GetView {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('页面未找到'),
+        title: Text('unknown.title'.tr),
         centerTitle: true,
         backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
       ),
@@ -51,7 +51,7 @@ class UnknownView extends GetView {
 
             /// 提示文字
             Text(
-              '抱歉，页面未找到',
+              'unknown.message'.tr,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ) ??
@@ -91,7 +91,7 @@ class UnknownView extends GetView {
                 borderRadius: BorderRadius.circular(AppSizes.radius8)),
           ),
           child: Text(
-            '返回',
+            'back'.tr,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: Theme.of(context).colorScheme.onPrimary,
                     ) ??
@@ -111,7 +111,7 @@ class UnknownView extends GetView {
                 borderRadius: BorderRadius.circular(AppSizes.radius8)),
           ),
           child: Text(
-            '返回首页',
+            'unknown.back_home'.tr,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: Theme.of(context).colorScheme.primary,
                     ) ??

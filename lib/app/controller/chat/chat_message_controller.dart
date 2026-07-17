@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'package:dio/dio.dart' as dio;
 import 'package:flutter_im/exceptions/app_exception.dart';
 import 'package:get/get.dart';
 
@@ -13,8 +13,17 @@ import '../../../utils/validator.dart';
 import '../../core/handlers/error_handler.dart';
 import '../../models/chats.dart';
 import '../../models/message_receive.dart';
+import '../../models/message_status.dart';
+import '../../models/sticker.dart';
 import '../../services/message_normalizer.dart';
+import '../../services/message_ordering.dart';
+import '../../services/message_store.dart';
+import '../../services/network_service.dart';
+import '../../services/message_recall.dart';
 import '../../services/session_id_resolver.dart';
+import '../../services/upload_service.dart';
+import '../../services/websocket_service.dart';
+import '../../services/ws_request_registry.dart';
 import 'chat_base_controller.dart';
 
 /// 聊天消息控制器
@@ -32,11 +41,23 @@ class ChatMessageController extends ChatBaseController {
   final RxBool isSyncing = false.obs;
 
   final int pageSize = AppConstants.defaultPageSize;
-  int _currentPage = 0;
+
+  UploadService get _upload => Get.find<UploadService>();
+
+  NetworkService get _network => Get.find<NetworkService>();
+
+  WebSocketService get _ws => Get.find<WebSocketService>();
+
+  /// 离线队列冲刷中（防止网络抖动导致并发冲刷、把同一条消息发两遍）
+  bool _flushing = false;
+
+  /// 已 ACK 的 messageId（实时与离线补发可能投递同一条，去重避免重复确认）
+  final Set<String> _ackedMessageIds = <String>{};
+  static const int _maxTrackedAcks = 2000;
 
   void clear() {
     messageList.clear();
-    _currentPage = 0;
+    _ackedMessageIds.clear();
   }
 
   /// 清空当前会话聊天记录后重置列表状态（不重新拉取历史）
@@ -45,16 +66,19 @@ class ChatMessageController extends ChatBaseController {
     if (!MessageNormalizer.isSameChat(current, chat)) return;
 
     messageList.clear();
-    _currentPage = 0;
     hasMoreMessages.value = false;
     isLoadingMore.value = false;
   }
 
+  /// 分页加载历史消息（向上翻）。
+  ///
+  /// offset 直接取当前列表长度，而不是维护一个页码游标——两者必须自洽：内存列表做了窗口化裁剪
+  /// （见 [_maxInMemoryMessages]）后，页码游标会指向一个"已经被裁掉但游标以为还在"的位置，
+  /// 被裁掉的那批消息就再也翻不回来了。用列表长度推导则天然对齐：裁多少，就会从库里重新读回多少。
   Future<void> loadMessages(Chats chat, {bool loadMore = false}) async {
     if (!loadMore) {
       if (isLoadingMore.value) return;
       messageList.clear();
-      _currentPage = 0;
       hasMoreMessages.value = true;
     } else if (isLoadingMore.value || !hasMoreMessages.value) {
       return;
@@ -63,16 +87,16 @@ class ChatMessageController extends ChatBaseController {
     try {
       isLoadingMore.value = true;
       final messageType = MessageType.fromCode(chat.chatType);
+      final offset = loadMore ? messageList.length : 0;
       List<IMessage> newMessages = [];
 
       if (messageType == MessageType.singleMessage) {
-        final owner =
-            userId.value.isNotEmpty ? userId.value : chat.ownerId;
+        final owner = userId.value.isNotEmpty ? userId.value : chat.ownerId;
         final messages = await db.singleMessageDao.getMessagesByPage(
           owner,
           chat.toId,
           pageSize,
-          _currentPage * pageSize,
+          offset,
         );
         newMessages = messages?.map(IMessage.fromSingleMessage).toList() ?? [];
       } else if (messageType == MessageType.groupMessage) {
@@ -80,14 +104,18 @@ class ChatMessageController extends ChatBaseController {
           userId.value,
           chat.toId,
           pageSize,
-          _currentPage * pageSize,
+          offset,
         );
         newMessages = messages?.map(IMessage.fromGroupMessage).toList() ?? [];
       }
 
       hasMoreMessages.value = newMessages.length >= pageSize;
-      messageList.addAll(newMessages);
-      _currentPage++;
+
+      // 去重：realtime 插入与分页读取可能拿到同一条（offset 分页在有新消息插入时会错位）
+      final existing = messageList.map((m) => m.messageId).toSet();
+      messageList.addAll(
+        newMessages.where((m) => !existing.contains(m.messageId)),
+      );
     } catch (e) {
       ErrorHandler.handle(AppException('加载消息列表失败', details: e));
     } finally {
@@ -95,8 +123,13 @@ class ChatMessageController extends ChatBaseController {
     }
   }
 
-  /// 发送文本消息
-  Future<void> sendTextMessage(String text, [Chats? chat]) async {
+  /// 发送文本消息（群聊里可携带 @ 提及）
+  Future<void> sendTextMessage(
+    String text, {
+    Chats? chat,
+    List<String>? mentionedUserIds,
+    bool mentionAll = false,
+  }) async {
     final trimmedText = text.trim();
     final validationError = Validator.validateMessageLength(trimmedText);
     if (validationError != null) {
@@ -108,35 +141,23 @@ class ChatMessageController extends ChatBaseController {
       body: TextMessageBody(text: trimmedText),
       contentType: MessageContentType.text.code,
       chatOverride: chat,
+      mentionedUserIds: mentionedUserIds,
+      mentionAll: mentionAll,
     );
   }
 
-  /// 发送图片消息（先上传图片再发送）
+  /// 发送图片消息（先上传再发送）
   Future<void> sendImageMessage(File file, [Chats? chat]) async {
     final targetChat = _resolveChat(chat);
     if (targetChat == null) return;
 
     try {
-      // 1. 上传图片
-      final identifier = file.path.hashCode.abs().toString();
-      final fileName = file.path.split('/').last;
-      final formData = dio.FormData.fromMap({
-        'file': await dio.MultipartFile.fromFile(file.path, filename: fileName),
-      });
-      final uploadRes = await apiService.uploadImage(identifier, formData);
-      if (!uploadRes.isSuccess || uploadRes.data == null) {
-        throw BusinessException(uploadRes.message);
-      }
-
-      final url = (uploadRes.data!['url'] ?? uploadRes.data!['path'] ?? '').toString();
-      if (url.isEmpty) throw BusinessException('图片上传失败');
-
-      // 2. 发送消息
+      final uploaded = await _upload.upload(file, scene: UploadScene.image);
       await _sendMessage(
         body: ImageMessageBody(
-          path: url,
-          name: fileName,
-          size: (await file.length()).toInt(),
+          path: uploaded.path,
+          name: uploaded.name,
+          size: uploaded.size ?? await file.length(),
         ),
         contentType: MessageContentType.image.code,
         chatOverride: targetChat,
@@ -146,46 +167,362 @@ class ChatMessageController extends ChatBaseController {
     }
   }
 
+  /// 发送视频消息
+  Future<void> sendVideoFileMessage(
+    File file, {
+    Chats? chat,
+    int? durationSec,
+  }) async {
+    final targetChat = _resolveChat(chat);
+    if (targetChat == null) return;
+
+    try {
+      final uploaded = await _upload.upload(file, scene: UploadScene.file);
+      await _sendMessage(
+        body: VideoMessageBody(
+          path: uploaded.path,
+          name: uploaded.name,
+          size: uploaded.size ?? await file.length(),
+          duration: durationSec,
+        ),
+        contentType: MessageContentType.video.code,
+        chatOverride: targetChat,
+      );
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  /// 发送语音消息（[durationSec] 为录音时长，用于气泡展示）
+  ///
+  /// 录音是**原地操作**（不像选图会跳系统相册、回来时列表顺带重载）：若沿用「先 await 上传、
+  /// 上传完再上屏」，一旦上屏那步没赶上，就会表现为「发完当前列表看不到、退出重进才有」。
+  /// 这里改为**先用本地文件乐观上屏（sending 态），再上传、投递**，和文本消息一样即时可见。
+  Future<void> sendAudioMessage(
+    File file, {
+    Chats? chat,
+    required int durationSec,
+  }) async {
+    final targetChat = _resolveChat(chat);
+    if (targetChat == null) return;
+    if (!ensureUserId()) return;
+
+    final size = await file.length();
+    final tempId = IMessage.newTempId(userId.value);
+
+    // 1) 本地文件先造一条 sending 消息立即上屏 + 落库
+    final pending = _buildPendingMessage(
+      chat: targetChat,
+      body: AudioMessageBody(
+          path: file.path, duration: durationSec, size: size),
+      contentType: MessageContentType.audio.code,
+      tempId: tempId,
+    );
+    await _dispatchIngest(pending, chatHint: targetChat);
+    await _ensureOpenChatShowsMessage(pending, targetChat);
+
+    // 2) 上传拿到远端地址后再真正投递（接收端要用远端地址播放）
+    try {
+      final uploaded = await _upload.upload(file, scene: UploadScene.audio);
+      final ready = pending.copyWith(
+        messageBody: AudioMessageBody(
+          path: uploaded.path,
+          size: uploaded.size ?? size,
+          duration: durationSec,
+        ),
+      );
+      await _deliver(ready, targetChat);
+    } catch (e) {
+      // 上传失败：置为失败态留在原地，可点重发
+      await _patchLocalMessage(
+        pending.copyWith(sendStatus: MessageSendStatus.failed),
+        targetChat,
+      );
+      showError(e);
+    }
+  }
+
+  /// 发送文件消息
+  Future<void> sendFileMessage(File file, [Chats? chat]) async {
+    final targetChat = _resolveChat(chat);
+    if (targetChat == null) return;
+
+    try {
+      final uploaded = await _upload.upload(file, scene: UploadScene.file);
+      final name = uploaded.name ?? file.uri.pathSegments.last;
+      final dot = name.lastIndexOf('.');
+
+      await _sendMessage(
+        body: FileMessageBody(
+          path: uploaded.path,
+          name: name,
+          suffix: dot >= 0 ? name.substring(dot + 1) : null,
+          size: uploaded.size ?? await file.length(),
+        ),
+        contentType: MessageContentType.file.code,
+        chatOverride: targetChat,
+      );
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  /// 发送表情包消息。
+  ///
+  /// 图片地址直接内嵌进消息体（服务端不回查），接收端零 RPC 渲染。
+  Future<void> sendStickerMessage(Sticker sticker, [Chats? chat]) async {
+    if (!sticker.isValid) {
+      showError(BusinessException('表情不可用'));
+      return;
+    }
+
+    await _sendMessage(
+      body: StickerMessageBody(
+        id: sticker.stickerId,
+        url: sticker.url,
+        name: sticker.name,
+      ),
+      contentType: MessageContentType.sticker.code,
+      chatOverride: chat,
+    );
+  }
+
   // ==================== 发送核心 ====================
 
-  /// 通用消息发送：校验 → 构建请求 → 调用 API → 入库
+  /// 通用消息发送：**乐观上屏 → 请求在途 → 成功替换 / 失败置红**。
+  ///
+  /// 此前是「先 await 网络、成功了才上屏」，两个后果：
+  /// 1. 弱网下点了发送要干等一个 RTT 才看到自己的消息；
+  /// 2. **失败就彻底丢了**——只弹一个 toast，消息不入库也不进列表，
+  ///    用户既不知道哪条没发出去，也没法重发。
+  ///
+  /// 现在先用客户端临时 ID 造一条 `sending` 的本地消息立刻上屏并落库；
+  /// 服务端回包后把临时行换成带正式 messageId 的正式行；失败则置为 `failed` 留在原地，
+  /// 由用户点击重发（见 [resendMessage]）。
   Future<void> _sendMessage({
-    required dynamic body,
+    required MessageBody body,
     required int contentType,
     Chats? chatOverride,
+    List<String>? mentionedUserIds,
+    bool mentionAll = false,
   }) async {
     if (!ensureUserId()) return;
 
     final chat = _resolveChat(chatOverride);
     if (chat == null) return;
 
-    try {
-      final params = IMessage.buildRequest(
-        fromId: userId.value,
-        targetId: chat.toId,
-        messageType: chat.chatType,
-        body: body,
-        contentType: contentType,
-      );
+    final tempId = IMessage.newTempId(userId.value);
+    final pending = _buildPendingMessage(
+      chat: chat,
+      body: body,
+      contentType: contentType,
+      tempId: tempId,
+      mentionedUserIds: mentionedUserIds,
+      mentionAll: mentionAll,
+    );
 
-      final res = chat.chatType == MessageType.singleMessage.code
-          ? await apiService.sendSingleMessage(params)
-          : await apiService.sendGroupMessage(params);
+    // 立刻上屏 + 落库（messageId 暂时用 tempId 占位）：先推进会话摘要，
+    // 再兜底保证当前打开的会话里能看到（ingest 可能因路由字段缺失而跳过）
+    await _dispatchIngest(pending, chatHint: chat);
+    await _ensureOpenChatShowsMessage(pending, chat);
 
-      if (!res.isSuccess) {
-        throw BusinessException(
-            res.message.isNotEmpty ? res.message : '消息发送失败');
-      }
-      if (res.data != null) {
-        final sent = MessageNormalizer.enrichWithChat(
-            res.data!, chat, userId.value);
-        await _dispatchIngest(sent, chatHint: chat);
-        await _ensureOpenChatShowsMessage(sent, chat);
-      }
-      Get.log('✅ 消息发送成功');
-    } catch (e) {
-      showError(e);
+    await _deliver(pending, chat);
+  }
+
+  /// 重发一条失败的消息（原地重试，不新建一条）
+  Future<void> resendMessage(IMessage message) async {
+    // 排队中的消息也允许手动立即重试（用户不想干等网络自动恢复）
+    if (message.sendStatus.isSent || message.sendStatus.isSending) return;
+    if (!ensureUserId()) return;
+
+    final chat = await _resolveChatForMessage(message);
+    if (chat == null) {
+      showError(BusinessException('会话不存在，无法重发'));
+      return;
     }
+
+    // 手动重试前先复核一次网络，避免离线时直接把它又丢回队列、看起来像没反应
+    if (!_network.isOnline.value) {
+      await _network.refresh(force: true);
+    }
+
+    final retrying = message.copyWith(sendStatus: MessageSendStatus.sending);
+    await _patchLocalMessage(retrying, chat);
+
+    await _deliver(retrying, chat);
+  }
+
+  /// 通过 **WebSocket 上行**发出去，并按回执推进 [pending] 的发送状态（对齐 lucky-client）。
+  ///
+  /// 上行封装为 `IMConnectMessage` 信封 `{code, requestId, deviceType, data}`，
+  /// requestId 复用 messageTempId。发后 await ACK_RESP(301)：
+  /// - 收到 ACK → [MessageSendStatus.sent]（正式消息随后由下行广播按 messageTempId 认领替换）；
+  /// - 收到 SEND_FAILED(304) → [MessageSendStatus.failed]，**不自动重试**，由用户手动重发；
+  /// - 超时未收回执 / WS 未连接 → [MessageSendStatus.queued]，等重连后由 [flushOutbox] 自动重发。
+  Future<void> _deliver(IMessage pending, Chats chat) async {
+    final body = pending.messageBody;
+    if (body == null) return;
+
+    final requestId = pending.messageTempId;
+    // WS 未连接（或缺 requestId 无法关联回执）：直接排队，等重连补发
+    if (requestId == null || requestId.isEmpty || !_ws.isConnected) {
+      await _patchLocalMessage(
+        pending.copyWith(sendStatus: MessageSendStatus.queued),
+        chat,
+      );
+      if (!_network.isOnline.value) _network.refresh(force: true);
+      return;
+    }
+
+    final data = IMessage.buildRequest(
+      fromId: pending.fromId,
+      targetId: chat.toId,
+      messageType: chat.chatType,
+      body: body,
+      contentType: pending.messageContentType,
+      messageTempId: requestId,
+      messageTime: pending.messageTime,
+      mentionedUserIds: pending.mentionedUserIds,
+      mentionAll: pending.mentionAll ?? false,
+    );
+
+    // 先登记回执关联，再上行——避免 ACK 早于 track 到达而丢失
+    final ack = WsRequestRegistry.instance.track(requestId);
+    _ws.sendEnvelope(code: chat.chatType, requestId: requestId, data: data);
+
+    try {
+      await ack;
+      await _settlePending(requestId, MessageSendStatus.sent, chat);
+      Get.log('✅ WS 消息已受理: requestId=$requestId');
+    } on TimeoutException {
+      await _settlePending(requestId, MessageSendStatus.queued, chat);
+      if (!_network.isOnline.value) _network.refresh(force: true);
+      Get.log('⏱️ WS 回执超时，已排队: requestId=$requestId');
+    } catch (e) {
+      await _settlePending(requestId, MessageSendStatus.failed, chat);
+      Get.log('❌ WS 发送失败: requestId=$requestId, $e');
+    }
+  }
+
+  /// 按 requestId(=messageTempId) 落定发送状态。
+  ///
+  /// 用 messageId / messageTempId 双键定位：若下行广播已抢先把 pending 认领替换成正式消息
+  /// （已是 sent），则不再回退状态、也不重复持久化，避免与下行去重逻辑打架。
+  Future<void> _settlePending(
+    String requestId,
+    MessageSendStatus status,
+    Chats chat,
+  ) async {
+    final idx = messageList.indexWhere(
+      (m) => m.messageId == requestId || m.messageTempId == requestId,
+    );
+    if (idx == -1) return;
+    final current = messageList[idx];
+    if (current.sendStatus.isSent) return;
+    await _patchLocalMessage(current.copyWith(sendStatus: status), chat);
+  }
+
+  /// 冲刷离线队列：把所有排队中的消息按原始顺序重发一遍。
+  ///
+  /// 由 [NetworkService.onOnlineRestored] 在「离线 → 在线」的边沿触发。
+  /// 串行发送而不是并发——消息的先后顺序对用户是有意义的，并发会打乱它。
+  Future<void> flushOutbox() async {
+    if (_flushing || userId.isEmpty) return;
+    if (!_network.isOnline.value) return;
+
+    _flushing = true;
+    try {
+      final queued = await _loadQueuedMessages();
+      if (queued.isEmpty) return;
+
+      Get.log('📤 冲刷离线队列: ${queued.length} 条');
+      for (final message in queued) {
+        // 冲刷途中又断网了：剩下的留在队列里，下次恢复继续
+        if (!_network.isOnline.value) {
+          Get.log('📴 冲刷中断（网络再次断开），剩余留队');
+          break;
+        }
+
+        final chat = await _resolveChatForMessage(message);
+        if (chat == null) {
+          Get.log('⚠️ 排队消息找不到会话，跳过: ${message.messageId}');
+          continue;
+        }
+
+        await _deliver(
+          message.copyWith(sendStatus: MessageSendStatus.sending),
+          chat,
+        );
+      }
+    } finally {
+      _flushing = false;
+    }
+  }
+
+  /// 读取所有排队中的消息（跨会话，按时间正序——重发后仍保持原来的先后顺序）
+  Future<List<IMessage>> _loadQueuedMessages() async {
+    final owner = userId.value;
+    final singles = await db.singleMessageDao.findQueued(owner) ?? const [];
+    final groups = await db.groupMessageDao.findQueued(owner) ?? const [];
+
+    final messages = <IMessage>[
+      ...singles.map(IMessage.fromSingleMessage),
+      ...groups.map(IMessage.fromGroupMessage),
+    ];
+    messages.sort((a, b) => a.messageTime.compareTo(b.messageTime));
+    return messages;
+  }
+
+  /// 构造一条待发送的本地消息（messageId 先用 tempId 占位）
+  IMessage _buildPendingMessage({
+    required Chats chat,
+    required MessageBody body,
+    required int contentType,
+    required String tempId,
+    List<String>? mentionedUserIds,
+    bool mentionAll = false,
+  }) {
+    final isGroup = chat.chatType == MessageType.groupMessage.code;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return IMessage(
+      fromId: userId.value,
+      messageId: tempId,
+      messageTempId: tempId,
+      messageContentType: contentType,
+      messageBody: body,
+      messageTime: now,
+      readStatus: IMessageReadStatus.ALREADY_READ.code,
+      // 本地消息还没有服务端 sequence，用哨兵（恒大于任何服务端序号）：它天然排在会话最后
+      // ——它就是最新的那条。服务端回包后换成真实 sequence 归位。详见 [MessageOrdering]。
+      sequence: MessageOrdering.pendingSequenceFor(now),
+      toId: isGroup ? null : chat.toId,
+      groupId: isGroup ? chat.toId : null,
+      messageType: chat.chatType,
+      mentionedUserIds: mentionedUserIds,
+      mentionAll: mentionAll ? true : null,
+      sendStatus: MessageSendStatus.sending,
+    );
+  }
+
+  /// 就地更新一条消息（列表 + 本地库），用于推进发送状态
+  Future<void> _patchLocalMessage(IMessage message, Chats chat) async {
+    final index = messageList.indexWhere(
+      (m) => m.messageId == message.messageId,
+    );
+    if (index != -1) {
+      messageList[index] = message;
+    }
+    await _persistMessage(message);
+  }
+
+  /// 按消息定位所属会话（重发时消息可能来自已关闭的会话）
+  Future<Chats?> _resolveChatForMessage(IMessage message) async {
+    final current = getCurrentChat?.call();
+    final targetId = message.groupId ?? message.toId;
+    if (targetId == null || targetId.isEmpty) return current;
+
+    if (current != null && current.toId == targetId) return current;
+    return findChatByTargetId?.call(targetId, message.messageType);
   }
 
   /// 解析目标会话并做安全校验
@@ -210,37 +547,128 @@ class ChatMessageController extends ChatBaseController {
       return;
     }
 
+    final Map<String, dynamic> action;
     try {
-      final payload = {
-        'action': {
-          'fromId': userId.value,
-          'messageTempId': message.messageTempId ?? '',
-          'messageId': messageId,
-          'messageTime': DateTime.now().millisecondsSinceEpoch,
-          'messageType': message.messageType,
-          'messageContentType': MessageContentType.recallMessage.code,
-          'messageBody': RecallMessageBody(
-            messageId: messageId,
-            operatorId: userId.value,
-            recallTime: DateTime.now().millisecondsSinceEpoch,
-            chatType: message.messageType,
-          ).toJson(),
-        },
-      };
+      action = MessageRecall.buildActionPayload(
+        message: message,
+        operatorId: userId.value,
+        chat: getCurrentChat?.call(),
+      );
+    } on ArgumentError catch (e) {
+      showError(BusinessException('撤回消息参数不完整: ${e.message}'));
+      return;
+    }
 
-      final res = await apiService.recallMessage(payload);
+    try {
+      final res = await apiService.recallMessage({'action': action});
 
       if (res.isSuccess) {
         showSuccess('消息已撤回');
         await _deleteMessageFromDb(message);
+        // RxList 的 removeWhere / insert / []= 内部已经 refresh 过了，
+        // 再手动调一次 refresh() 等于让整个列表白重建一遍。
         messageList.removeWhere((m) => m.messageId == messageId);
-        messageList.refresh();
       } else {
         throw BusinessException(res.message);
       }
     } catch (e) {
       showError('撤回消息失败: $e');
     }
+  }
+
+  /// 批量本地删除（微信语义：仅删本端，不影响对端 / 服务端）。
+  /// 已发出的消息按 messageId 删本地库；未发出的（仅 tempId）只从列表移除。
+  Future<void> deleteMessagesLocal(List<IMessage> messages) async {
+    if (messages.isEmpty) return;
+    final ids = <String>{};
+    final tempIds = <String>{};
+    for (final m in messages) {
+      if (m.messageId.isNotEmpty) {
+        ids.add(m.messageId);
+        await _deleteMessageById(m.messageId, m.messageType);
+      } else if (m.messageTempId != null && m.messageTempId!.isNotEmpty) {
+        tempIds.add(m.messageTempId!);
+      }
+    }
+    messageList.removeWhere((m) =>
+        (m.messageId.isNotEmpty && ids.contains(m.messageId)) ||
+        (m.messageTempId != null && tempIds.contains(m.messageTempId)));
+  }
+
+  /// 转发一条消息到目标会话：以原消息体+内容类型，向 [target] 重新发送一条新消息。
+  Future<void> forwardMessage(IMessage src, Chats target) async {
+    final body = src.messageBody;
+    if (body == null) return;
+    await _sendMessage(
+      body: body,
+      contentType: src.messageContentType,
+      chatOverride: target,
+    );
+  }
+
+  /// 合并转发：把多条消息封装成一张「聊天记录」卡片（[MessageContentType.forward]=340），
+  /// 与 lucky-client 的 `FORWARD` + `{title, records}` 跨端对齐。
+  Future<void> forwardMergedMessages(
+    List<IMessage> srcs,
+    Chats target, {
+    String? title,
+  }) async {
+    if (srcs.isEmpty) return;
+    // 选中的消息来自同一会话，按会话内权威顺序（sequence）正序，保证卡片里的记录不错位
+    final ordered = List<IMessage>.from(srcs)..sort(MessageOrdering.ascending);
+    final records = ordered
+        .map((m) => ForwardRecord(
+              fromId: m.fromId,
+              name: m.extra?['name']?.toString(),
+              messageContentType: m.messageContentType,
+              messageBody: m.messageBody?.toJson() ?? const {},
+              messageTime: m.messageTime,
+            ))
+        .toList();
+    final body = ForwardMessageBody(
+      title: title ?? 'chat.chat_history'.tr,
+      records: records,
+    );
+    await _sendMessage(
+      body: body,
+      contentType: MessageContentType.forward.code,
+      chatOverride: target,
+    );
+  }
+
+  /// 触发离线消息补发（注册成功 / 重连后调用）
+  Future<void> replayOfflineMessages() async {
+    if (userId.isEmpty) return;
+    final res = await apiService.replayOfflineMessages();
+    if (!res.isSuccess) {
+      Get.log('⚠️ 离线消息补发失败: ${res.message}');
+    }
+  }
+
+  /// 确认收到的消息（离线补发的消息必须 ACK，否则服务端 outbox 不清理、每次重连重复投递）。
+  ///
+  /// 只 ACK 别人发给我的消息；按 messageId 去重，避免实时+补发的同一条消息重复确认。
+  /// ACK 本身幂等，失败静默即可——下次补发还会再触发。
+  void acknowledgeIfNeeded(IMessage message, String selfId) {
+    if (selfId.isEmpty) return;
+
+    final messageId = message.messageId;
+    if (messageId.isEmpty) return;
+    if (MessageNormalizer.isFromUser(message, selfId)) return;
+
+    if (!_ackedMessageIds.add(messageId)) return;
+    if (_ackedMessageIds.length > _maxTrackedAcks) {
+      _ackedMessageIds.remove(_ackedMessageIds.first);
+    }
+
+    apiService.acknowledgeMessage(messageId).then((res) {
+      if (!res.isSuccess) {
+        // 确认失败不回滚去重集合：服务端会在下次补发时重投，届时消息已在本地去重
+        Get.log('⚠️ 消息确认失败: messageId=$messageId, ${res.message}');
+      }
+    }).catchError((Object e) {
+      Get.log('⚠️ 消息确认异常: messageId=$messageId, $e');
+    });
   }
 
   /// 从服务器同步消息：离线补发 + 按会话增量拉取历史
@@ -259,9 +687,7 @@ class ChatMessageController extends ChatBaseController {
         return;
       }
 
-      final replayRes = await apiService.replayOfflineMessages({
-        'userId': userId.value,
-      });
+      final replayRes = await apiService.replayOfflineMessages();
       if (!replayRes.isSuccess) {
         Get.log('⚠️ 离线消息补发: ${replayRes.message}');
         if (replayRes.isConnectionFailure) {
@@ -289,10 +715,24 @@ class ChatMessageController extends ChatBaseController {
   Future<void> addMessageToList(IMessage dto, Chats chat) async {
     try {
       await _persistMessage(dto);
+      // 必须先落库、后推游标：反过来则崩在中间会留下一个永远补不回的空洞。
+      await _advanceCursorIfContiguous(dto, chat);
     } catch (err) {
       Get.log('❌ 消息持久化失败: $err');
     }
     _mergeIntoOpenList(dto, chat);
+  }
+
+  /// 实时消息与游标**严格相邻**时推进游标（`游标 + 1 == sequence`）。
+  ///
+  /// 没有这一步，游标就只能靠历史拉取推进，长时间在线会让它严重滞后，每次重连都从头重拉一大段。
+  /// 相邻是「本地持有连续前缀」的证明，可以安全推进；不相邻就不动，交给历史拉取补齐——
+  /// 不推进的代价只是下次多拉几条（upsert 幂等），错误推进的代价是永久丢消息，两者不对称。
+  ///
+  /// 本端乐观消息 sequence=0（还没发号），不参与推进。
+  Future<void> _advanceCursorIfContiguous(IMessage dto, Chats chat) async {
+    if (dto.sequence <= 0 || chat.chatId.isEmpty) return;
+    await db.chatsDao.advanceSyncedUpToIfContiguous(chat.chatId, dto.sequence);
   }
 
   /// WS 1006 / 远程撤回
@@ -300,9 +740,7 @@ class ChatMessageController extends ChatBaseController {
     if (recalledMessageId.isEmpty) return;
 
     await _deleteRecalledById(recalledMessageId);
-
     messageList.removeWhere((m) => m.messageId == recalledMessageId);
-    messageList.refresh();
   }
 
   /// 发送成功时保证当前打开会话立即展示（ingest 可能因路由字段缺失而跳过）
@@ -318,7 +756,6 @@ class ChatMessageController extends ChatBaseController {
     if (index == -1) return;
 
     messageList[index] = message;
-    messageList.refresh();
 
     try {
       await _persistMessage(message);
@@ -327,29 +764,39 @@ class ChatMessageController extends ChatBaseController {
     }
   }
 
-  void previewImage(String currentUrl) {
-    if (currentUrl.isEmpty) return;
+  /// 打开图片预览。
+  ///
+  /// 按 **messageId** 定位当前项而不是按 URL——同一张图发送多次时 URL 会重复，
+  /// 按 URL 找会跳到最早的那一张。Hero tag 也一并透传，与气泡侧同源（[IMessage.imageHeroTag]）。
+  void previewImage(IMessage current) {
+    final images = <String>[];
+    final heroTags = <String>[];
+    var initialIndex = -1;
 
-    final imageMessages = messageList
-        .where((m) => m.messageContentType == MessageContentType.image.code)
-        .toList();
+    // messageList 是倒序（最新在前），预览按时间正序展示
+    for (final message in messageList.reversed) {
+      if (message.messageContentType != MessageContentType.image.code) continue;
 
-    final imageUrls = imageMessages.reversed
-        .map((m) => ImageMessageBody.fromMessageBody(m.messageBody)?.path ?? '')
-        .where((url) => url.isNotEmpty)
-        .toList();
+      final url = ImageMessageBody.fromMessageBody(message.messageBody)?.path;
+      if (url == null || url.isEmpty) continue;
 
-    final initialIndex = imageUrls.indexOf(currentUrl);
-
-    if (initialIndex != -1) {
-      Get.toNamed(
-        '${Routes.HOME}${Routes.PHOTO_PREVIEW}',
-        arguments: {
-          'images': imageUrls,
-          'index': initialIndex,
-        },
-      );
+      if (message.messageId == current.messageId) {
+        initialIndex = images.length;
+      }
+      images.add(url);
+      heroTags.add(message.imageHeroTag);
     }
+
+    if (initialIndex == -1) return;
+
+    Get.toNamed(
+      '${Routes.HOME}${Routes.PHOTO_PREVIEW}',
+      arguments: {
+        'images': images,
+        'heroTags': heroTags,
+        'index': initialIndex,
+      },
+    );
   }
 
   static const _historySyncLimit = 100;
@@ -367,13 +814,18 @@ class ChatMessageController extends ChatBaseController {
       return;
     }
 
-    var minSequence = await _getLocalMaxSequence(chat);
+    // 游标语义是「已完整同步到哪」，不是「见过的最大 sequence」——实时消息先落库不会顶高它，
+    // 所以这里可以放心走增量，不需要「首轮全量」之类的规避手段（见 [Chats.syncedUpTo]）。
+    // lucky-client 侧同口径（Rust `message_sync_cursor` 表）。
+    var minSequence = chat.syncedUpTo;
     var syncedForOpenChat = false;
 
     while (true) {
+      // userId 是后端 MessageHistoryQueryDto 的必填字段，用于校验请求者确为会话参与者（防 IDOR）
       final request = {
         'chatType': ApiResponse.toHistoryChatType(chat.chatType),
         'sessionId': parsedSessionId,
+        'userId': userId.value,
         'minSequence': minSequence,
         'limit': _historySyncLimit,
       };
@@ -413,14 +865,22 @@ class ChatMessageController extends ChatBaseController {
         syncedForOpenChat = true;
       }
 
-      if (messages.length < _historySyncLimit) break;
-
-      minSequence = messages
+      // 本页消息已全部落库，游标才能推进——顺序不能反：先推游标后落库，中途崩溃就留下永久空洞。
+      // 逐页落盘而不是等整轮结束：后续页失败/断网时，已证明完整的区间不必重来。
+      final pageMax = messages
           .map((m) => m.sequence)
           .fold<int>(minSequence, (prev, seq) => seq > prev ? seq : prev);
+      if (pageMax > minSequence) {
+        minSequence = pageMax;
+        await db.chatsDao.advanceSyncedUpTo(chat.chatId, minSequence);
+        chat.syncedUpTo = minSequence;
+      }
+
+      if (messages.length < _historySyncLimit) break;
     }
 
-    if (syncedForOpenChat && _currentPage <= 1) {
+    // 只在用户还停在最新一屏时才刷新列表；已经向上翻过历史就别把他拽回底部
+    if (syncedForOpenChat && messageList.length <= pageSize) {
       await loadMessages(chat, loadMore: false);
     }
   }
@@ -442,21 +902,11 @@ class ChatMessageController extends ChatBaseController {
     );
   }
 
-  Future<int> _getLocalMaxSequence(Chats chat) async {
-    if (chat.chatType == MessageType.singleMessage.code) {
-      return db.singleMessageDao.getMaxSequence(
-        chat.ownerId,
-        chat.toId,
-      );
-    }
-
-    return db.groupMessageDao.getMaxSequence(
-      userId.value,
-      chat.toId,
-    );
-  }
-
   Chats? Function()? getCurrentChat;
+
+  /// 按对端 ID 查会话（重发时消息可能来自已关闭的会话）
+  Future<Chats?> Function(String targetId, int chatType)? findChatByTargetId;
+
   Future<void> Function(
     IMessage message, {
     Chats? chatHint,
@@ -476,26 +926,27 @@ class ChatMessageController extends ChatBaseController {
       return;
     }
 
-    if (message.isSingleMessage) {
-      await db.singleMessageDao.upsertMessage(
-        IMessage.toSingleMessage(message, userId.value),
-      );
-    } else if (message.isGroupMessage) {
-      await db.groupMessageDao.upsertMessage(
-        IMessage.toGroupMessage(message, userId.value),
-      );
-    }
+    // 一律走 MessageStore：它保证基表与全文索引同进同退（别改回直接调 DAO）
+    await MessageStore.put(db, message, userId.value);
   }
 
   Future<void> _deleteMessageFromDb(IMessage message) async {
-    final messageId = message.messageId;
-    if (messageId.isEmpty) return;
+    await _deleteMessageById(message.messageId, message.messageType);
+  }
 
-    if (message.isSingleMessage) {
-      await db.singleMessageDao.deleteByMessageId(messageId);
-    } else if (message.isGroupMessage) {
-      await db.groupMessageDao.deleteByMessageId(messageId);
-    }
+  Future<void> _deleteMessageById(String messageId, int messageType) async {
+    await MessageStore.deleteById(db, messageId, messageType);
+  }
+
+  /// 冷启动兜底：把上次进程被杀时残留的「发送中」放回排队。
+  ///
+  /// 那些消息的 HTTP 请求随进程一起没了，永远不会再有结果——不处理的话它们会永远
+  /// 转着圈。归到「排队中」而不是「失败」：它们跟服务端拒绝没有关系，
+  /// 应该在下次有网时自动重试，而不是让用户一条条点重发。
+  Future<void> requeueStaleSending() async {
+    if (userId.isEmpty) return;
+    await db.singleMessageDao.requeueStaleSending(userId.value);
+    await db.groupMessageDao.requeueStaleSending(userId.value);
   }
 
   Future<void> _deleteRecalledMessage(IMessage recallMessage) async {
@@ -504,10 +955,17 @@ class ChatMessageController extends ChatBaseController {
     await _deleteRecalledById(recalledId);
   }
 
+  /// 撤回：把被撤回的那条从本地抹掉（撤回信令只带 messageId、不带会话类型）。
   Future<void> _deleteRecalledById(String recalledId) async {
-    await db.singleMessageDao.deleteByMessageId(recalledId);
-    await db.groupMessageDao.deleteByMessageId(recalledId);
+    await MessageStore.deleteByIdUnknownType(db, recalledId);
   }
+
+  /// 内存中保留的最大消息数。
+  ///
+  /// 列表按时间倒序（最新在前），超出的是最旧的一批——它们已经落库，向上滚动时会重新分页读回来。
+  /// 不设上限的话，长会话里 [messageList] 会无限增长：每条新消息的去重与定位都是 O(n) 扫描，
+  /// 越聊越卡，内存也一直涨。
+  static const int _maxInMemoryMessages = 300;
 
   /// 将消息合并进当前打开会话的 [messageList]（同控制器内更新，保证 Obx 刷新）
   void _mergeIntoOpenList(IMessage message, Chats chat) {
@@ -518,7 +976,6 @@ class ChatMessageController extends ChatBaseController {
       final recalledId = MessageNormalizer.recalledMessageId(message);
       if (recalledId != null && recalledId.isNotEmpty) {
         messageList.removeWhere((m) => m.messageId == recalledId);
-        messageList.refresh();
       }
       return;
     }
@@ -528,19 +985,46 @@ class ChatMessageController extends ChatBaseController {
       return;
     }
 
-    final messageTime = message.messageTime;
-    if (messageList.isEmpty || messageTime >= messageList.first.messageTime) {
+    // 自己发的消息可能同时经「HTTP 回包」和「WS 广播（多端同步）」两条路回来：
+    // 本地 pending 用 tempId，回来的带正式 messageId——只按 messageId 去重对不上，会重复。
+    // 用服务端回显的 messageTempId 对齐本地 pending（其 messageTempId / messageId 都是 tempId），
+    // 命中则就地替换成正式消息，不新增。别人的消息带的是对方 tempId，匹配不到本地 pending，不受影响。
+    final tempId = message.messageTempId;
+    if (tempId != null && tempId.isNotEmpty) {
+      final pendingIdx = messageList.indexWhere(
+        (m) => m.messageTempId == tempId || m.messageId == tempId,
+      );
+      if (pendingIdx != -1) {
+        final old = messageList[pendingIdx];
+        messageList[pendingIdx] = message;
+        // 旧行若还是 tempId 主键、新行是正式 messageId，清掉库里的 tempId 行，
+        // 避免重进会话时 DB 里同时读到临时行 + 正式行（fire-and-forget，不阻塞渲染）。
+        if (old.messageId.isNotEmpty && old.messageId != message.messageId) {
+          unawaited(_deleteMessageById(old.messageId, old.messageType));
+        }
+        return;
+      }
+    }
+
+    // 按 [MessageOrdering] 定位（队首为最新）。绝大多数消息都是最新的，先试队首，不用扫全表。
+    if (messageList.isEmpty ||
+        MessageOrdering.descending(message, messageList.first) <= 0) {
       messageList.insert(0, message);
     } else {
       var insertAt = messageList.length;
       for (var i = 0; i < messageList.length; i++) {
-        if (messageTime >= messageList[i].messageTime) {
+        if (MessageOrdering.descending(message, messageList[i]) <= 0) {
           insertAt = i;
           break;
         }
       }
       messageList.insert(insertAt, message);
     }
-    messageList.refresh();
+
+    // 裁掉尾部（最旧）的溢出部分。用 removeRange 一次性删完，
+    // 逐个 removeLast 会触发 N 次 Rx 通知。
+    if (messageList.length > _maxInMemoryMessages) {
+      messageList.removeRange(_maxInMemoryMessages, messageList.length);
+    }
   }
 }

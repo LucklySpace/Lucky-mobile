@@ -4,14 +4,20 @@
 
 // ==================== 消息类型枚举 ====================
 
-/// 消息类型枚举
-/// 对应后端 com.xy.lucky.core.enums.IMessageType
+/// IM 协议的**信令 / 信封码**，驱动 WebSocket 顶层路由分发。
+///
+/// 逐码镜像后端 `com.xy.lucky.core.enums.IMessageType`——码值即线缆契约，两侧必须一致，
+/// 任何一侧增删都要同步另一侧。边界（与后端注释同源）：
+/// - 消息体的**内容类型**见 [MessageContentType]（text/image/群操作 400-421/消息操作 450-459…）。
+/// - **音视频通话子信令**（发起/接听/挂断…）见 [CallType]，走 [videoMessage] 信封内的 `body.type`，
+///   不占独立信令码。
+/// - 好友、文件、表情反应等经 HTTP + 业务通知 [businessNotification] / [messageOperation] 承载。
 enum MessageType {
-  // 协议/响应
+  // 系统 / 协议
   error(-1, '协议错误/非法数据包'),
   success(0, '成功响应'),
 
-  // 认证相关 (100-199)
+  // 认证 (100-199)
   login(100, '登录'),
   logout(101, '退出登录'),
   loginExpired(102, '登录过期'),
@@ -21,75 +27,34 @@ enum MessageType {
   notLogin(106, '未登录'),
   loginFailedTooManyTimes(107, '登录失败次数过多'),
 
-  // 连接/会话 (200-299)
+  // 连接 / 会话 (200-299)
   register(200, '用户注册'),
   connect(201, '建立连接'),
   disconnect(202, '断开连接'),
-  duplicateLogin(203, '异地登录'),
-  presenceUpdate(204, '在线状态更新'),
-  lastSeenUpdate(205, '最后在线时间更新'),
-  heartBeat(206, '心跳'),
-  heartBeatSuccess(207, '心跳响应'),
+  heartBeatPing(206, '心跳'),
+  heartBeatPong(207, '心跳响应'),
   heartBeatFailed(208, '心跳失败'),
   registerSuccess(209, '注册成功'),
   registerFailed(210, '注册失败'),
+  readCursorUpdated(211, '已读游标更新'),
 
-  // 消息操作 (300-399)
+  // 上行确认 (300-399)
   ack(300, '确认'),
   ackResp(301, '确认响应'),
-  chat(302, '聊天'),
-  chatResp(303, '聊天响应'),
+  sendFailed(304, '上行发送失败'),
 
-  // 表情反应 (400-499)
-  reactionAdd(400, '添加表情反应'),
-  reactionRemove(401, '移除表情反应'),
-
-  // 实体类型 (500-599)
-  user(500, '普通用户'),
-  robot(501, '机器人'),
-  publicAccount(502, '公众号'),
-  customerService(503, '客服'),
-
-  // 好友/社交 (550-599)
-  addFriend(550, '添加好友'),
-  removeFriend(551, '删除好友'),
-  blockUser(552, '拉黑用户'),
-  unblockUser(553, '解除拉黑'),
-  friendRequest(554, '好友请求'),
-
-  // 文件操作 (600-699)
-  uploadFile(600, '文件上传'),
-  downloadFile(601, '文件下载'),
-  shareFile(602, '文件分享'),
-  chunkUpload(603, '分片上传'),
-  chunkComplete(604, '分片合并完成'),
-
-  // RTC 通话 (700-799)
-  rtcStartAudioCall(700, '发起语音通话'),
-  rtcStartVideoCall(701, '发起视频通话'),
-  rtcAccept(702, '接受通话'),
-  rtcReject(703, '拒绝通话'),
-  rtcCancel(704, '取消通话'),
-  rtcFailed(705, '通话失败'),
-  rtcHangup(706, '挂断通话'),
-  rtcCandidate(707, '同步 Candidate'),
-  rtcOffline(708, '对方离线'),
-
-  // 通知/审计 (900-999)
+  // 通知 (900-999)
   systemNotification(900, '系统通知'),
-  moderationAction(901, '平台管理操作'),
-  auditLog(902, '审计日志记录'),
+  businessNotification(903, '业务通知'),
 
-  // 消息类型 (1000+)
-  singleMessage(1000, '私聊消息'),
+  // 消息信封 (1000+)
+  singleMessage(1000, '单聊消息'),
   groupMessage(1001, '群聊消息'),
-  videoMessage(1002, '视频消息'),
-  systemMessage(1003, '系统消息'),
-  broadcastMessage(1004, '广播消息'),
+  videoMessage(1002, '音视频通话信令'),
   groupOperation(1005, '群组操作（通用）'),
-  messageOperation(1006, '消息操作 (通用)'),
+  messageOperation(1006, '消息操作（通用）'),
 
-  // 未知
+  // 保底
   unknown(9999, '未知指令');
 
   final int code;
@@ -109,13 +74,70 @@ enum MessageType {
   bool get isAuthRelated => code >= 100 && code <= 107;
 
   /// 是否为连接/会话相关类型
-  bool get isConnectionRelated => code >= 200 && code <= 210;
+  bool get isConnectionRelated => code >= 200 && code <= 211;
 
-  /// 是否为 RTC 通话类型
-  bool get isRtcType => code >= 700 && code <= 708;
-
-  /// 是否为消息类型
+  /// 是否为消息信封类型
   bool get isMessageType => code >= 1000 && code <= 1006;
+}
+
+// ==================== 音视频通话子信令 ====================
+
+/// 音视频通话（RTC/WebRTC）子信令。
+///
+/// 通话链路统一走 [MessageType.videoMessage]（1002）信封投递，具体动作由消息体的 `type` 字段区分——
+/// 即本枚举。它是「消息体子类型」而非顶层信令码，故与 [MessageType] 分离，对齐后端 IMessageType
+/// 的边界声明与 lucky-client 的 CallType.ts。码值 700-708 与历史一致。
+enum CallType {
+  rtcStartAudioCall(700, '发起语音通话'),
+  rtcStartVideoCall(701, '发起视频通话'),
+  rtcAccept(702, '接受通话'),
+  rtcReject(703, '拒绝通话'),
+  rtcCancel(704, '取消通话'),
+  rtcFailed(705, '通话失败'),
+  rtcHangup(706, '挂断通话'),
+  rtcCandidate(707, '同步 Candidate'),
+  rtcOffline(708, '对方离线'),
+
+  unknown(-1, '未知通话信令');
+
+  final int code;
+  final String description;
+
+  const CallType(this.code, this.description);
+
+  /// 通过 code 获取 CallType
+  static CallType fromCode(int? code) {
+    if (code == null) return CallType.unknown;
+    return CallType.values.firstWhere(
+      (type) => type.code == code,
+      orElse: () => CallType.unknown,
+    );
+  }
+}
+
+/// 通话媒体类型，对应后端 `com.xy.lucky.core.enums.IMCallMediaType`
+enum CallMediaType {
+  video(1, '视频通话'),
+  voice(2, '语音通话');
+
+  final int code;
+  final String description;
+
+  const CallMediaType(this.code, this.description);
+}
+
+/// 通话结果，对应后端 `com.xy.lucky.core.enums.IMCallResult`
+enum CallResult {
+  completed(0, '已接通并正常结束'),
+  canceled(1, '主叫在对方接听前取消'),
+  rejected(2, '被叫拒绝'),
+  noAnswer(3, '无人接听/超时'),
+  failed(4, '异常结束（断线等）');
+
+  final int code;
+  final String description;
+
+  const CallResult(this.code, this.description);
 }
 
 // ==================== 消息内容类型枚举 ====================
@@ -179,15 +201,17 @@ enum MessageContentType {
   editMessage(451, '编辑消息'),
   deleteMessage(452, '删除消息'),
   recallMessage(453, '撤回消息'),
-  replyMessage(454, '回复消息'),
-  forwardMessage(455, '转发消息'),
   markRead(456, '已读回执'),
   typing(457, '正在输入'),
-  messageQuote(458, '引用消息'),
   mergeMessage(459, '合并消息'),
 
-  // ========== 其它 / 保留 ==========
+  // ========== 混合（500）==========
   complex(500, '混合消息（多类型组合）'),
+
+  // ========== 通话记录（600）==========
+  callRecord(600, '通话记录'),
+
+  // ========== 保底 ==========
   unknown(999, '未知类型（保底）'),
   ;
 

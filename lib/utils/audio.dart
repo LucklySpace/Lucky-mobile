@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 
 /// 音频播放器工具类
 class AudioPlayerUtil {
@@ -73,7 +74,7 @@ class AudioPlayerUtil {
     // 如果上次播放时间存在且距离现在不足1秒，则不播放
     if (_lastPlayTime != null &&
         now.difference(_lastPlayTime!).inMilliseconds < 1000) {
-      print('播放频率过高，已跳过此次播放');
+      debugPrint('播放频率过高，已跳过此次播放');
       return;
     }
 
@@ -83,9 +84,9 @@ class AudioPlayerUtil {
     try {
       // 播放音频
       await _audioPlayer.play(AssetSource(assetPath));
-      print('音频播放成功：$assetPath');
+      debugPrint('音频播放成功：$assetPath');
     } catch (e) {
-      print('音频播放失败：$e');
+      debugPrint('音频播放失败：$e');
     }
   }
 
@@ -96,7 +97,7 @@ class AudioPlayerUtil {
   Future<void> playLoop(String assetPath,
       {int? duration, bool useMediaVolume = true}) async {
     if (_isLooping) {
-      print('音频已在循环播放中');
+      debugPrint('音频已在循环播放中');
       return;
     }
 
@@ -109,16 +110,14 @@ class AudioPlayerUtil {
       // 播放音频
       await _audioPlayer.play(AssetSource(assetPath));
       _isLooping = true;
-      print('开始循环播放音频：$assetPath');
+      debugPrint('开始循环播放音频：$assetPath');
 
       // 如果指定了循环时长，则在指定时间后停止播放
       if (duration != null) {
-        Future.delayed(Duration(milliseconds: duration), () {
-          stopLoop();
-        });
+        Future.delayed(Duration(milliseconds: duration), stopLoop);
       }
     } catch (e) {
-      print('循环播放音频失败：$e');
+      debugPrint('循环播放音频失败：$e');
     }
   }
 
@@ -127,9 +126,9 @@ class AudioPlayerUtil {
     if (_isLooping) {
       await _audioPlayer.stop();
       _isLooping = false;
-      print('已停止循环播放');
+      debugPrint('已停止循环播放');
     } else {
-      print('当前没有音频在循环播放');
+      debugPrint('当前没有音频在循环播放');
     }
   }
 }

@@ -36,12 +36,45 @@
 	<string>需要访问麦克风进行视频通话</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>需要访问相册选择图片</string>
+	<!-- image_cropper / 保存图片到相册需要「写入」权限，与只读的 NSPhotoLibraryUsageDescription 是两个 key -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>需要保存图片到相册</string>
+	<!-- iOS 14+：连接局域网内的开发服务器（真机调试连电脑 IP）必须声明，否则连接被静默拒绝 -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>需要访问本地网络以连接开发服务器</string>
 	<key>NSUserNotificationAlertBody</key>
 	<string>我们希望能够在您允许的情况下发送通知。</string>
 	<key>NSUserNotificationAlertIdentifier</key>
 	<string>我们需要您的许可来发送通知</string>
 	<key>NSUserNotificationAlertTitle</key>
 	<string>请求通知权限</string>
+	<!--
+		App Transport Security：iOS 默认禁止明文 HTTP/WS。
+		dev 环境下 API（http://host:9191）与长连接（ws://host:19000、ws://host:9191/live）都是明文，
+		不加例外的话 iOS 上所有请求会被系统直接掐断——表现为「无任何网络错误日志的全线失败」。
+		生产环境 AppConfig 会自动切到 https/wss，届时应收紧本项（或按域名白名单）。
+	-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<!--
+		后台模式：
+		- audio：通话切后台时保持音频链路（否则退到后台即断音）
+		- voip：LiveKit/WebRTC 的 PeerConnection 在后台保持存活
+		- remote-notification：后台收推送
+		- fetch：后台同步（workmanager）
+	-->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>voip</string>
+		<string>remote-notification</string>
+		<string>fetch</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

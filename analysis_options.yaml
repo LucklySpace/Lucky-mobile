@@ -6,7 +6,6 @@ linter:
     prefer_const_declarations: true
     prefer_const_literals_to_create_immutables: true
     avoid_print: true
-    unnecessary_import: true
     unnecessary_lambdas: true
     prefer_single_quotes: true
 

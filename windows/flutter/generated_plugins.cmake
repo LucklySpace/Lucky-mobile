@@ -4,12 +4,16 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
+  connectivity_plus
   fast_rsa
   file_selector_windows
+  firebase_core
   flutter_secure_storage_windows
   flutter_timezone
   flutter_webrtc
+  livekit_client
   permission_handler_windows
+  record_windows
   share_plus
   url_launcher_windows
 )

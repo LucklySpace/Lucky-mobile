@@ -1,3 +1,4 @@
+// ignore_for_file: file_names — locale 文件名遵循 en_US 大小写约定
 /// English (US) Translation
 const Map<String, String> enUS = {
   // ==================== Common ====================
@@ -41,6 +42,7 @@ const Map<String, String> enUS = {
   'error.not_found': 'Resource not found',
   'error.bad_request': 'Bad request parameters',
   'error.token_expired': 'Token expired, please login again',
+  'error.load_failed': 'Load failed: @error',
 
   // ==================== Login Related ====================
   'login': 'Login',
@@ -67,6 +69,10 @@ const Map<String, String> enUS = {
   'login.invalid_phone': 'Invalid phone number format',
   'login.invalid_password': 'Password must be 6-20 characters',
   'login.invalid_verify_code': 'Invalid verification code',
+  'login.welcome': 'Welcome to Lucky',
+  'login.resend_countdown': 'Resend in @count s',
+  'login.no_account': "Don't have an account?",
+  'login.have_account': 'Already have an account?',
 
   // ==================== Bottom Navigation ====================
   'nav.home': 'Chats',
@@ -173,9 +179,14 @@ const Map<String, String> enUS = {
   'search.searching': 'Searching...',
   'search.messages': 'Messages',
   'search.chat_records': 'Search chat records',
-  'search.related_records': ' related chat records',
+  // {count} is substituted by the caller. Only used for multi-hit results;
+  // a single hit shows the message preview with the keyword highlighted instead.
+  'search.related_records': '{count} related chat records',
+  'search.nickname': 'Nickname',
   'search.contacts': 'Contacts',
   'search.groups': 'Groups',
+  'search.single_chats': 'Direct chats',
+  'search.group_chats': 'Group chats',
 
   // ==================== Settings ====================
   'settings.title': 'Settings',
@@ -308,6 +319,7 @@ const Map<String, String> enUS = {
   'group.input_name': 'Enter group name',
   'group.select_friends': 'Select Friends',
   'group.name_label': 'Group Name',
+  'group.avatar': 'Group Avatar',
   'group.announcement': 'Announcement',
   'group.no_announcement': 'No announcement',
   'group.introduction': 'Introduction',
@@ -366,6 +378,20 @@ const Map<String, String> enUS = {
   'friend.send_request': 'Send Friend Request',
   'friend.approve_request': 'Approve Friend Request',
   'friend.set_remark': 'Set Remark',
+  'friend.settings_title': 'Settings',
+  'friend.edit_remark': 'Edit Remark',
+  'friend.delete_contact': 'Delete Contact',
+  'friend.block': 'Block',
+  'friend.blocked': 'Blocked',
+  'friend.unblocked': 'Unblocked',
+  'friend.block_confirm':
+      'Once blocked, you will no longer receive their messages and they will not appear in your contacts.',
+  'friend.block_failed': 'Operation failed: @error',
+  'friend.blacklist': 'Blacklist',
+  'friend.blacklist_empty': 'No blocked users',
+  'friend.unblock': 'Unblock',
+  'friend.block_hint':
+      'Once blocked, you can unblock them in Settings › Account & Security › Blacklist.',
   'friend.verify_message': 'Verification Message',
   'friend.remark_optional': 'Remark (Optional)',
   'friend.remark_name': 'Remark Name',
@@ -386,6 +412,11 @@ const Map<String, String> enUS = {
   'friend.cannot_open_chat': 'Cannot open chat',
   'friend.cannot_call': 'Cannot make call',
   'friend.id_empty': 'Friend ID is empty',
+  'friend.search': 'Search friends',
+  'friend.request_id_invalid': 'Invalid request ID',
+  'friend.fetch_failed': 'Failed to get friend info: @error',
+  'friend.add_failed': 'Failed to add friend: @error',
+  'friend.delete_failed': 'Delete failed: @error',
 
   // ==================== Add Friend ====================
   'add_friend.title': 'Add Friend',
@@ -494,6 +525,10 @@ const Map<String, String> enUS = {
   'about.license': 'Open Source Licenses',
   'about.license_title': 'Open Source Licenses',
   'about.copyright': '© %s %s\nAll Rights Reserved',
+  'about.terms': 'Terms of Service',
+  'about.privacy': 'Privacy Policy',
+  'about.license_intro': 'Open-source libraries used:',
+  'about.license_thanks': 'Thanks to all open-source contributors!',
 
   // ==================== User Profile ====================
   'user_profile.title': 'Profile',
@@ -515,6 +550,7 @@ const Map<String, String> enUS = {
   'user_profile.name_required': 'Name is required',
   'user_profile.take_photo': 'Take Photo',
   'user_profile.from_album': 'Choose from Album',
+  'user_profile.not_set': 'Not set',
 
   // ==================== QR Code ====================
   'qr_code.title': 'My QR Code',
@@ -528,6 +564,39 @@ const Map<String, String> enUS = {
   'chat.add_friend_group': 'Add Friend/Group',
   'chat.more_actions': 'More Actions',
 
+  // ==================== Typing / Multi-select / Forward ====================
+  'chat.typing': 'typing…',
+  'chat.multi_select': 'Select',
+  'chat.select_messages': 'Select messages',
+  'chat.selected_count': '@count selected',
+  'chat.forward_to': 'Forward to',
+  'chat.forwarded': 'Forwarded',
+  'chat.no_conversations': 'No conversations',
+  'chat.send_with_count': 'Send(@count)',
+  'chat.delete_message': 'Delete messages',
+  'chat.delete_selected_confirm': 'Delete @count selected message(s)? This only removes them on this device.',
+  'chat.copied': 'Copied to clipboard',
+
+  // ==================== Input: attachments / mention ====================
+  'chat.keyboard': 'Keyboard',
+  'chat.emoji': 'Emoji',
+  'chat.voice': 'Voice',
+  'chat.voice_input': 'Voice input',
+  'chat.photo': 'Photo',
+  'chat.shoot': 'Camera',
+  'chat.video': 'Video',
+  'chat.file': 'File',
+  'chat.red_packet': 'Red packet',
+  'chat.transfer': 'Transfer',
+  'chat.mention_all': 'All',
+  'chat.select_mention': 'Select someone to mention',
+  'chat.no_mentionable': 'No members to mention',
+  'chat.already_mentioned': 'This user is already mentioned',
+  'chat.forward_each': 'Forward one by one',
+  'chat.forward_merge': 'Forward merged',
+  'chat.chat_history': 'Chat History',
+  'chat.forward_card_count': '@count messages',
+
   // ==================== Wallet Extra ====================
   'wallet.my_wallet': 'My Wallet',
   'wallet.total_assets': 'Total Assets',
@@ -540,6 +609,44 @@ const Map<String, String> enUS = {
   'wallet.bills': 'Bills',
   'wallet.address_copied': 'Address copied',
 
+  // ==================== Wallet: transfer / pay / receive / tx detail ====================
+  'wallet.pay': 'Pay',
+  'wallet.recv_address': 'Recipient address',
+  'wallet.payee_address': 'Payee address',
+  'wallet.input_wallet_address': 'Enter wallet address',
+  'wallet.input_payee_address': 'Enter payee address',
+  'wallet.invalid_address_40': 'Please enter a valid 40-character address',
+  'wallet.transfer_amount': 'Transfer amount',
+  'wallet.pay_amount': 'Payment amount',
+  'wallet.amount_invalid': 'Invalid amount',
+  'wallet.est_fee': 'Estimated fee: @fee COIN',
+  'wallet.available_balance': 'Available balance',
+  'wallet.scan_to_pay': 'Scan to pay me',
+  'wallet.receive_amount': 'Amount: ',
+  'wallet.set_amount': 'Set amount',
+  'wallet.clear_amount': 'Clear amount',
+  'wallet.save_qr': 'Save QR code',
+  'wallet.save_developing': 'Saving is under development',
+  'wallet.set_receive_amount': 'Set receive amount',
+  'wallet.op_success': 'Success',
+  'wallet.op_failed': 'Failed',
+  'wallet.unknown_error': 'Unknown error',
+  'wallet.receiver_label': 'Recipient:',
+  'wallet.tx_id_label': 'Transaction ID:',
+  'wallet.tx_detail': 'Transaction details',
+  'wallet.tx_time': 'Time',
+  'wallet.tx_type': 'Type',
+  'wallet.tx_id': 'Transaction ID',
+  'wallet.sender': 'Sender',
+  'wallet.payee': 'Payee',
+  'wallet.block_hash': 'Block hash',
+  'wallet.confirm_receive': 'Confirm receipt',
+  'wallet.confirm_receive_msg': 'Confirm this incoming payment?',
+  'wallet.refund': 'Refund transfer',
+  'wallet.refund_msg':
+      'Refund this transfer? This action cannot be undone.',
+  'wallet.confirm_refund': 'Confirm refund',
+
   // ==================== Scan ====================
   'scan.unrecognized': 'Unrecognized QR code',
 
@@ -548,6 +655,143 @@ const Map<String, String> enUS = {
   'common.developing': 'Coming soon',
   'common.complete': 'Done',
   'common.not_set': 'Not set',
+  'common.tap_to_edit': 'Tap to edit',
   'common.unknown_user': 'Unknown User',
   'common.load_failed': 'Failed to load: %s',
+
+  // ==================== Audio/Video Call ====================
+  'call.busy': 'You are already in a call',
+  'call.no_network': 'Network unavailable, please try again',
+  'call.no_answer': 'No answer',
+  'call.missed': 'Missed call',
+  'call.ended': 'Call ended',
+  'call.rejected': 'Call declined',
+  'call.canceled': 'Call canceled',
+  'call.peer_offline': 'The other party is offline',
+  'call.connect_timeout': 'Connection timed out',
+  'call.answer_failed': 'Failed to answer, please try again',
+  'call.permission_title': 'Permission',
+  'call.permission_required':
+      'Camera and microphone permissions are required for video calls',
+  'call.media_unavailable': 'Media service unavailable, please try again later',
+  'call.media_connect_failed': 'Failed to connect to media service',
+  'call.media_session_incomplete': 'Incomplete media session',
+  'call.remote_video_failed': 'Failed to connect remote video',
+  'call.local_video_failed': 'Failed to start local video',
+  'call.init_failed': 'Failed to initialize video',
+  'call.starting_camera': 'Starting camera...',
+
+  // ==================== Call record bubble ====================
+  'call.record': 'Call',
+  'call.duration': 'Duration @duration',
+  'call.canceled_self': 'Canceled',
+  'call.canceled_peer': 'Canceled by the other party',
+  'call.rejected_peer': 'Declined by the other party',
+  'call.rejected_self': 'Declined',
+  'call.no_answer_peer': 'No answer',
+  'call.no_answer_self': 'Missed',
+  'call.interrupted': 'Call interrupted',
+
+  // ==================== Group invite bubble ====================
+  'group_invite.incomplete': 'Incomplete invitation',
+  'group_invite.invalid': 'Invalid invitation',
+  'group_invite.apply_join': '@name requests to join',
+  'group_invite.approve_title': 'Join request',
+  'group_invite.invite_title': 'Group invitation',
+  'group_invite.accept': 'Accept',
+  'group_invite.waiting_admin': 'Waiting for admin',
+  'group_invite.waiting_peer': 'Waiting for the other party',
+  'group_invite.approved': 'Join request approved',
+  'group_invite.accepted': 'Invitation accepted',
+  'group_invite.rejected_join': 'Join request declined',
+  'group_invite.rejected_invite': 'Invitation declined',
+
+  // ==================== Message preview (merged forward card, etc.) ====================
+  'msg_preview.message': '[Message]',
+  'msg_preview.image': '[Photo]',
+  'msg_preview.video': '[Video]',
+  'msg_preview.audio': '[Voice]',
+  'msg_preview.sticker': '[Sticker]',
+  'msg_preview.forward': '[Chat history]',
+  'msg_preview.location': '[Location]',
+  'msg_preview.file': '[File]',
+
+  // ==================== Bubble state / file bubble ====================
+  'bubble.queued_offline':
+      'Waiting for network, will send automatically (tap to retry now)',
+  'bubble.send_failed_retry': 'Send failed, tap to resend',
+  'bubble.unknown_file': 'Unknown file',
+  'bubble.invalid_file_url': 'Invalid file URL',
+  'bubble.cannot_open_file': 'Cannot open this file',
+  'bubble.no_content': 'No content',
+
+  // ==================== Avatar crop ====================
+  'crop.title': 'Crop avatar',
+  'crop.src_not_exist': 'Source image does not exist',
+  'crop.invalid_file': 'Invalid cropped file',
+  'crop.failed': 'Crop failed: @error',
+
+  // ==================== Emoji / sticker ====================
+  'emoji.loading': 'Loading emoji...',
+  'emoji.recent': 'Recent',
+  'emoji.no_recent': 'No recently used emoji',
+  'emoji.all': 'All emoji',
+  'sticker.no_favorite': 'No favorite stickers yet',
+  'sticker.pack_empty': 'This sticker pack is empty',
+  'sticker.added_favorite': 'Added to stickers',
+  'sticker.removed_favorite': 'Removed',
+  'sticker.add_failed': 'Failed to add',
+  'sticker.remove_favorite_title': 'Remove sticker',
+  'sticker.remove_favorite_confirm': 'Remove this sticker?',
+  'sticker.section_favorite': 'Added stickers',
+  'sticker.pack_store': 'Sticker store',
+
+  // ==================== Share ====================
+  'share.app_title': 'Share app',
+  'share.scan_download': 'Scan the QR code to download',
+  'share.save_developing': 'Saving is under development',
+  'share.open_browser': 'Open in browser',
+  'share.save_local': 'Save locally',
+  'share.article_title': 'Share article',
+  'share.input_title': 'Enter a title',
+  'share.share': 'Share',
+
+  // ==================== Voice recording ====================
+  'voice.mic_required': 'Microphone permission is required to send voice messages',
+  'voice.too_short': 'Recording too short',
+  'voice.hold_to_talk': 'Hold to talk',
+  'voice.release_cancel': 'Release to cancel',
+  'voice.release_send': 'Release to send  @seconds s',
+
+  // ==================== Network / WebView / captcha ====================
+  'offline.no_network': 'No network. Messages will be sent once reconnected.',
+  'offline.no_server':
+      'Cannot reach the server. Messages will be sent once reconnected.',
+  'webview.load_failed': 'Failed to load page',
+  'webview.tap_retry': 'Tap to retry',
+  'captcha.drag_hint': 'Hold the slider and drag it to the right',
+  'captcha.verifying': 'Verifying…',
+  'dialog.confirm_delete': 'Confirm delete',
+  'contacts.no_selectable': 'No friends available',
+  'call.video_request': 'Video call request',
+  'call.waiting_connect': 'Waiting to connect...',
+
+  // ==================== Scan login authorization ====================
+  'scan_auth.title': 'Login authorization',
+  'scan_auth.confirm_title': 'Confirm authorization',
+  'scan_auth.confirm_msg': 'Authorize login on this device?',
+  'scan_auth.failed': 'Authorization failed, please try again',
+  'scan_auth.confirm_login': 'Confirm login',
+
+  // ==================== WebView menu / 404 / AI / preview ====================
+  'webview.copy_link': 'Copy link',
+  'unknown.title': 'Page not found',
+  'unknown.message': 'Sorry, this page was not found',
+  'unknown.back_home': 'Back to home',
+  'ai.title': 'AI Chat',
+  'ai.greeting': 'Hi! How can I help you?',
+  'ai.input_hint': 'Type your message...',
+  'video.url_empty': 'Video URL is empty',
+  'video.load_failed': 'Failed to load video',
+  'search.empty': 'No results',
 };

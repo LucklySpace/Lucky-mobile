@@ -209,7 +209,7 @@ class ContactController extends BaseController with SessionUserMixin {
 
     isLoadingRequests.value = true;
     final response =
-        await apiService.getRequestFriendList({"userId": userId.value});
+        await apiService.getRequestFriendList({'userId': userId.value});
     handleApiResponse(response, onSuccess: (data) {
       friendRequests.value = data;
       newFriendRequestCount.value =
@@ -295,6 +295,57 @@ class ContactController extends BaseController with SessionUserMixin {
       }
     }, silent: silent);
     return success;
+  }
+
+  // --- 黑名单（单向：拉黑对方无感知） ---
+
+  /// 拉黑。成功后对方会从联系人列表消失（服务端 contacts 已过滤），故刷新一次。
+  Future<bool> blockFriend(String friendId, {String? reason}) async {
+    if (!ensureLoggedIn()) return false;
+    final response = await apiService.blockFriend({
+      'fromId': int.tryParse(userId.value) ?? userId.value,
+      'toId': int.tryParse(friendId) ?? friendId,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+    });
+
+    var success = false;
+    handleApiResponse(response, onSuccess: (_) async {
+      success = true;
+      await fetchContacts();
+      showSuccess('friend.blocked'.tr);
+    });
+    return success;
+  }
+
+  /// 解除拉黑。成功后对方恢复出现在通讯录。
+  Future<bool> unblockFriend(String friendId) async {
+    if (!ensureLoggedIn()) return false;
+    final response = await apiService.unblockFriend({
+      'fromId': int.tryParse(userId.value) ?? userId.value,
+      'toId': int.tryParse(friendId) ?? friendId,
+    });
+
+    var success = false;
+    handleApiResponse(response, onSuccess: (_) async {
+      success = true;
+      await fetchContacts();
+      showSuccess('friend.unblocked'.tr);
+    });
+    return success;
+  }
+
+  /// 拉取黑名单列表。失败返回空列表，由页面展示空态。
+  Future<List<Friend>> fetchBlacklist() async {
+    if (!ensureLoggedIn()) return [];
+    final response = await apiService.getBlacklist({
+      'userId': int.tryParse(userId.value) ?? userId.value,
+    });
+
+    List<Friend> result = [];
+    handleApiResponse(response, onSuccess: (data) async {
+      result = data;
+    });
+    return result;
   }
 
   // --- 搜索功能 ---

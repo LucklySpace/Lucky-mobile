@@ -24,14 +24,12 @@ class _InviteGroupMembersPageState extends State<InviteGroupMembersPage> {
   bool _submitting = false;
 
   late final String _groupId;
-  late final String _groupName;
 
   @override
   void initState() {
     super.initState();
     final args = Get.arguments as Map<String, dynamic>? ?? {};
     _groupId = args['groupId']?.toString() ?? '';
-    _groupName = args['groupName']?.toString() ?? '群聊';
     if (_contactController.contactsList.isEmpty) {
       _contactController.fetchContacts();
     }
@@ -73,18 +71,18 @@ class _InviteGroupMembersPageState extends State<InviteGroupMembersPage> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
         title: Text(
           'group.invite_title'.tr,
-          style: TextStyle(fontSize: AppSizes.font18),
+          style: const TextStyle(fontSize: AppSizes.font18),
         ),
         centerTitle: true,
         actions: [
           TextButton(
             onPressed: _submitting || _selectedIds.isEmpty ? null : _submit,
             child: _submitting
-                ? SizedBox(
+                ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
@@ -107,7 +105,7 @@ class _InviteGroupMembersPageState extends State<InviteGroupMembersPage> {
               ),
             ),
           ),
-          SizedBox(height: AppSizes.spacing8),
+          const SizedBox(height: AppSizes.spacing8),
           Expanded(
             child: Obx(
               () {

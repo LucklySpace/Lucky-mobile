@@ -26,19 +26,19 @@ class GroupsListPage extends GetView<ContactController> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.themed.textPrimary, size: 20),
-          onPressed: () => Get.back(),
+          onPressed: Get.back,
         ),
         actions: [
           IconButton(
             icon: Icon(Iconfont.add, color: AppColors.themed.textPrimary, size: 22),
             onPressed: () => Get.toNamed('${Routes.HOME}${Routes.CREATE_GROUP}'),
           ),
-          SizedBox(width: AppSizes.spacing8),
+          const SizedBox(width: AppSizes.spacing8),
         ],
       ),
       body: Obx(() {
         if (controller.isLoading.value && controller.groupsList.isEmpty) {
-          return Center(
+          return const Center(
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
@@ -52,7 +52,7 @@ class GroupsListPage extends GetView<ContactController> {
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                SizedBox(height: 120),
+                const SizedBox(height: 120),
                 Center(
                   child: Text('group.empty'.tr,
                       style: TextStyle(color: AppColors.themed.textHint)),

@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:floor/floor.dart' show Callback;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
@@ -8,8 +11,10 @@ import 'package:get_storage/get_storage.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'app/database/app_database.dart';
+import 'app/services/message_search_index.dart';
 import 'binding/app_bindings.dart';
 import 'config/app_config.dart';
+import 'utils/twemoji.dart';
 import 'i18n/app_trans.dart';
 import 'app/controller/user_controller.dart';
 import 'routes/app_pages.dart';
@@ -33,6 +38,16 @@ Future<void> main() async {
 Future<String> initApp() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // 边到边显示：Android 15(API 35) 起系统强制 edge-to-edge，不主动适配会出现
+  // 内容被状态栏/导航栏遮挡或留出难看的纯色条。状态栏与导航栏透明后，
+  // 由各页面的 AppBar 按主题自动决定图标明暗（Flutter 已内建）。
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+  ));
+
   await dotenv.load(fileName: '.env');
 
   AppConfig.init();
@@ -46,6 +61,9 @@ Future<String> initApp() async {
   // 初始化GetStorage本地存储
   await GetStorage.init();
 
+  // 读入 Twemoji 资源清单（emoji 图片化，跨端字形一致）。失败也不阻断——会优雅退化成原生 emoji。
+  await Twemoji.init();
+
   // 预读本地登录态，供冷启动初始路由使用
   await UserController.bootstrapFromStorage();
 
@@ -56,13 +74,20 @@ Future<String> initApp() async {
   );
 
   // 初始化数据库并注册到依赖注入容器
-  final database =
-      await $FloorAppDatabase.databaseBuilder(AppConfig.databaseName).build();
+  final database = await $FloorAppDatabase
+      .databaseBuilder(AppConfig.databaseName)
+      // FTS 索引是手工建表的（floor 的 @Fts4 生成不出 notindexed= 这类选项，见 MessageSearchIndex），
+      // 因此不在 @Database 的 entities 里、新装时不会被建出来。这里在每次打开时幂等确保，
+      // 一处同时覆盖「新装」与「升级」两条路径（与 lucky-client 的 ensure_fts 同构）。
+      .addCallback(const Callback(onOpen: MessageSearchIndex.ensureTables))
+      .addMigrations(appDatabaseMigrations)
+      .build();
   Get.put<AppDatabase>(database, permanent: true);
 
   // 初始化后台任务管理器
   await Workmanager().initialize(
     callbackDispatcher,
+    // ignore: deprecated_member_use — workmanager 的 isInDebugMode 迁移路径随版本变动，待锁定版本后再改
     isInDebugMode: AppConfig.isDebug,
   );
 
@@ -114,10 +139,46 @@ class MyApp extends StatelessWidget {
       darkTheme: AppThemeData.darkTheme,
       themeMode: ThemeMode.system,
 
+      // 全局滚动行为：让每个列表自动拿到当前平台的正确手感
+      // （iOS 回弹 + Cupertino 滚动条，Android 边缘辉光），无需逐个列表指定 physics。
+      scrollBehavior: const AppScrollBehavior(),
+
+      // 全局字体缩放钳制：系统字号调到最大时（可到 1.3~2.0 倍）会把气泡和列表撑爆，
+      // 这里限制在 [0.9, 1.2]，既尊重用户的无障碍设置又不破坏布局。
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        return MediaQuery(
+          data: mediaQuery.copyWith(
+            textScaler: mediaQuery.textScaler.clamp(
+              minScaleFactor: 0.9,
+              maxScaleFactor: 1.2,
+            ),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+
       // 去除debug 标志
       debugShowCheckedModeBanner: false,
     );
   }
+}
+
+/// 平台自适应滚动行为。
+///
+/// Flutter 默认只在桌面端启用鼠标拖拽滚动，移动端触摸即可；这里额外允许触控板/触摸笔拖拽，
+/// 并保留各平台默认的越界效果（iOS 回弹 / Android 辉光）——不要硬编码 BouncingScrollPhysics，
+/// 那会让 Android 用户拿到一套错误的手感。
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
 }
 
 /// 路由回调函数

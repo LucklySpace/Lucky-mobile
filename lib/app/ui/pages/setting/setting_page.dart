@@ -13,7 +13,7 @@ import '../../widgets/icon/icon_font.dart';
 /// - 统一的图标与列表样式
 /// - 简洁大方的布局
 class SettingPage extends StatelessWidget {
-  SettingPage({super.key});
+  const SettingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -21,14 +21,13 @@ class SettingPage extends StatelessWidget {
       backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(),
       body: ListView(
-        physics: const BouncingScrollPhysics(),
         children: [
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
 
           // 设置项分组
           ..._buildSettingGroups(),
 
-          SizedBox(height: AppSizes.spacing32),
+          const SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
@@ -37,14 +36,14 @@ class SettingPage extends StatelessWidget {
   /// 构建 AppBar
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: const Text('设置'),
+      title: Text('settings.title'.tr),
       centerTitle: true,
       backgroundColor: AppColors.themed.cardSurface,
       elevation: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_ios_new,
             color: AppColors.themed.textPrimary, size: 20),
-        onPressed: () => Get.back(),
+        onPressed: Get.back,
       ),
     );
   }
@@ -52,37 +51,37 @@ class SettingPage extends StatelessWidget {
   /// 构建所有设置分组
   List<Widget> _buildSettingGroups() {
     return [
-      _buildSettingGroup('账号', [
-        const _SettingItemData(
-          title: '个人资料',
+      _buildSettingGroup('settings.account_title'.tr, [
+        _SettingItemData(
+          title: 'settings.profile'.tr,
           route: '${Routes.HOME}${Routes.USER_PROFILE}',
         ),
-        const _SettingItemData(
-          title: '账号与安全',
+        _SettingItemData(
+          title: 'settings.account_security'.tr,
           route: '${Routes.HOME}${Routes.SETTING}/security',
         ),
       ]),
-      _buildSettingGroup('通用', [
-        const _SettingItemData(
-          title: '消息通知',
+      _buildSettingGroup('settings.general_title'.tr, [
+        _SettingItemData(
+          title: 'settings.notification_title'.tr,
           route: '${Routes.HOME}${Routes.SETTING}/notification',
         ),
-        const _SettingItemData(
-          title: '多语言设置',
+        _SettingItemData(
+          title: 'settings.language_title'.tr,
           route: '${Routes.HOME}${Routes.SETTING}/language',
         ),
-        const _SettingItemData(
-          title: '存储管理',
+        _SettingItemData(
+          title: 'settings.storage'.tr,
           route: '${Routes.HOME}${Routes.SETTING}/storage',
         ),
       ]),
-      _buildSettingGroup('关于', [
-        const _SettingItemData(
-          title: '关于我们',
+      _buildSettingGroup('settings.about_title'.tr, [
+        _SettingItemData(
+          title: 'settings.about_us'.tr,
           route: '${Routes.HOME}${Routes.SETTING}/about',
         ),
-        const _SettingItemData(
-          title: '检查更新',
+        _SettingItemData(
+          title: 'settings.check_update_title'.tr,
           route: '${Routes.HOME}${Routes.SETTING}/update',
         ),
       ]),
@@ -130,7 +129,7 @@ class SettingPage extends StatelessWidget {
   /// 构建单个设置项 ListTile
   Widget _buildSettingTile(_SettingItemData item) {
     return InkWell(
-      onTap: item.route != null ? () => Get.toNamed(item.route!) : item.onTap,
+      onTap: item.route != null ? () => Get.toNamed(item.route!) : null,
       child: Container(
         padding: const EdgeInsets.symmetric(
             horizontal: AppSizes.spacing20, vertical: AppSizes.spacing16),
@@ -158,11 +157,9 @@ class SettingPage extends StatelessWidget {
 class _SettingItemData {
   final String title;
   final String? route;
-  final VoidCallback? onTap;
 
   const _SettingItemData({
     required this.title,
     this.route,
-    this.onTap,
   });
 }

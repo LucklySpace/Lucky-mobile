@@ -5,6 +5,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../models/call_session.dart';
 import '../core/base/base_controller.dart';
 import '../core/handlers/error_handler.dart';
 
@@ -25,8 +26,9 @@ class WebRtcController extends BaseController {
       'mirror': true, // 镜像显示
     },
   };
-  static const _iceServers = [
-    {'urls': 'stun:stun.l.google.com:19302'}, // STUN 服务器
+  /// 服务端未下发 ICE 配置时的兜底（仅同网段可用；跨 NAT 必须由服务端下发 TURN）
+  static const _fallbackIceServers = [
+    {'urls': 'stun:stun.l.google.com:19302'},
   ];
   static const _maxRetries = 3; // 拉流重试次数
   static const _retryDelay = Duration(seconds: 1); // 重试间隔
@@ -43,13 +45,15 @@ class WebRtcController extends BaseController {
 
   // --- 视频流管理 ---
 
-  /// 添加远程视频流
-  /// @param url API 地址
-  /// @param webrtcUrl WebRTC 流地址
-  /// @param callback 成功或失败回调
-  /// @return 是否成功添加远程流
-  Future<bool> addRemoteLive(String url, String webrtcUrl,
-      {Function(bool)? callback}) async {
+  /// 拉取对端视频流（WHEP）。
+  ///
+  /// [srs] 与 [peerId] 均来自 im-live 在 join 后下发的 `mediaSession`——
+  /// 端点、app、流名前缀、ICE/TURN 全由服务端决定，客户端不再硬编码任何地址。
+  Future<bool> addRemoteLive(
+    SrsConnection srs,
+    String peerId, {
+    Function(bool)? callback,
+  }) async {
     try {
       for (var retry = 0; retry < _maxRetries; retry++) {
         try {
@@ -57,7 +61,7 @@ class WebRtcController extends BaseController {
           final remoteRenderer = RTCVideoRenderer();
           await remoteRenderer.initialize();
 
-          final pc = await _createPeerConnection();
+          final pc = await _createPeerConnection(srs.iceServers);
           pc.onTrack = (event) {
             if (event.track.kind == 'video') {
               remoteRenderer.srcObject = event.streams[0];
@@ -76,9 +80,12 @@ class WebRtcController extends BaseController {
           pc.onIceConnectionState =
               (state) => _onIceConnectionState(state, renderId);
 
-          final answer =
-              await apiService.webRtcHandshake(url, webrtcUrl, offer.sdp ?? '');
-          // answer 已经在 ApiService 中校验并抛出异常，如果为 null 则说明某种未捕获异常
+          final answer = await apiService.whepExchange(
+            whepUrl: srs.whepUrl,
+            app: srs.app,
+            stream: srs.streamName(peerId),
+            sdp: offer.sdp ?? '',
+          );
           await pc.setRemoteDescription(answer);
 
           rtcList.add({
@@ -109,13 +116,15 @@ class WebRtcController extends BaseController {
 
   /// 开启本地摄像头预览
   /// 创建仅含视频轨道的流用于预览，避免音频回路啸声
-  Future<void> openVideo() async {
+  ///
+  /// [iceServers] 来自服务端下发的 mediaSession；为空时退回内置 STUN（仅同网段可用，跨 NAT 需 TURN）。
+  Future<void> openVideo({List<IceServer> iceServers = const []}) async {
     try {
       final renderId = DateTime.now().millisecondsSinceEpoch;
       final localRenderer = RTCVideoRenderer();
       await localRenderer.initialize();
 
-      final pc = await _createPeerConnection();
+      final pc = await _createPeerConnection(iceServers);
 
       // 应用视频尺寸约束
       final constraints = Map<String, dynamic>.from(_mediaConstraints);
@@ -157,8 +166,12 @@ class WebRtcController extends BaseController {
   /// @param webrtcUrl WebRTC 流地址
   /// @param callback 成功或失败回调
   /// @return 是否成功推流
-  Future<bool> addLocalMedia(String url, String webrtcUrl,
-      {Function(bool)? callback}) async {
+  /// 推送本地音视频流（WHIP）。[selfId] 决定流名（`{streamPrefix}-{userId}`）。
+  Future<bool> addLocalMedia(
+    SrsConnection srs,
+    String selfId, {
+    Function(bool)? callback,
+  }) async {
     try {
       if (rtcList.isEmpty) throw BusinessException('本地流未初始化');
       final pc = rtcList[0]['pc'] as RTCPeerConnection;
@@ -172,8 +185,12 @@ class WebRtcController extends BaseController {
       final offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
-      final answer = await apiService
-          .webRtcHandshake(url, webrtcUrl, offer.sdp ?? '', type: 'publish');
+      final answer = await apiService.whipExchange(
+        whipUrl: srs.whipUrl,
+        app: srs.app,
+        stream: srs.streamName(selfId),
+        sdp: offer.sdp ?? '',
+      );
       await pc.setRemoteDescription(answer);
 
       callback?.call(true);
@@ -368,10 +385,19 @@ class WebRtcController extends BaseController {
   // --- 辅助方法 ---
 
   /// 创建 PeerConnection
-  Future<RTCPeerConnection> _createPeerConnection() async {
+  /// 建 PeerConnection。
+  ///
+  /// ICE/TURN 优先用服务端随 mediaSession 下发的配置——跨 NAT/公网必须有 TURN，
+  /// 内置的公共 STUN 只在同网段可用，不能作为生产依赖。
+  Future<RTCPeerConnection> _createPeerConnection(
+      List<IceServer> iceServers) async {
+    final servers = iceServers.isNotEmpty
+        ? iceServers.map((e) => e.toRtcConfig()).toList()
+        : _fallbackIceServers;
+
     return createPeerConnection({
       'sdpSemantics': 'unified-plan',
-      'iceServers': _iceServers,
+      'iceServers': servers,
       'bundlePolicy': 'max-bundle',
       'rtcpMuxPolicy': 'require',
     });
@@ -463,7 +489,7 @@ class WebRTCUri {
         .toList();
 
     final apiUrl =
-        '$schema://${uri.host}:$port$apiPath${apiParams.isNotEmpty ? '?' + apiParams.join('&') : ''}';
+        '$schema://${uri.host}:$port$apiPath${apiParams.isNotEmpty ? '?${apiParams.join('&')}' : ''}';
 
     final result = WebRTCUri()
       ..api = apiUrl

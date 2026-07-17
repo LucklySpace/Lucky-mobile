@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:path/path.dart' as path; // 添加这行导入
+import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 class FileUtils {
@@ -12,7 +13,7 @@ class FileUtils {
       String jsonString = await rootBundle.loadString(path);
       return json.decode(jsonString);
     } catch (e) {
-      print("Error loading JSON file: $e");
+      debugPrint('Error loading JSON file: $e');
       return {};
     }
   }
@@ -50,7 +51,7 @@ class FileUtils {
     if (await file.exists()) {
       return file.rename(newPath);
     }
-    throw FileSystemException("File does not exist", oldPath);
+    throw FileSystemException('File does not exist', oldPath);
   }
 
   /// 删除文件或文件夹
@@ -76,7 +77,7 @@ class FileUtils {
     if (await file.exists()) {
       return file.copy(destinationPath);
     }
-    throw FileSystemException("Source file does not exist", sourcePath);
+    throw FileSystemException('Source file does not exist', sourcePath);
   }
 
   /// 扫描指定目录下指定后缀的文件
@@ -92,7 +93,7 @@ class FileUtils {
       final fullPath = Directory(path.join(basePath, subPath));
 
       if (!await fullPath.exists()) {
-        throw FileSystemException("目录不存在", fullPath.path);
+        throw FileSystemException('目录不存在', fullPath.path);
       }
 
       final List<FileInfo> files = [];
@@ -116,7 +117,7 @@ class FileUtils {
 
       return files;
     } catch (e) {
-      print("扫描文件出错: $e");
+      debugPrint('扫描文件出错: $e');
       return [];
     }
   }

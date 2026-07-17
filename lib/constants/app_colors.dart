@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../theme/app_semantic_colors.dart';
-import '../theme/context_theme.dart';
 
 export '../theme/context_theme.dart';
 

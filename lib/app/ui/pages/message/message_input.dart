@@ -1,18 +1,25 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_message.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../controller/chat_controller.dart';
-import '../../widgets/emoji/emoji_picker.dart';
+import '../../../controller/user_controller.dart';
+import '../../../models/group_member.dart';
+import '../../widgets/chat/voice_recorder_button.dart';
+import '../../widgets/emoji/sticker_panel.dart';
 
 class MessageInput extends StatefulWidget {
   final TextEditingController textController; // 外部传入的文本控制器
   final ChatController controller; // 聊天控制器
 
-  MessageInput({
+  const MessageInput({
     super.key,
     required this.textController,
     required this.controller,
@@ -24,18 +31,20 @@ class MessageInput extends StatefulWidget {
 
 class _MessageInputState extends State<MessageInput> {
   // --- 常量 ---
-  static const _inputHeight = AppSizes.spacing36;
-  static const _inputBorderRadius = AppSizes.radius6;
-  static const _emojiPickerHeight = 250.0;
-  static const _buttonWidth = AppSizes.spacing36;
-  static const _sendButtonWidth = 74.0;
-  static const _iconSize = AppSizes.iconLarge;
-  static const _hintText = '输入消息...';
+  static const _minInputHeight = 40.0; // 输入胶囊 / 发送键最小高度
+  static const _inputRadius = AppSizes.radius8; // 输入框圆角（小圆角矩形）
+  /// 面板高度：表情与附件面板共用，切换时不跳高。
+  /// 与 [StickerPanel.panelHeight] 一致（320，比旧版 250 高一截，一屏多露一行表情）。
+  static const _emojiPickerHeight = StickerPanel.panelHeight;
+  static const _iconSize = 26.0; // 工具图标尺寸
+  static const _iconButtonSize = 40.0; // 圆形图标按钮点击区
   static const _mentionTrigger = '@';
-  static const _animationDuration = Duration(milliseconds: 200);
+  static const _animationDuration = Duration(milliseconds: 180);
 
   // --- 状态 ---
   bool _showEmojiPicker = false;
+  bool _showAttachmentPanel = false; // 微信式「+」宫格面板
+  bool _voiceMode = false; // true = 「按住说话」，false = 文本输入
   bool _hasText = false;
   bool _isReadOnly = false; // 当为 true 时：输入框可聚焦但不会唤起系统键盘
 
@@ -43,6 +52,8 @@ class _MessageInputState extends State<MessageInput> {
   late final TextEditingController _richTextController;
   final FocusNode _focusNode = FocusNode();
   TextSelection? _lastSelection; // 记录切换时的光标位置，便于恢复
+  final PageController _attachPageController = PageController();
+  int _attachPage = 0; // 附件面板当前页
 
   @override
   void initState() {
@@ -70,6 +81,7 @@ class _MessageInputState extends State<MessageInput> {
     _richTextController.removeListener(_onTextChanged);
     _richTextController.removeListener(_checkForMentionTrigger);
     _focusNode.dispose();
+    _attachPageController.dispose();
     super.dispose();
   }
 
@@ -87,6 +99,11 @@ class _MessageInputState extends State<MessageInput> {
       // 如果文本为空，则清除草稿；否则保存草稿
       final draft = text.isNotEmpty ? text : null;
       widget.controller.session.updateDraft(chatId, draft);
+    }
+
+    // 正在输入：通知对端（内部节流，仅单聊生效）
+    if (hasText) {
+      widget.controller.notifyTyping();
     }
   }
 
@@ -107,39 +124,83 @@ class _MessageInputState extends State<MessageInput> {
     }
   }
 
-  void _insertMention(String username) {
+  /// 本条消息里被 @ 的成员：展示名 → userId。
+  ///
+  /// 光有文本里的「@张三」是不够的——后端要的是 `mentionedUserIds`（userId 列表），
+  /// 而且昵称可能重名、可能被改，只能在插入的当下把 userId 记下来。
+  final Map<String, String> _mentions = {};
+
+  /// 本条消息是否 @ 全体
+  bool _mentionAll = false;
+
+  /// 收集当前输入框文本里**仍然存在**的提及。
+  ///
+  /// 用户可能把「@张三」删掉了但 _mentions 里还留着记录——发送前按文本回扫一遍，
+  /// 否则会 @ 到一个文本里根本没提到的人。
+  List<String> _resolveMentionedUserIds() {
+    final text = _richTextController.text;
+    return _mentions.entries
+        .where((e) => text.contains('@${e.key}'))
+        .map((e) => e.value)
+        .toList();
+  }
+
+  void _clearMentions() {
+    _mentions.clear();
+    _mentionAll = false;
+  }
+
+  void _insertMention(String displayName, String userId) {
     final text = _richTextController.text;
     final selection = _richTextController.selection;
 
-    if (username.isEmpty) {
-      Get.snackbar('提示', '用户名不能为空');
-      return;
-    }
+    if (displayName.isEmpty) return;
 
-    final mentionPattern = '@$username\\b';
-    if (RegExp(mentionPattern).hasMatch(text)) {
+    if (text.contains('@$displayName')) {
       Get.snackbar(
-        '提示',
-        '已经@过该用户',
+        'info'.tr,
+        'chat.already_mentioned'.tr,
         snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.grey[800],
-        colorText: Colors.white,
         duration: const Duration(seconds: 2),
       );
+      Navigator.pop(context);
       return;
     }
 
-    // 将刚输入的 '@' 替换为 '@username ' 并把光标放到 username 之后
-    final newText = text.substring(0, selection.baseOffset - 1) +
-        '@$username ' +
-        text.substring(selection.baseOffset);
-    final newCursorPosition = selection.baseOffset - 1 + username.length + 2;
+    if (userId == _mentionAllId) {
+      _mentionAll = true;
+    } else {
+      _mentions[displayName] = userId;
+    }
+
+    // 把刚输入的那个 '@' 替换成 '@昵称 '，光标落到昵称之后
+    final cursor = selection.baseOffset.clamp(0, text.length);
+    final head = cursor > 0 ? text.substring(0, cursor - 1) : '';
+    final newText = '$head@$displayName ${text.substring(cursor)}';
+    final newCursor = head.length + displayName.length + 2;
 
     _richTextController.value = TextEditingValue(
       text: newText,
-      selection: TextSelection.collapsed(offset: newCursorPosition),
+      selection: TextSelection.collapsed(offset: newCursor),
     );
     Navigator.pop(context);
+  }
+
+  /// @全体 的哨兵 ID（不是真实 userId，只用于本地区分）
+  static const String _mentionAllId = '__all__';
+
+  /// 把插入下标夹到 [0, len]，且不落在 UTF-16 代理对中间（落在中间则前移一位到边界），
+  /// 避免 substring 切出孤立代理字符导致 emoji 变「?口」。
+  int _safeInsertOffset(String text, int offset) {
+    var o = offset.clamp(0, text.length);
+    if (o > 0 && o < text.length) {
+      final prev = text.codeUnitAt(o - 1);
+      final cur = text.codeUnitAt(o);
+      final midSurrogate =
+          prev >= 0xD800 && prev <= 0xDBFF && cur >= 0xDC00 && cur <= 0xDFFF;
+      if (midSurrogate) o -= 1;
+    }
+    return o;
   }
 
   // --- emoji 插入与删除 ---
@@ -152,7 +213,9 @@ class _MessageInputState extends State<MessageInput> {
       sel = _lastSelection ?? TextSelection.collapsed(offset: text.length);
     }
 
-    final start = sel.baseOffset.clamp(0, text.length);
+    // 插入下标必须落在合法边界：若落在某个已有 emoji 的 UTF-16 代理对中间，
+    // substring 会把它切成孤立代理（无字形的非法字符）→ 显示成「?口」。这里前移到边界规避。
+    final start = _safeInsertOffset(text, sel.baseOffset);
     final newText = text.substring(0, start) + emoji + text.substring(start);
     final newCursorPosition = start + emoji.length;
 
@@ -237,6 +300,7 @@ class _MessageInputState extends State<MessageInput> {
       _lastSelection = _richTextController.selection;
       setState(() {
         _showEmojiPicker = true;
+        _showAttachmentPanel = false; // 两个面板互斥
         _isReadOnly = true;
       });
 
@@ -266,9 +330,10 @@ class _MessageInputState extends State<MessageInput> {
   /// - 如果当前表情面板打开，按你的实际需求我们把它关闭并唤起键盘（这是常见 UX）
   /// - 否则正常获取焦点并唤起键盘
   void _onInputTap() {
-    if (_showEmojiPicker) {
+    if (_showEmojiPicker || _showAttachmentPanel) {
       setState(() {
         _showEmojiPicker = false;
+        _showAttachmentPanel = false;
         _isReadOnly = false;
       });
 
@@ -285,8 +350,29 @@ class _MessageInputState extends State<MessageInput> {
   }
 
   // --- mention 列表底部弹窗 ---
-  void _showMentionDrawer() {
-    showModalBottomSheet(
+  /// 展示**真实群成员**供选择。
+  ///
+  /// 原本这里是 `itemCount: 20` + `'用户 $index'` 的假列表——选出来的根本不是群里的人，
+  /// 更没有 userId 可传给后端。
+  Future<void> _showMentionDrawer() async {
+    final chat = widget.controller.currentChat.value;
+    if (chat == null) return;
+
+    final members = await widget.controller.getGroupMembers(chat.toId);
+    if (!mounted) return;
+
+    final myId = Get.find<UserController>().userId.value;
+    // @ 自己没有意义
+    final candidates = (members?.values ?? const <GroupMember>[])
+        .where((m) => m.userId != myId)
+        .toList();
+
+    // 「@全体」在后端受群成员策略约束（可@全体开关），这里按当前用户是否是管理员来展示；
+    // 即便展示了，最终仍以服务端校验为准。
+    final canMentionAll = widget.controller.group.hasAdminPermission(chat.toId);
+
+    if (!mounted) return;
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -304,26 +390,42 @@ class _MessageInputState extends State<MessageInput> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '选择要@的用户',
+                'chat.select_mention'.tr,
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: AppSizes.spacing16),
+              const SizedBox(height: AppSizes.spacing16),
               Expanded(
-                child: ListView.builder(
-                  controller: scrollController,
-                  itemCount: 20, // TODO: 替换为实际用户列表
-                  itemBuilder: (context, index) {
-                    final username = '用户 $index';
-                    return ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.person)),
-                      title: Text(username),
-                      onTap: () => _insertMention(username),
-                    );
-                  },
-                ),
+                child: candidates.isEmpty && !canMentionAll
+                    ? Center(child: Text('chat.no_mentionable'.tr))
+                    : ListView.builder(
+                        controller: scrollController,
+                        itemCount: candidates.length + (canMentionAll ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (canMentionAll && index == 0) {
+                            return ListTile(
+                              leading: const CircleAvatar(
+                                  child: Icon(Icons.campaign_outlined)),
+                              title: Text('chat.mention_all'.tr),
+                              onTap: () => _insertMention(
+                                  'chat.mention_all'.tr, _mentionAllId),
+                            );
+                          }
+
+                          final member =
+                              candidates[index - (canMentionAll ? 1 : 0)];
+                          return ListTile(
+                            leading: const CircleAvatar(child: Icon(Icons.person)),
+                            title: Text(member.displayName),
+                            onTap: () => _insertMention(
+                              member.displayName,
+                              member.userId,
+                            ),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
@@ -333,14 +435,18 @@ class _MessageInputState extends State<MessageInput> {
   }
 
   // --- UI 构建函数 ---
+
+  /// 输入胶囊：填充式圆角、随内容 1~5 行自适应增高，主色光标。
   Widget _buildInputField() {
+    final colors = AppColors.themed;
     return Container(
-      height: _inputHeight,
+      constraints: const BoxConstraints(minHeight: _minInputHeight),
       decoration: BoxDecoration(
-        color: AppColors.themed.cardSurface,
-        borderRadius: BorderRadius.circular(_inputBorderRadius),
-        border: Border.all(color: AppColors.themed.border, width: AppSizes.spacing1),
+        color: colors.inputFill,
+        borderRadius: BorderRadius.circular(_inputRadius),
       ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSizes.spacing14),
+      alignment: Alignment.center,
       child: TextField(
         controller: _richTextController,
         focusNode: _focusNode,
@@ -349,143 +455,412 @@ class _MessageInputState extends State<MessageInput> {
         showCursor: true,
         onTap: _onInputTap,
         enableInteractiveSelection: true,
+        cursorColor: AppColors.primary,
+        cursorWidth: 1.5,
+        cursorRadius: const Radius.circular(1),
+        minLines: 1,
+        maxLines: 5,
+        keyboardType: TextInputType.multiline,
+        textInputAction: TextInputAction.newline,
         decoration: InputDecoration(
-          hintText: _hintText,
-          hintStyle: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(color: AppColors.themed.textHint),
+          hintText: 'chat.input_message'.tr,
+          hintStyle: TextStyle(
+            color: colors.textHint,
+            fontSize: AppSizes.font15,
+          ),
+          // 聚焦时的蓝色边框来自全局 inputDecorationTheme.focusedBorder，
+          // 只设 border 不够——各状态边框都要显式清掉，胶囊背景由外层 Container 提供。
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
+          filled: false,
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.spacing16, vertical: AppSizes.spacing8),
+          contentPadding: const EdgeInsets.symmetric(vertical: AppSizes.spacing8),
         ),
-        style: Theme.of(context)
-            .textTheme
-            .bodyMedium
-            ?.copyWith(color: AppColors.themed.textSecondary),
-        maxLines: 1,
-        textAlignVertical: TextAlignVertical.center,
+        style: TextStyle(
+          color: colors.textPrimary,
+          fontSize: AppSizes.font15,
+          height: 1.35,
+        ),
       ),
     );
   }
 
+  /// 圆形图标按钮：统一的点击区与波纹，工具栏图标复用。
+  Widget _circleIconButton({
+    required IconData icon,
+    required VoidCallback onTap,
+    Color? color,
+    String? tooltip,
+  }) {
+    final button = Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: _iconButtonSize,
+          height: _iconButtonSize,
+          child: Icon(
+            icon,
+            size: _iconSize,
+            color: color ?? AppColors.themed.textSecondary,
+          ),
+        ),
+      ),
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
+  }
+
+  /// 右侧动作区：有文字时是「发送」胶囊键，否则是表情 + 附件圆形按钮。
   Widget _buildButtons() {
     return AnimatedSwitcher(
       duration: _animationDuration,
       transitionBuilder: (child, animation) {
         return ScaleTransition(scale: animation, child: child);
       },
-      child: _hasText
-          ? SizedBox(
-              key: const ValueKey('send'),
-              width: _sendButtonWidth,
-              height: _inputHeight,
-              child: TextButton(
-                onPressed: () {
-                  final text = _richTextController.text.trim();
-                  if (text.isNotEmpty) {
-                    widget.controller.sendMessage(text);
-                    _richTextController.clear();
-                    // 保持焦点以便继续输入，不隐藏键盘
-                    FocusScope.of(context).requestFocus(_focusNode);
-                  }
-                },
-                style: TextButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(_inputBorderRadius),
-                  ),
-                ),
-                child: Text(
-                  '发送',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(color: AppColors.white),
-                ),
-              ),
-            )
-          : Row(
-              key: const ValueKey('icons'),
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: _buttonWidth,
-                  child: IconButton(
-                    onPressed: _toggleEmojiPicker,
-                    icon: Icon(
-                      Icons.emoji_emotions_outlined,
-                      color: AppColors.themed.textSecondary,
-                      size: _iconSize,
-                    ),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                        minWidth: AppSizes.spacing32,
-                        minHeight: AppSizes.spacing36),
-                  ),
-                ),
-                SizedBox(width: AppSizes.spacing2),
-                SizedBox(
-                  width: _buttonWidth,
-                  child: IconButton(
-                    onPressed: () {
-                      Get.snackbar('提示', '加号功能待实现');
-                    },
-                    icon: Icon(
-                      Icons.add_circle_outline,
-                      color: AppColors.themed.textSecondary,
-                      size: _iconSize,
-                    ),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                        minWidth: AppSizes.spacing32,
-                        minHeight: AppSizes.spacing36),
-                  ),
-                ),
-              ],
-            ),
+      child: _hasText ? _buildSendButton() : _buildActionIcons(),
     );
   }
 
-  Widget _buildEmojiPicker() {
-    return SizedBox(
-      height: _emojiPickerHeight,
-      child: EmojiPicker(
-        onEmojiSelected: (emoji) {
-          _insertEmoji(emoji);
-          // 保持面板打开且输入框处于 readOnly（这会让光标可见但不弹键盘）
-          setState(() {
-            _showEmojiPicker = true;
-            _isReadOnly = true;
-          });
-        },
-        onDelete: () {
-          _deleteLastGrapheme();
-        },
+  /// 发送键：主色填充胶囊，圆角与输入框一致。
+  Widget _buildSendButton() {
+    return Padding(
+      key: const ValueKey('send'),
+      padding: const EdgeInsets.only(left: AppSizes.spacing4),
+      child: Material(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(_inputRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _handleSend,
+          child: Container(
+            height: _minInputHeight,
+            constraints: const BoxConstraints(minWidth: 60),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
+            child: Text(
+              'chat.send'.tr,
+              style: const TextStyle(
+                color: AppColors.white,
+                fontSize: AppSizes.font15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
       ),
+    );
+  }
+
+  /// 表情 / 附件圆形按钮。表情面板打开时图标切换成键盘，提示可切回打字。
+  Widget _buildActionIcons() {
+    return Row(
+      key: const ValueKey('icons'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _circleIconButton(
+          icon: _showEmojiPicker
+              ? Icons.keyboard_alt_outlined
+              : Icons.emoji_emotions_outlined,
+          onTap: _toggleEmojiPicker,
+          tooltip: _showEmojiPicker ? 'chat.keyboard'.tr : 'chat.emoji'.tr,
+        ),
+        _circleIconButton(
+          icon: _showAttachmentPanel
+              ? Icons.cancel_outlined
+              : Icons.add_circle_outline,
+          onTap: _toggleAttachmentPanel,
+          tooltip: 'more'.tr,
+        ),
+      ],
+    );
+  }
+
+  /// 发送当前文本并复位输入状态（供发送键与后续可能的回车发送复用）。
+  void _handleSend() {
+    final text = _richTextController.text.trim();
+    if (text.isEmpty) return;
+
+    // 提及必须跟着这条消息一起发出去，否则服务端收不到任何 @ 信息
+    widget.controller.sendMessage(
+      text,
+      mentionedUserIds: _resolveMentionedUserIds(),
+      mentionAll: _mentionAll,
+    );
+
+    _richTextController.clear();
+    _clearMentions();
+    // 保持焦点以便继续输入，不隐藏键盘
+    FocusScope.of(context).requestFocus(_focusNode);
+  }
+
+  // ==================== 附件面板（微信式「+」宫格） ====================
+
+  /// 切换附件宫格面板：与表情面板互斥，打开时收起系统键盘（保留输入内容）。
+  void _toggleAttachmentPanel() {
+    if (_showAttachmentPanel) {
+      setState(() => _showAttachmentPanel = false);
+      return;
+    }
+    _lastSelection = _richTextController.selection;
+    setState(() {
+      _showAttachmentPanel = true;
+      _showEmojiPicker = false;
+      _isReadOnly = false;
+    });
+    // 收起键盘，让宫格面板占据键盘区域
+    FocusScope.of(context).unfocus();
+    SystemChannels.textInput.invokeMethod('TextInput.hide');
+  }
+
+  /// 附件宫格项：图标 + 文案 + 点击回调。
+  List<_AttachAction> get _attachActions => [
+        _AttachAction(Icons.image_outlined, 'chat.photo'.tr, _pickAndSendImage),
+        _AttachAction(
+            Icons.photo_camera_outlined, 'chat.shoot'.tr, _captureAndSendImage),
+        _AttachAction(Icons.videocam_outlined, 'chat.video'.tr, _pickAndSendVideo),
+        _AttachAction(
+            Icons.insert_drive_file_outlined, 'chat.file'.tr, _pickAndSendFile),
+        // 下面一排（位置/红包/转账/语音输入）暂未接入，先隐藏，接好后再放开：
+        // _AttachAction(Icons.location_on_outlined, 'chat.location'.tr, () => _comingSoon('chat.location'.tr)),
+        // _AttachAction(Icons.card_giftcard_outlined, 'chat.red_packet'.tr, () => _comingSoon('chat.red_packet'.tr)),
+        // _AttachAction(Icons.swap_horiz, 'chat.transfer'.tr, () => _comingSoon('chat.transfer'.tr)),
+        // _AttachAction(Icons.keyboard_voice_outlined, 'chat.voice_input'.tr, _switchToVoiceInput),
+      ];
+
+  /// 微信式宫格面板：4 列自动分页，超过一页时底部显示分页圆点。
+  Widget _buildAttachmentPanel() {
+    final colors = AppColors.themed;
+    final actions = _attachActions;
+    const perPage = 8; // 4 列 × 2 行
+    final pageCount = (actions.length / perPage).ceil();
+
+    return Container(
+      height: _emojiPickerHeight,
+      color: colors.cardSurface,
+      padding: const EdgeInsets.only(top: AppSizes.spacing12),
+      child: Column(
+        children: [
+          Expanded(
+            child: PageView.builder(
+              controller: _attachPageController,
+              onPageChanged: (i) => setState(() => _attachPage = i),
+              itemCount: pageCount,
+              itemBuilder: (context, page) {
+                final start = page * perPage;
+                final pageItems =
+                    actions.skip(start).take(perPage).toList();
+                return GridView.count(
+                  crossAxisCount: 4,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSizes.spacing12),
+                  mainAxisSpacing: AppSizes.spacing8,
+                  childAspectRatio: 0.9,
+                  children: pageItems.map(_buildAttachCell).toList(),
+                );
+              },
+            ),
+          ),
+          if (pageCount > 1)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSizes.spacing8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  pageCount,
+                  (i) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 6,
+                    height: 6,
+                    margin:
+                        const EdgeInsets.symmetric(horizontal: AppSizes.spacing4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == _attachPage
+                          ? colors.textSecondary
+                          : colors.divider,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 单个宫格：白底圆角卡片 + 图标，下方灰色文案（仿微信）。
+  Widget _buildAttachCell(_AttachAction action) {
+    final colors = AppColors.themed;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: colors.inputFill,
+          borderRadius: BorderRadius.circular(AppSizes.radius12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              setState(() => _showAttachmentPanel = false);
+              action.onTap();
+            },
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: Icon(action.icon, size: 28, color: colors.textPrimary),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSizes.spacing6),
+        Text(
+          action.label,
+          style: TextStyle(fontSize: AppSizes.font12, color: colors.textHint),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickAndSendImage() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+    await widget.controller.sendImageMessage(File(picked.path));
+  }
+
+  /// 拍摄：调用系统相机拍照并作为图片消息发送。
+  Future<void> _captureAndSendImage() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (picked == null) return;
+    await widget.controller.sendImageMessage(File(picked.path));
+  }
+
+  Future<void> _pickAndSendVideo() async {
+    final picked = await ImagePicker().pickVideo(source: ImageSource.gallery);
+    if (picked == null) return;
+    await widget.controller.sendVideoFileMessage(File(picked.path));
+  }
+
+  Future<void> _pickAndSendFile() async {
+    final result = await FilePicker.platform.pickFiles();
+    final path = result?.files.single.path;
+    if (path == null) return;
+    await widget.controller.sendFileMessage(File(path));
+  }
+
+  void _hideEmojiPicker() {
+    if (!_showEmojiPicker && !_showAttachmentPanel) return;
+    setState(() {
+      _showEmojiPicker = false;
+      _showAttachmentPanel = false;
+      _isReadOnly = false;
+    });
+  }
+
+  /// 表情面板：emoji / 收藏 / 各表情包，统一底部 tab 栏（见 [StickerPanel]）
+  Widget _buildEmojiPicker() {
+    return StickerPanel(
+      canSend: _richTextController.text.trim().isNotEmpty,
+      onEmojiSelected: (emoji) {
+        _insertEmoji(emoji);
+        // 保持面板打开且输入框处于 readOnly（光标可见但不弹键盘）
+        setState(() {
+          _showEmojiPicker = true;
+          _isReadOnly = true;
+        });
+      },
+      onDelete: _deleteLastGrapheme,
+      onSend: () {
+        _handleSend();
+        setState(() {}); // 发送后刷新发送键的可用态
+      },
+      onStickerSelected: (sticker) {
+        widget.controller.sendStickerMessage(sticker);
+        _hideEmojiPicker();
+      },
+    );
+  }
+
+  /// 语音 / 键盘 模式切换按钮
+  Widget _buildVoiceToggle() {
+    return _circleIconButton(
+      icon: _voiceMode ? Icons.keyboard_alt_outlined : Icons.mic_none,
+      tooltip: _voiceMode ? 'chat.keyboard'.tr : 'chat.voice'.tr,
+      onTap: () {
+        _hideEmojiPicker();
+        setState(() => _voiceMode = !_voiceMode);
+        if (_voiceMode) {
+          FocusScope.of(context).unfocus();
+        }
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSizes.spacing16, vertical: AppSizes.spacing4),
-          color: AppColors.themed.cardSurface,
-          child: Row(
-            children: [
-              Expanded(child: _buildInputField()),
-              SizedBox(width: AppSizes.spacing8),
-              _buildButtons(),
-            ],
-          ),
+    final colors = AppColors.themed;
+    // 整块用 cardSurface 铺底（含底部安全区），配合内层 SafeArea(top:false)：
+    // 输入胶囊、面板、底部手势条区域连成一片同色背景，不再出现「输入区与底部脱离、少一块」。
+    return Container(
+      color: colors.cardSurface,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              // 顶部一条极细分隔线，把输入区与消息列表分层
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: colors.divider, width: 0.5),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.spacing8,
+                AppSizes.spacing8,
+                AppSizes.spacing8,
+                AppSizes.spacing8,
+              ),
+              child: Row(
+                // 底部对齐：输入框多行增高时，两侧按钮贴着底边
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _buildVoiceToggle(),
+                  const SizedBox(width: AppSizes.spacing4),
+                  Expanded(
+                    child: _voiceMode
+                        ? VoiceRecorderButton(
+                            height: _minInputHeight,
+                            onRecorded: (file, durationSec) => widget.controller
+                                .sendAudioMessage(file,
+                                    durationSec: durationSec),
+                          )
+                        : _buildInputField(),
+                  ),
+                  const SizedBox(width: AppSizes.spacing4),
+                  // 语音模式下不需要 emoji/发送/附件按钮
+                  if (!_voiceMode) _buildButtons(),
+                ],
+              ),
+            ),
+            if (_showEmojiPicker) _buildEmojiPicker(),
+            if (_showAttachmentPanel) _buildAttachmentPanel(),
+          ],
         ),
-        if (_showEmojiPicker) _buildEmojiPicker(),
-      ],
+      ),
     );
   }
+}
+
+/// 附件宫格项数据。
+class _AttachAction {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _AttachAction(this.icon, this.label, this.onTap);
 }

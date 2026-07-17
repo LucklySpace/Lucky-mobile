@@ -35,7 +35,7 @@ class AppWebView extends StatefulWidget {
   final Function(WebViewController controller)? onWebViewCreated;
   final List<AppJSChannel>? extraJSChannels;
 
-  AppWebView({
+  const AppWebView({
     super.key,
     required this.initialUrl,
     this.title,
@@ -170,14 +170,14 @@ class _AppWebViewState extends State<AppWebView> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.error_outline,
-              size: 64, color: AppColors.themed.textHint.withOpacity(0.5)),
-          SizedBox(height: 16),
-          Text('页面加载失败',
+              size: 64, color: AppColors.themed.textHint.withValues(alpha: 0.5)),
+          const SizedBox(height: 16),
+          Text('webview.load_failed'.tr,
               style: TextStyle(color: AppColors.themed.textSecondary)),
-          SizedBox(height: 24),
+          const SizedBox(height: 24),
           ElevatedButton(
             onPressed: () => _controller.reload(),
-            child: const Text('点击重试'),
+            child: Text('webview.tap_retry'.tr),
           ),
         ],
       ),

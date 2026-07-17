@@ -7,13 +7,14 @@ import 'package:get/get.dart';
 import '../../../../routes/app_routes.dart';
 
 class WalletResultPage extends StatelessWidget {
-  WalletResultPage({Key? key}) : super(key: key);
+  const WalletResultPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     final args = Get.arguments as Map<String, dynamic>;
     final bool isSuccess = args['success'] ?? false;
-    final String title = args['title'] ?? (isSuccess ? '操作成功' : '操作失败');
+    final String title = args['title'] ??
+        (isSuccess ? 'wallet.op_success'.tr : 'wallet.op_failed'.tr);
     final String amount = args['amount'] ?? '0.00';
     final String? toAddress = args['toAddress'];
     final String? errorMessage = args['errorMessage'];
@@ -25,8 +26,8 @@ class WalletResultPage extends StatelessWidget {
       backgroundColor: AppColors.themed.cardSurface,
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Icons.close),
-          onPressed: () => Get.toNamed('${Routes.HOME}'),
+          icon: const Icon(Icons.close),
+          onPressed: () => Get.toNamed(Routes.HOME),
         ),
         elevation: 0,
         backgroundColor: Colors.transparent,
@@ -38,15 +39,15 @@ class WalletResultPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Spacer(flex: 1),
+            const Spacer(flex: 1),
             // Status Icon
             Container(
               width: AppSizes.spacing80,
               height: AppSizes.spacing80,
               decoration: BoxDecoration(
                 color: isSuccess
-                    ? AppColors.success.withOpacity(0.1)
-                    : AppColors.error.withOpacity(0.1),
+                    ? AppColors.success.withValues(alpha: 0.1)
+                    : AppColors.error.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -55,16 +56,16 @@ class WalletResultPage extends StatelessWidget {
                 color: isSuccess ? AppColors.success : AppColors.error,
               ),
             ),
-            SizedBox(height: AppSizes.spacing24),
+            const SizedBox(height: AppSizes.spacing24),
             // Title
             Text(
               title,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: AppSizes.font20,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            SizedBox(height: AppSizes.spacing8),
+            const SizedBox(height: AppSizes.spacing8),
             // Amount or Error Message
             if (isSuccess) ...[
               Text(
@@ -77,7 +78,7 @@ class WalletResultPage extends StatelessWidget {
               ),
             ] else ...[
               Text(
-                errorMessage ?? '未知错误',
+                errorMessage ?? 'wallet.unknown_error'.tr,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: AppSizes.font16,
@@ -85,7 +86,7 @@ class WalletResultPage extends StatelessWidget {
                 ),
               ),
             ],
-            SizedBox(height: AppSizes.spacing48),
+            const SizedBox(height: AppSizes.spacing48),
 
             // Details Card (Only if success)
             if (isSuccess) ...[
@@ -99,26 +100,28 @@ class WalletResultPage extends StatelessWidget {
                 child: Column(
                   children: [
                     if (toAddress != null)
-                      _buildDetailRow('接收方:', toAddress, copyable: true),
+                      _buildDetailRow('wallet.receiver_label'.tr, toAddress,
+                          copyable: true),
                     if (toAddress != null && transactionId != null)
-                      SizedBox(height: AppSizes.spacing16),
-                    Divider(height: AppSizes.spacing24),
-                    SizedBox(height: AppSizes.spacing16),
+                      const SizedBox(height: AppSizes.spacing16),
+                    const Divider(height: AppSizes.spacing24),
+                    const SizedBox(height: AppSizes.spacing16),
                     if (transactionId != null)
-                      _buildDetailRow('交易ID:', transactionId, copyable: true),
+                      _buildDetailRow('wallet.tx_id_label'.tr, transactionId,
+                          copyable: true),
                   ],
                 ),
               ),
             ],
 
-            Spacer(flex: 2),
+            const Spacer(flex: 2),
 
             // Done Button
             SizedBox(
               width: double.infinity,
               height: AppSizes.spacing50,
               child: ElevatedButton(
-                onPressed: () => Get.toNamed('${Routes.HOME}'),
+                onPressed: () => Get.toNamed(Routes.HOME),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: AppColors.textWhite,
@@ -127,14 +130,14 @@ class WalletResultPage extends StatelessWidget {
                   ),
                   elevation: 0,
                 ),
-                child: const Text(
-                  '完成',
-                  style: TextStyle(
+                child: Text(
+                  'done'.tr,
+                  style: const TextStyle(
                       fontSize: AppSizes.font16, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
-            SizedBox(height: AppSizes.spacing40),
+            const SizedBox(height: AppSizes.spacing40),
           ],
         ),
       ),
@@ -167,9 +170,9 @@ class WalletResultPage extends StatelessWidget {
           GestureDetector(
             onTap: () {
               Clipboard.setData(ClipboardData(text: value));
-              Get.showSnackbar(const GetSnackBar(
-                message: '已复制',
-                duration: Duration(seconds: 1),
+              Get.showSnackbar(GetSnackBar(
+                message: 'wallet.copied'.tr,
+                duration: const Duration(seconds: 1),
               ));
             },
             child: const Padding(

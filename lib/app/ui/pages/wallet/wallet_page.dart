@@ -11,7 +11,7 @@ import '../../../controller/wallet_controller.dart';
 import '../../../models/wallet_model.dart';
 
 class WalletPage extends GetView<WalletController> {
-  WalletPage({Key? key}) : super(key: key);
+  const WalletPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -20,18 +20,18 @@ class WalletPage extends GetView<WalletController> {
       builder: (_) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('我的钱包'),
+            title: Text('wallet.my_wallet'.tr),
             elevation: 0,
             actions: [
               IconButton(
-                icon: Icon(Icons.refresh),
+                icon: const Icon(Icons.refresh),
                 onPressed: () => controller.loadWalletData(),
               )
             ],
           ),
           body: Obx(() {
             if (controller.isLoading.value) {
-              return Center(child: CircularProgressIndicator());
+              return const Center(child: CircularProgressIndicator());
             }
 
             if (controller.wallet.value == null) {
@@ -48,7 +48,7 @@ class WalletPage extends GetView<WalletController> {
                       child: Column(
                         children: [
                           _buildAssetCard(context),
-                          SizedBox(height: AppSizes.spacing24),
+                          const SizedBox(height: AppSizes.spacing24),
                           _buildActionButtons(context),
                         ],
                       ),
@@ -60,7 +60,7 @@ class WalletPage extends GetView<WalletController> {
                           horizontal: AppSizes.spacing16,
                           vertical: AppSizes.spacing8),
                       child: Text(
-                        '最近交易',
+                        'wallet.recent_tx'.tr,
                         style:
                             Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
@@ -85,11 +85,11 @@ class WalletPage extends GetView<WalletController> {
         children: [
           Icon(Icons.account_balance_wallet,
               size: AppSizes.spacing80, color: AppColors.themed.textHint),
-          SizedBox(height: AppSizes.spacing16),
-          Text('您还没有钱包',
+          const SizedBox(height: AppSizes.spacing16),
+          Text('wallet.no_wallet'.tr,
               style: TextStyle(
                   fontSize: AppSizes.font18, color: AppColors.themed.textHint)),
-          SizedBox(height: AppSizes.spacing24),
+          const SizedBox(height: AppSizes.spacing24),
           ElevatedButton(
             onPressed: () =>
                 controller.isCreating.value ? null : controller.createWallet,
@@ -98,12 +98,12 @@ class WalletPage extends GetView<WalletController> {
                   horizontal: AppSizes.spacing32, vertical: AppSizes.spacing12),
             ),
             child: controller.isCreating.value
-                ? SizedBox(
+                ? const SizedBox(
                     width: AppSizes.spacing20,
                     height: AppSizes.spacing20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('立即创建'),
+                : Text('wallet.create_now'.tr),
           ),
         ],
       ),
@@ -123,7 +123,7 @@ class WalletPage extends GetView<WalletController> {
         gradient: LinearGradient(
           colors: [
             AppColors.primary,
-            AppColors.primary.withOpacity(0.8),
+            AppColors.primary.withValues(alpha: 0.8),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -131,7 +131,7 @@ class WalletPage extends GetView<WalletController> {
         borderRadius: BorderRadius.circular(AppSizes.radius16),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.3),
+            color: AppColors.primary.withValues(alpha: 0.3),
             blurRadius: AppSizes.radius10,
             offset: const Offset(0, AppSizes.spacing5),
           ),
@@ -144,13 +144,13 @@ class WalletPage extends GetView<WalletController> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '总资产',
+                'wallet.total_assets'.tr,
                 style: TextStyle(
-                    color: AppColors.textWhite.withOpacity(0.9),
+                    color: AppColors.textWhite.withValues(alpha: 0.9),
                     fontSize: AppSizes.font14),
               ),
               IconButton(
-                icon: Icon(
+                icon: const Icon(
                   Icons.qr_code,
                   color: AppColors.textWhite,
                   size: AppSizes.iconLarge,
@@ -164,18 +164,18 @@ class WalletPage extends GetView<WalletController> {
           // SizedBox(height: 8),
           Text(
             wallet.balance,
-            style: TextStyle(
+            style: const TextStyle(
               color: AppColors.textWhite,
               fontSize: AppSizes.font32,
               fontWeight: FontWeight.bold,
             ),
           ),
-          SizedBox(height: AppSizes.spacing12),
+          const SizedBox(height: AppSizes.spacing12),
           Container(
             padding: const EdgeInsets.symmetric(
                 horizontal: AppSizes.spacing12, vertical: AppSizes.spacing6),
             decoration: BoxDecoration(
-              color: AppColors.black.withOpacity(0.1),
+              color: AppColors.black.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(AppSizes.radius20),
             ),
             child: Row(
@@ -183,19 +183,19 @@ class WalletPage extends GetView<WalletController> {
               children: [
                 Text(
                   address,
-                  style: TextStyle(
+                  style: const TextStyle(
                       color: AppColors.textWhite, fontSize: AppSizes.font12),
                 ),
-                SizedBox(width: AppSizes.spacing8),
+                const SizedBox(width: AppSizes.spacing8),
                 GestureDetector(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: wallet.address));
-                    Get.showSnackbar(const GetSnackBar(
-                      message: '地址已复制',
-                      duration: Duration(seconds: 1),
+                    Get.showSnackbar(GetSnackBar(
+                      message: 'wallet.address_copied'.tr,
+                      duration: const Duration(seconds: 1),
                     ));
                   },
-                  child: Icon(Icons.copy,
+                  child: const Icon(Icons.copy,
                       color: AppColors.textWhite, size: AppSizes.font14),
                 ),
               ],
@@ -213,21 +213,21 @@ class WalletPage extends GetView<WalletController> {
         _buildActionButton(
           context,
           icon: Icons.send,
-          label: '转账',
+          label: 'wallet.transfer'.tr,
           color: AppColors.primary,
           onTap: () => controller.openTransferPage(),
         ),
         _buildActionButton(
           context,
           icon: Icons.call_received,
-          label: '收款',
+          label: 'wallet.receive'.tr,
           color: AppColors.success,
           onTap: () => controller.openReceivePage(),
         ),
         _buildActionButton(
           context,
           icon: Icons.history,
-          label: '账单',
+          label: 'wallet.bills'.tr,
           color: AppColors.warning,
           // TODO: 跳转到详细账单页
           onTap: () {},
@@ -250,21 +250,21 @@ class WalletPage extends GetView<WalletController> {
         decoration: BoxDecoration(
           color: AppColors.themed.cardSurface,
           borderRadius: BorderRadius.circular(AppSizes.radius16),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
               color: AppColors.shadow,
               blurRadius: 10,
-              offset: const Offset(0, 2),
+              offset: Offset(0, 2),
             ),
           ],
         ),
         child: Column(
           children: [
             Icon(icon, color: color, size: 28),
-            SizedBox(height: 2),
+            const SizedBox(height: 2),
             Text(label,
                 style:
-                    TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
           ],
         ),
       ),
@@ -278,7 +278,7 @@ class WalletPage extends GetView<WalletController> {
           child: Padding(
             padding: const EdgeInsets.only(top: AppSizes.spacing40),
             child: Center(
-                child: Text('暂无交易记录',
+                child: Text('wallet.no_tx'.tr,
                     style: TextStyle(color: AppColors.themed.textHint))),
           ),
         );
@@ -293,8 +293,8 @@ class WalletPage extends GetView<WalletController> {
               onTap: () => controller.openTransactionDetail(tx),
               leading: CircleAvatar(
                 backgroundColor: isReceive
-                    ? AppColors.success.withOpacity(0.1)
-                    : AppColors.error.withOpacity(0.1),
+                    ? AppColors.success.withValues(alpha: 0.1)
+                    : AppColors.error.withValues(alpha: 0.1),
                 child: Icon(
                   _getTransactionIcon(tx, isReceive),
                   color: isReceive ? AppColors.success : AppColors.error,
@@ -303,15 +303,15 @@ class WalletPage extends GetView<WalletController> {
               ),
               title: Text(
                 _getTransactionTitle(tx, isReceive),
-                style: TextStyle(
+                style: const TextStyle(
                   fontWeight: FontWeight.w300,
                   fontSize: AppSizes.font15,
                 ),
               ),
               subtitle: Text(
                 DateUtil.getTimeToDisplay(
-                    tx.timestamp ?? 0, "yy-MM-dd HH:mm", true),
-                style: TextStyle(fontSize: AppSizes.font12),
+                    tx.timestamp, 'yy-MM-dd HH:mm', true),
+                style: const TextStyle(fontSize: AppSizes.font12),
               ),
               trailing: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -346,7 +346,9 @@ class WalletPage extends GetView<WalletController> {
   String _getTransactionTitle(TransactionVo tx, bool isReceive) {
     // 如果是转账类型，区分收入支出
     if (tx.typeEnum == TransactionType.transfer) {
-      return isReceive ? '收到转账' : '转账支出';
+      return isReceive
+          ? 'wallet.receive_transfer'.tr
+          : 'wallet.send_transfer'.tr;
     }
     return tx.typeEnum.description;
   }
@@ -363,23 +365,6 @@ class WalletPage extends GetView<WalletController> {
         return Icons.card_giftcard;
       default:
         return isReceive ? Icons.arrow_downward : Icons.arrow_upward;
-    }
-  }
-
-  Color _getStatusColor(TransactionStatus status) {
-    switch (status) {
-      case TransactionStatus.success:
-        return AppColors.success;
-      case TransactionStatus.awaitConfirm:
-      case TransactionStatus.pending:
-        return AppColors.warning;
-      case TransactionStatus.failed:
-      case TransactionStatus.returned:
-      case TransactionStatus.cancelled:
-      case TransactionStatus.expired:
-        return AppColors.error;
-      default:
-        return AppColors.themed.textHint;
     }
   }
 
@@ -400,7 +385,7 @@ class WalletPage extends GetView<WalletController> {
 class ReceiveDialog extends StatefulWidget {
   final String address;
 
-  ReceiveDialog({Key? key, required this.address}) : super(key: key);
+  const ReceiveDialog({Key? key, required this.address}) : super(key: key);
 
   @override
   State<ReceiveDialog> createState() => _ReceiveDialogState();
@@ -422,10 +407,10 @@ class _ReceiveDialogState extends State<ReceiveDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('收款码',
-                style: TextStyle(
+            Text('qr_code.receive'.tr,
+                style: const TextStyle(
                     fontSize: AppSizes.font18, fontWeight: FontWeight.bold)),
-            SizedBox(height: AppSizes.spacing12),
+            const SizedBox(height: AppSizes.spacing12),
             QrImageView(
               data: encodedQrData,
               version: QrVersions.auto,
@@ -437,8 +422,8 @@ class _ReceiveDialogState extends State<ReceiveDialog> {
                 debugPrint('二维码生成失败: $error');
                 return Center(
                   child: Text(
-                    '二维码生成失败',
-                    style: TextStyle(
+                    'qr_code.failed'.tr,
+                    style: const TextStyle(
                         color: AppColors.error, fontSize: AppSizes.font14),
                   ),
                 );

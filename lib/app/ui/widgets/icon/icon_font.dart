@@ -37,11 +37,15 @@ class Iconfont {
   /// 消息图标 - 发起会话
   static const IconData message = IconData(0xe650, fontFamily: _fontFamily);
 
-  /// 个人/我的图标
-  static const IconData person = IconData(0xe602, fontFamily: _fontFamily);
+  /// 个人/头像占位图标（单人剪影）
+  /// 注意：0xe602 在本套 iconfont 里是「购物车」(gouwuche)，此前误用导致头像兜底显示成购物车。
+  /// 0xe60a 为单人联系人字形（与底部导航「我的」同一枚），适合作头像占位。
+  static const IconData person = IconData(0xe60a, fontFamily: _fontFamily);
 
-  /// 视频通话 - 右旋转
-  static const IconData videoCall = IconData(0xe603, fontFamily: _fontFamily);
+  /// 视频通话。
+  /// 注意：0xe603 在本套 iconfont 里是「右旋转」(youxuanzhuan)，此前误用导致资料页的
+  /// 「音视频通话」显示成一个转圈箭头。0xe765 才是视频通话字形（与映射表 'videoCall' 一致）。
+  static const IconData videoCall = IconData(0xe765, fontFamily: _fontFamily);
 
   /// 添加好友 - 男性
   static const IconData addFriend = IconData(0xe604, fontFamily: _fontFamily);

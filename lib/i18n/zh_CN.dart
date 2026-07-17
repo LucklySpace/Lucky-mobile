@@ -1,3 +1,4 @@
+// ignore_for_file: file_names — locale 文件名遵循 zh_CN 大小写约定
 /// 中文简体翻译
 const Map<String, String> zhCN = {
   // ==================== 通用 ====================
@@ -40,6 +41,7 @@ const Map<String, String> zhCN = {
   'error.not_found': '请求的资源不存在',
   'error.bad_request': '请求参数错误',
   'error.token_expired': 'Token已过期，请重新登录',
+  'error.load_failed': '加载失败: @error',
 
   // ==================== 登录相关 ====================
   'login': '登录',
@@ -66,6 +68,10 @@ const Map<String, String> zhCN = {
   'login.invalid_phone': '请输入正确的手机号格式',
   'login.invalid_password': '密码长度6-20位',
   'login.invalid_verify_code': '验证码格式错误',
+  'login.welcome': '欢迎登录 Lucky',
+  'login.resend_countdown': '@count s 后重发',
+  'login.no_account': '还没有账号？',
+  'login.have_account': '已有账号？',
 
   // ==================== 底部导航 ====================
   'nav.home': '消息',
@@ -172,9 +178,14 @@ const Map<String, String> zhCN = {
   'search.searching': '搜索中...',
   'search.messages': '聊天记录',
   'search.chat_records': '搜索聊天记录',
-  'search.related_records': '条相关聊天记录',
+  // {count} 由调用方替换。仅命中多条时使用；命中 1 条直接显示消息摘要并高亮
+  'search.related_records': '共 {count} 条相关聊天记录',
+  // 联系人结果里交代「为什么匹配」：标题显示备注时，命中的昵称补在副标题
+  'search.nickname': '昵称',
   'search.contacts': '联系人',
   'search.groups': '群聊',
+  'search.single_chats': '私聊',
+  'search.group_chats': '群聊记录',
 
   // ==================== 设置 ====================
   'settings.title': '设置',
@@ -302,6 +313,7 @@ const Map<String, String> zhCN = {
   'group.input_name': '填写群名称',
   'group.select_friends': '选择好友',
   'group.name_label': '群聊名称',
+  'group.avatar': '群头像',
   'group.announcement': '群公告',
   'group.no_announcement': '暂无群公告',
   'group.introduction': '群简介',
@@ -360,6 +372,18 @@ const Map<String, String> zhCN = {
   'friend.send_request': '发送好友请求',
   'friend.approve_request': '通过好友验证',
   'friend.set_remark': '设置备注',
+  'friend.settings_title': '设置',
+  'friend.edit_remark': '编辑备注',
+  'friend.delete_contact': '删除联系人',
+  'friend.block': '加入黑名单',
+  'friend.blocked': '已加入黑名单',
+  'friend.unblocked': '已移出黑名单',
+  'friend.block_confirm': '加入黑名单后，你将不再收到对方的消息，对方也不会出现在你的通讯录中。',
+  'friend.block_failed': '操作失败: @error',
+  'friend.blacklist': '黑名单',
+  'friend.blacklist_empty': '暂无黑名单用户',
+  'friend.unblock': '移出',
+  'friend.block_hint': '加入黑名单后，可在「设置-账号与安全-黑名单」中移出。',
   'friend.verify_message': '验证信息',
   'friend.remark_optional': '备注名（选填）',
   'friend.remark_name': '备注名',
@@ -380,6 +404,11 @@ const Map<String, String> zhCN = {
   'friend.cannot_open_chat': '无法打开聊天',
   'friend.cannot_call': '无法发起通话',
   'friend.id_empty': '好友 ID 为空',
+  'friend.search': '搜索好友',
+  'friend.request_id_invalid': '请求 ID 无效',
+  'friend.fetch_failed': '获取好友信息失败: @error',
+  'friend.add_failed': '添加好友失败: @error',
+  'friend.delete_failed': '删除失败: @error',
 
   // ==================== 添加好友 ====================
   'add_friend.title': '添加好友',
@@ -488,6 +517,10 @@ const Map<String, String> zhCN = {
   'about.license': '开源许可',
   'about.license_title': '开源许可',
   'about.copyright': '© %s %s\nAll Rights Reserved',
+  'about.terms': '服务条款',
+  'about.privacy': '隐私政策',
+  'about.license_intro': '本项目使用的开源库：',
+  'about.license_thanks': '感谢所有开源贡献者！',
 
   // ==================== 用户资料 ====================
   'user_profile.title': '个人资料',
@@ -509,6 +542,7 @@ const Map<String, String> zhCN = {
   'user_profile.name_required': '名字不能为空',
   'user_profile.take_photo': '拍摄照片',
   'user_profile.from_album': '从相册选取',
+  'user_profile.not_set': '未设置',
 
   // ==================== 二维码 ====================
   'qr_code.title': '我的二维码',
@@ -522,6 +556,39 @@ const Map<String, String> zhCN = {
   'chat.add_friend_group': '加好友/群',
   'chat.more_actions': '更多操作',
 
+  // ==================== 正在输入 / 多选 / 转发（本轮新增） ====================
+  'chat.typing': '对方正在输入…',
+  'chat.multi_select': '多选',
+  'chat.select_messages': '选择消息',
+  'chat.selected_count': '已选 @count 项',
+  'chat.forward_to': '转发到',
+  'chat.forwarded': '已转发',
+  'chat.no_conversations': '暂无会话',
+  'chat.send_with_count': '发送(@count)',
+  'chat.delete_message': '删除消息',
+  'chat.delete_selected_confirm': '确定删除选中的 @count 条消息？此操作仅删除本端。',
+  'chat.copied': '消息已复制到剪贴板',
+
+  // ==================== 输入区：附件面板 / @提及 ====================
+  'chat.keyboard': '键盘',
+  'chat.emoji': '表情',
+  'chat.voice': '语音',
+  'chat.voice_input': '语音输入',
+  'chat.photo': '照片',
+  'chat.shoot': '拍摄',
+  'chat.video': '视频',
+  'chat.file': '文件',
+  'chat.red_packet': '红包',
+  'chat.transfer': '转账',
+  'chat.mention_all': '所有人',
+  'chat.select_mention': '选择要@的用户',
+  'chat.no_mentionable': '暂无可@的成员',
+  'chat.already_mentioned': '已经@过该用户',
+  'chat.forward_each': '逐条转发',
+  'chat.forward_merge': '合并转发',
+  'chat.chat_history': '聊天记录',
+  'chat.forward_card_count': '共 @count 条消息',
+
   // ==================== 钱包额外 ====================
   'wallet.my_wallet': '我的钱包',
   'wallet.total_assets': '总资产',
@@ -534,6 +601,43 @@ const Map<String, String> zhCN = {
   'wallet.bills': '账单',
   'wallet.address_copied': '地址已复制',
 
+  // ==================== 钱包：转账 / 支付 / 收款 / 交易详情 ====================
+  'wallet.pay': '支付',
+  'wallet.recv_address': '接收地址',
+  'wallet.payee_address': '收款方地址',
+  'wallet.input_wallet_address': '输入钱包地址',
+  'wallet.input_payee_address': '输入收款方地址',
+  'wallet.invalid_address_40': '请输入有效的40位地址',
+  'wallet.transfer_amount': '转账金额',
+  'wallet.pay_amount': '支付金额',
+  'wallet.amount_invalid': '金额无效',
+  'wallet.est_fee': '预计手续费: @fee COIN',
+  'wallet.available_balance': '当前可用余额',
+  'wallet.scan_to_pay': '扫一扫，向我付款',
+  'wallet.receive_amount': '收款金额: ',
+  'wallet.set_amount': '设置金额',
+  'wallet.clear_amount': '清除金额',
+  'wallet.save_qr': '保存收款码',
+  'wallet.save_developing': '保存功能开发中',
+  'wallet.set_receive_amount': '设置收款金额',
+  'wallet.op_success': '操作成功',
+  'wallet.op_failed': '操作失败',
+  'wallet.unknown_error': '未知错误',
+  'wallet.receiver_label': '接收方:',
+  'wallet.tx_id_label': '交易ID:',
+  'wallet.tx_detail': '交易详情',
+  'wallet.tx_time': '交易时间',
+  'wallet.tx_type': '交易类型',
+  'wallet.tx_id': '交易ID',
+  'wallet.sender': '发款方',
+  'wallet.payee': '收款方',
+  'wallet.block_hash': '区块哈希',
+  'wallet.confirm_receive': '确认收款',
+  'wallet.confirm_receive_msg': '确定要确认这笔收款吗？',
+  'wallet.refund': '退回转账',
+  'wallet.refund_msg': '确定要退回这笔转账吗？此操作不可撤销。',
+  'wallet.confirm_refund': '确认退回',
+
   // ==================== 扫一扫 ====================
   'scan.unrecognized': '无法识别的二维码内容',
 
@@ -542,6 +646,140 @@ const Map<String, String> zhCN = {
   'common.developing': '功能开发中',
   'common.complete': '完成',
   'common.not_set': '未设置',
+  'common.tap_to_edit': '点击修改',
   'common.unknown_user': '未知用户',
   'common.load_failed': '加载失败: %s',
+
+  // ==================== 音视频通话 ====================
+  'call.busy': '当前正在通话中',
+  'call.no_network': '网络未连接，请稍后重试',
+  'call.no_answer': '对方无应答',
+  'call.missed': '未接来电',
+  'call.ended': '通话已结束',
+  'call.rejected': '对方已拒绝通话',
+  'call.canceled': '对方已取消通话',
+  'call.peer_offline': '对方已离线',
+  'call.connect_timeout': '接通超时',
+  'call.answer_failed': '接听失败，请重试',
+  'call.permission_title': '权限提示',
+  'call.permission_required': '需要相机和麦克风权限才能进行视频通话',
+  'call.media_unavailable': '媒体服务不可用，请稍后重试',
+  'call.media_connect_failed': '连接媒体服务失败',
+  'call.media_session_incomplete': '媒体会话不完整',
+  'call.remote_video_failed': '远程视频连接失败',
+  'call.local_video_failed': '开启本地视频失败',
+  'call.init_failed': '视频初始化失败',
+  'call.starting_camera': '正在启动摄像头...',
+
+  // ==================== 通话记录气泡 ====================
+  'call.record': '通话',
+  'call.duration': '通话时长 @duration',
+  'call.canceled_self': '已取消',
+  'call.canceled_peer': '对方已取消',
+  'call.rejected_peer': '对方已拒绝',
+  'call.rejected_self': '已拒绝',
+  'call.no_answer_peer': '对方无应答',
+  'call.no_answer_self': '未接听',
+  'call.interrupted': '通话中断',
+
+  // ==================== 群邀请气泡 ====================
+  'group_invite.incomplete': '邀请信息不完整',
+  'group_invite.invalid': '邀请信息无效',
+  'group_invite.apply_join': '@name 申请加入',
+  'group_invite.approve_title': '入群审批',
+  'group_invite.invite_title': '群聊邀请',
+  'group_invite.accept': '接受',
+  'group_invite.waiting_admin': '等待管理员处理',
+  'group_invite.waiting_peer': '等待对方处理',
+  'group_invite.approved': '已同意入群',
+  'group_invite.accepted': '已接受邀请',
+  'group_invite.rejected_join': '已拒绝入群',
+  'group_invite.rejected_invite': '已拒绝邀请',
+
+  // ==================== 消息预览（合并转发卡片等） ====================
+  'msg_preview.message': '[消息]',
+  'msg_preview.image': '[图片]',
+  'msg_preview.video': '[视频]',
+  'msg_preview.audio': '[语音]',
+  'msg_preview.sticker': '[贴纸]',
+  'msg_preview.forward': '[聊天记录]',
+  'msg_preview.location': '[位置]',
+  'msg_preview.file': '[文件]',
+
+  // ==================== 气泡状态 / 文件气泡 ====================
+  'bubble.queued_offline': '等待网络，恢复后自动发送（点击立即重试）',
+  'bubble.send_failed_retry': '发送失败，点击重发',
+  'bubble.unknown_file': '未知文件',
+  'bubble.invalid_file_url': '文件地址无效',
+  'bubble.cannot_open_file': '无法打开该文件',
+  'bubble.no_content': '无消息内容',
+
+  // ==================== 头像裁剪 ====================
+  'crop.title': '裁剪头像',
+  'crop.src_not_exist': '源图像文件不存在',
+  'crop.invalid_file': '裁剪文件无效',
+  'crop.failed': '裁剪失败: @error',
+
+  // ==================== 表情 / 贴纸 ====================
+  'emoji.loading': '正在加载表情...',
+  'emoji.recent': '最近使用',
+  'emoji.no_recent': '暂无最近使用的表情',
+  'emoji.all': '全部表情',
+  'sticker.no_favorite': '还没有收藏的表情',
+  'sticker.pack_empty': '该表情包暂无内容',
+  'sticker.added_favorite': '已添加到表情',
+  'sticker.removed_favorite': '已移除',
+  'sticker.add_failed': '添加失败',
+  'sticker.remove_favorite_title': '移除表情',
+  'sticker.remove_favorite_confirm': '确定移除这个表情吗？',
+  'sticker.section_favorite': '添加的单个表情',
+  'sticker.pack_store': '表情商店',
+
+  // ==================== 分享 ====================
+  'share.app_title': '分享应用',
+  'share.scan_download': '扫描二维码下载',
+  'share.save_developing': '保存功能开发中',
+  'share.open_browser': '浏览器打开',
+  'share.save_local': '保存本地',
+  'share.article_title': '分享文章',
+  'share.input_title': '请输入标题',
+  'share.share': '分享',
+
+  // ==================== 语音录制 ====================
+  'voice.mic_required': '需要麦克风权限才能发送语音',
+  'voice.too_short': '说话时间太短',
+  'voice.hold_to_talk': '按住 说话',
+  'voice.release_cancel': '松开 取消',
+  'voice.release_send': '松开发送  @seconds s',
+
+  // ==================== 网络状态 / WebView / 验证码 ====================
+  'offline.no_network': '网络不可用，消息将在恢复后自动发送',
+  'offline.no_server': '无法连接服务器，消息将在恢复后自动发送',
+  'webview.load_failed': '页面加载失败',
+  'webview.tap_retry': '点击重试',
+  'captcha.drag_hint': '按住滑块，拖动到最右侧',
+  'captcha.verifying': '验证中…',
+  'dialog.confirm_delete': '确认删除',
+  'contacts.no_selectable': '暂无可选好友',
+  'call.video_request': '视频通话请求',
+  'call.waiting_connect': '等待连接...',
+
+  // ==================== 扫码登录授权 ====================
+  'scan_auth.title': '登录授权',
+  'scan_auth.confirm_title': '授权确认',
+  'scan_auth.confirm_msg': '是否确认授权登录该设备？',
+  'scan_auth.failed': '授权失败，请重试',
+  'scan_auth.confirm_login': '确认登录',
+
+  // ==================== WebView 菜单 / 404 / AI / 预览 ====================
+  'webview.copy_link': '复制链接',
+  'unknown.title': '页面未找到',
+  'unknown.message': '抱歉，页面未找到',
+  'unknown.back_home': '返回首页',
+  'ai.title': 'AI 对话',
+  'ai.greeting': '你好！有什么我可以帮助你的吗？',
+  'ai.input_hint': '输入你的消息...',
+  'video.url_empty': '视频地址为空',
+  'video.load_failed': '视频加载失败',
+  'search.empty': '暂无结果',
 };

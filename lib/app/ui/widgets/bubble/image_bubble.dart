@@ -4,187 +4,73 @@ import 'package:get/get.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
-import '../../../../routes/app_routes.dart';
 import '../../../controller/chat_controller.dart';
 import '../../../models/message_receive.dart';
-import '../icon/icon_font.dart';
+import 'bubble_frame.dart';
 
+/// 图片消息气泡，messageContentType=100。
 class ImageBubble extends StatelessWidget {
+  const ImageBubble({
+    super.key,
+    required this.message,
+    required this.isMe,
+    required this.name,
+    required this.avatar,
+  });
+
   final IMessage message;
   final bool isMe;
   final String name;
   final String avatar;
 
-  ImageBubble({
-    Key? key,
-    required this.message,
-    required this.isMe,
-    required this.name,
-    required this.avatar,
-  }) : super(key: key);
-
   static const _maxSize = AppSizes.spacing200;
-  static const _avatarSize = AppSizes.spacing40;
-  static const _avatarBorderRadius = AppSizes.radius8;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSizes.spacing16, vertical: AppSizes.spacing8),
-      child: Row(
-        mainAxisAlignment:
-            isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!isMe) ...[
-            _buildAvatar(context),
-            SizedBox(width: AppSizes.spacing8),
-          ],
-          Flexible(
-            child: Column(
-              crossAxisAlignment:
-                  isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-              children: [
-                _buildTimeAndName(context),
-                SizedBox(height: AppSizes.spacing4),
-                GestureDetector(
-                  onTap: () {
-                    final controller = Get.find<ChatController>();
-                    controller.previewImage(_buildMessageUrl(message));
-                  },
-                  child: Container(
-                    constraints: const BoxConstraints(
-                      maxWidth: _maxSize,
-                      maxHeight: _maxSize,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppSizes.radius12),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.shadow,
-                          spreadRadius: AppSizes.spacing1,
-                          blurRadius: AppSizes.spacing3,
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppSizes.radius12),
-                      child: Hero(
-                        tag: _buildMessageUrl(message),
-                        flightShuttleBuilder: (flightContext, animation,
-                            direction, fromContext, toContext) {
-                          // 自定义 Hero 动画过渡效果
-                          return AnimatedBuilder(
-                            animation: animation,
-                            builder: (context, child) {
-                              return Opacity(
-                                opacity:
-                                    Curves.easeInOut.transform(animation.value),
-                                child: child,
-                              );
-                            },
-                            child: fromContext.widget,
-                          );
-                        },
-                        child: CachedNetworkImage(
-                          imageUrl: _buildMessageUrl(message),
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Center(
-                            child: CircularProgressIndicator(),
-                          ),
-                          errorWidget: (context, url, error) => Icon(
-                            Icons.error,
-                            color: AppColors.error,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (isMe) ...[
-            SizedBox(width: AppSizes.spacing8),
-            _buildAvatar(context),
-          ],
-        ],
-      ),
-    );
-  }
+    final url = ImageMessageBody.fromMessageBody(message.messageBody)?.path ?? '';
 
-  Widget _buildTimeAndName(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (!isMe) ...[
-          Text(
-            name,
-            style: TextStyle(
-              fontSize: AppSizes.font12,
-              color: AppColors.themed.textSecondary,
-              fontWeight: FontWeight.w500,
+    return BubbleFrame(
+      isMe: isMe,
+      name: name,
+      avatar: avatar,
+      senderId: message.fromId,
+      messageTime: message.messageTime,
+      sendStatus: message.sendStatus,
+      onResend: () => Get.find<ChatController>().resendMessage(message),
+      child: GestureDetector(
+        onTap: () => Get.find<ChatController>().previewImage(message),
+        child: Container(
+          constraints: const BoxConstraints(
+            maxWidth: _maxSize,
+            maxHeight: _maxSize,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppSizes.radius12),
+            boxShadow: const [
+              BoxShadow(
+                color: AppColors.shadow,
+                spreadRadius: AppSizes.spacing1,
+                blurRadius: AppSizes.spacing3,
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppSizes.radius12),
+            child: Hero(
+              // 与预览页同源，见 IMessage.imageHeroTag
+              tag: message.imageHeroTag,
+              child: CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                placeholder: (_, __) =>
+                    const Center(child: CircularProgressIndicator()),
+                errorWidget: (_, __, ___) =>
+                    const Icon(Icons.error, color: AppColors.error),
+              ),
             ),
-          ),
-          SizedBox(width: AppSizes.spacing8),
-        ],
-        Text(
-          _formatTime(message.messageTime ?? 0),
-          style: TextStyle(
-            fontSize: AppSizes.font12,
-            color: AppColors.themed.textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAvatar(BuildContext context) {
-    return GestureDetector(
-      onTap: isMe
-          ? null
-          : () => Get.toNamed('${Routes.HOME}${Routes.FRIEND_PROFILE}',
-              arguments: {'userId': message.fromId}),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_avatarBorderRadius),
-        child: CachedNetworkImage(
-          imageUrl: avatar,
-          width: _avatarSize,
-          height: _avatarSize,
-          fit: BoxFit.cover,
-          placeholder: (context, url) => Container(
-            color: AppColors.themed.border,
-            child: Iconfont.buildIcon(
-                icon: Iconfont.person,
-                size: AppSizes.iconMedium,
-                color: AppColors.themed.textHint),
-          ),
-          errorWidget: (context, url, error) => Container(
-            color: AppColors.themed.border,
-            child: Iconfont.buildIcon(
-                icon: Iconfont.person,
-                size: AppSizes.iconMedium,
-                color: AppColors.themed.textHint),
           ),
         ),
       ),
     );
-  }
-
-  String _formatTime(int timestamp) {
-    final DateTime time = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-  }
-
-  String _buildMessageUrl(IMessage message) {
-    final path =
-        ImageMessageBody.fromMessageBody(message.messageBody)?.path ?? '';
-
-    if (path.isEmpty) {
-      return "";
-    }
-
-    return path;
   }
 }

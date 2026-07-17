@@ -136,7 +136,9 @@ class WalletController extends BaseController with SessionUserMixin {
       required String amount,
       String? signature}) async {
     if (!validateNotEmpty(toAddress, fieldName: '接收方地址') ||
-        !validateNotEmpty(amount, fieldName: '转账金额')) return;
+        !validateNotEmpty(amount, fieldName: '转账金额')) {
+      return;
+    }
     if (wallet.value == null) {
       showError('钱包未初始化');
       return;

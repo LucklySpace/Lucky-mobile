@@ -9,6 +9,7 @@ import '../../../../routes/app_routes.dart';
 import '../../../controller/chat_controller.dart';
 import '../../../controller/contact_controller.dart';
 import '../../../models/friend.dart';
+import '../../widgets/dialog/app_dialog.dart';
 import '../../widgets/icon/icon_font.dart';
 
 /// 好友资料页面，展示好友或非好友的个人信息及操作按钮
@@ -22,7 +23,7 @@ class FriendProfilePage extends StatelessWidget {
   static const _avatarBorderRadius = AppSizes.radius12;
   static const _keyUserId = 'userId';
 
-  FriendProfilePage({super.key});
+  const FriendProfilePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +46,14 @@ class FriendProfilePage extends StatelessWidget {
         ),
         actions: [
           if (userId != friendId)
-            _buildPopupMenuButton(context, userId, friendId),
+            _buildSettingsButton(context, userId, friendId),
         ],
       ),
       body: FutureBuilder<Friend>(
         future: _getFriendInfo(userId, friendId),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
             return _buildErrorState(context, snapshot.error.toString());
@@ -66,11 +67,11 @@ class FriendProfilePage extends StatelessWidget {
               children: [
                 /// 用户信息头部
                 _buildHeader(context, friend),
-                SizedBox(height: AppSizes.spacing12),
+                const SizedBox(height: AppSizes.spacing12),
 
                 /// 信息列表
                 _buildInfoSection(context, friend),
-                SizedBox(height: AppSizes.spacing12),
+                const SizedBox(height: AppSizes.spacing12),
 
                 /// 操作按钮区域
                 _buildActions(context, userId, friend),
@@ -90,44 +91,33 @@ class FriendProfilePage extends StatelessWidget {
         children: [
           Icon(Iconfont.fromName('71shibai'),
               size: 60, color: AppColors.themed.textHint),
-          SizedBox(height: AppSizes.spacing16),
+          const SizedBox(height: AppSizes.spacing16),
           Text(
-            '加载失败: $error',
+            'error.load_failed'.trParams({'error': error.toString()}),
             style: TextStyle(
                 color: AppColors.themed.textSecondary, fontSize: AppSizes.font14),
           ),
-          SizedBox(height: AppSizes.spacing24),
+          const SizedBox(height: AppSizes.spacing24),
           ElevatedButton(
-            onPressed: () => Get.forceAppUpdate(), // 简单的重试逻辑
-            child: const Text('重试'),
+            onPressed: Get.forceAppUpdate, // 简单的重试逻辑
+            child: Text('retry'.tr),
           ),
         ],
       ),
     );
   }
 
-  /// 构建弹出菜单按钮
-  Widget _buildPopupMenuButton(
+  /// 右上角「···」：进好友设置页（编辑备注 / 删除联系人）。
+  /// 此前是个只有「删除好友」一项的 PopupMenu，操作藏得深且没法扩展。
+  Widget _buildSettingsButton(
       BuildContext context, String userId, String friendId) {
-    return PopupMenuButton<String>(
-      icon: Icon(Iconfont.fromName('sandian'), color: AppColors.themed.textPrimary),
-      onSelected: (String value) async {
-        switch (value) {
-          case 'delete':
-            _handleDeleteFriend(context, userId, friendId);
-            break;
-        }
-      },
-      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-        const PopupMenuItem<String>(
-          value: 'delete',
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.delete_outline, color: AppColors.error),
-            title: Text('删除好友', style: TextStyle(color: AppColors.error)),
-          ),
-        ),
-      ],
+    return IconButton(
+      icon:
+          Icon(Iconfont.fromName('sandian'), color: AppColors.themed.textPrimary),
+      onPressed: () => Get.toNamed(
+        '${Routes.HOME}${Routes.FRIEND_SETTINGS}',
+        arguments: {'userId': userId, 'friendId': friendId},
+      ),
     );
   }
 
@@ -165,7 +155,7 @@ class FriendProfilePage extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(width: AppSizes.spacing20),
+          const SizedBox(width: AppSizes.spacing20),
 
           /// 用户信息
           Expanded(
@@ -180,7 +170,7 @@ class FriendProfilePage extends StatelessWidget {
                     color: AppColors.themed.textPrimary,
                   ),
                 ),
-                SizedBox(height: AppSizes.spacing8),
+                const SizedBox(height: AppSizes.spacing8),
                 Text(
                   'ID: ${friend.friendId}',
                   style: TextStyle(
@@ -203,8 +193,8 @@ class FriendProfilePage extends StatelessWidget {
       child: Column(
         children: [
           _buildInfoTile(
-            label: '地区',
-            value: friend.location ?? '未知地点',
+            label: 'friend.region'.tr,
+            value: friend.location ?? 'friend.unknown_region'.tr,
             icon: Iconfont.location,
           ),
           // 这里可以根据需要添加更多信息行，如个性签名等
@@ -233,7 +223,7 @@ class FriendProfilePage extends StatelessWidget {
               color: AppColors.themed.textPrimary,
             ),
           ),
-          SizedBox(width: AppSizes.spacing24),
+          const SizedBox(width: AppSizes.spacing24),
           Expanded(
             child: Text(
               value,
@@ -257,7 +247,7 @@ class FriendProfilePage extends StatelessWidget {
       // 已是好友
       actionButtons.add(
         _buildActionButton(
-          text: '发消息',
+          text: 'friend.send_msg'.tr,
           icon: Iconfont.message,
           onPressed: () => _handleMessage(context, friend),
           primary: true,
@@ -267,7 +257,7 @@ class FriendProfilePage extends StatelessWidget {
           .add(Divider(height: 1, indent: 60, color: AppColors.themed.divider));
       actionButtons.add(
         _buildActionButton(
-          text: '音视频通话',
+          text: 'friend.video_call'.tr,
           icon: Iconfont.videoCall,
           onPressed: () => _handleVideoCall(context, userId, friend),
         ),
@@ -276,7 +266,7 @@ class FriendProfilePage extends StatelessWidget {
       // 非好友
       actionButtons.add(
         _buildActionButton(
-          text: '添加到通讯录',
+          text: 'friend.add_contact'.tr,
           icon: Iconfont.addFriend,
           onPressed: () => _handleAddFriend(context, friend),
           primary: true,
@@ -305,10 +295,10 @@ class FriendProfilePage extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: AppSizes.iconMedium, color: AppColors.primary),
-            SizedBox(width: AppSizes.spacing12),
+            const SizedBox(width: AppSizes.spacing12),
             Text(
               text,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: AppSizes.font16,
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary,
@@ -343,21 +333,51 @@ class FriendProfilePage extends StatelessWidget {
       // 这里的路由跳转逻辑根据你的应用实际路径调整
       Get.toNamed('${Routes.HOME}${Routes.MESSAGE}');
     } else {
-      Get.snackbar('提示', '无法打开聊天', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('info'.tr, 'friend.cannot_open_chat'.tr,
+          snackPosition: SnackPosition.BOTTOM);
     }
   }
 
   /// 处理音视频通话
+  /// 点「音视频通话」先弹抽屉让用户选通话方式（视频/语音），与微信一致。
+  /// 底层信令本就支持语音（initiateCall 的 isVideo），此前 UI 没给入口，只能发视频。
   Future<void> _handleVideoCall(
       BuildContext context, String userId, Friend friend) async {
+    final isVideo = await _showCallTypeSheet(context);
+    if (isVideo == null) return; // 取消
+
     final chatController = Get.find<ChatController>();
-    final isSuccess = await chatController.handleCallVideo(friend);
+    final isSuccess =
+        await chatController.handleCallVideo(friend, isVideo: isVideo);
     if (isSuccess) {
       Get.toNamed('${Routes.HOME}${Routes.VIDEO_CALL}',
           arguments: {'userId': userId, 'friend': friend});
     } else {
-      Get.snackbar('提示', '无法发起通话', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('info'.tr, 'friend.cannot_call'.tr,
+          snackPosition: SnackPosition.BOTTOM);
     }
+  }
+
+  /// 通话方式选择抽屉：视频通话 / 语音通话 / 取消。返回 true=视频、false=语音、null=取消。
+  /// 统一走 [AppDialog.bottomSheet]（自带取消项与圆角分组样式）。
+  ///
+  /// 两个**操作项带图标**：图标本身就在传达「视频 / 语音」，比读文案更快辨认。
+  /// 抽屉自带的**取消项不带图标**——它不是一个操作、只是退出，不该和操作项抢注意力。
+  Future<bool?> _showCallTypeSheet(BuildContext context) {
+    return AppDialog.bottomSheet<bool>(
+      actions: [
+        BottomSheetAction(
+          label: 'chat.video_call'.tr,
+          value: true,
+          icon: Icons.videocam_outlined,
+        ),
+        BottomSheetAction(
+          label: 'chat.voice_call'.tr,
+          value: false,
+          icon: Icons.call_outlined,
+        ),
+      ],
+    );
   }
 
   /// 处理添加好友
@@ -365,45 +385,16 @@ class FriendProfilePage extends StatelessWidget {
     final contactController = Get.find<ContactController>();
     final friendId = friend.friendId;
     if (friendId.isEmpty) {
-      Get.snackbar('错误', '好友 ID 为空', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('error'.tr, 'friend.id_empty'.tr,
+          snackPosition: SnackPosition.BOTTOM);
       return;
     }
     try {
-      await contactController.sendFriendRequest(friendId, "");
+      await contactController.sendFriendRequest(friendId, '');
     } catch (e) {
-      Get.snackbar('错误', '添加好友失败: $e', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('error'.tr, 'friend.add_failed'.trParams({'error': '$e'}),
+          snackPosition: SnackPosition.BOTTOM);
     }
   }
 
-  /// 处理删除好友
-  Future<void> _handleDeleteFriend(
-      BuildContext context, String userId, String friendId) async {
-    final contactController = Get.find<ContactController>();
-
-    // 显示确认对话框
-    final confirm = await Get.dialog<bool>(
-      AlertDialog(
-        title: const Text('删除好友'),
-        content: const Text('确定要删除该好友吗？此操作不可撤销。'),
-        actions: [
-          TextButton(
-              onPressed: () => Get.back(result: false),
-              child: const Text('取消')),
-          TextButton(
-            onPressed: () => Get.back(result: true),
-            child: const Text('删除', style: TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      try {
-        await contactController.deleteFriend(friendId);
-        Get.back(); // 返回上一页
-      } catch (e) {
-        Get.snackbar('错误', '删除失败: $e', snackPosition: SnackPosition.BOTTOM);
-      }
-    }
-  }
 }

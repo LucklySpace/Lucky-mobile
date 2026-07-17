@@ -19,8 +19,8 @@ class MyQRCodePage extends StatelessWidget {
   static const _qrSize = AppSizes.spacing240; // 二维码尺寸
   static const _containerPadding = AppSizes.spacing10; // 二维码容器内边距
   static const _containerWidth = _qrSize + (_containerPadding * 2); // 二维码容器宽度
-  static final _avatarSize = AppSizes.spacing50; // 头像尺寸
-  static final _avatarBorderRadius = AppSizes.radius6; // 头像圆角
+  static const _avatarSize = AppSizes.spacing50; // 头像尺寸
+  static const _avatarBorderRadius = AppSizes.radius6; // 头像圆角
   static final _avatarPlaceholderColor = AppColors.themed.textHint; // 头像占位颜色
   static final _usernameStyle = TextStyle(
       fontSize: AppSizes.font16,
@@ -31,20 +31,15 @@ class MyQRCodePage extends StatelessWidget {
   static const _padding = EdgeInsets.symmetric(
       horizontal: AppSizes.spacing40, vertical: AppSizes.spacing32); // 页面边距
   static const _spacing = AppSizes.spacing32; // 垂直间距
-  static const _defaultUsername = '未登录'; // 默认用户名
-  static const _defaultUserId = ''; // 默认用户 ID
-  static const _defaultAvatar = ''; // 默认头像 URL
 
-  MyQRCodePage({super.key});
+  const MyQRCodePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final userController = Get.find<UserController>();
-
     return Scaffold(
       backgroundColor: AppColors.themed.pageBackground,
       appBar: AppBar(
-        title: const Text('我的二维码'),
+        title: Text('qr_code.title'.tr),
         centerTitle: true,
         backgroundColor: AppColors.themed.cardSurface,
         elevation: 0,
@@ -67,20 +62,20 @@ class MyQRCodePage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(height: _spacing),
+              const SizedBox(height: _spacing),
 
               /// 用户信息
               _buildUserInfo(controller.userInfo.value as User),
-              SizedBox(height: _spacing),
+              const SizedBox(height: _spacing),
 
               /// 二维码
               _buildQRCode(controller.userInfo.value as User, context),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
 
               /// 提示文字
               Center(
                 child: Text(
-                  '扫一扫上面的二维码，加我为好友',
+                  'qr_code.hint'.tr,
                   style: _hintStyle,
                 ),
               ),
@@ -95,8 +90,8 @@ class MyQRCodePage extends StatelessWidget {
 
   /// 构建用户信息区域（头像和用户名）
   Widget _buildUserInfo(User userInfo) {
-    final username = userInfo.name ?? _defaultUsername;
-    final avatarUrl = userInfo.avatar ?? _defaultAvatar;
+    final username = userInfo.name;
+    final avatarUrl = userInfo.avatar;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -113,13 +108,13 @@ class MyQRCodePage extends StatelessWidget {
                     fit: BoxFit.cover,
                     loadingBuilder: (context, child, loadingProgress) {
                       if (loadingProgress == null) return child;
-                      return Center(child: CircularProgressIndicator());
+                      return const Center(child: CircularProgressIndicator());
                     },
                     errorBuilder: (context, error, stackTrace) {
                       debugPrint('加载头像失败: $error');
                       return Container(
                         color: _avatarPlaceholderColor,
-                        child: Icon(Icons.person,
+                        child: const Icon(Icons.person,
                             size: 40, color: Colors.white),
                       );
                     },
@@ -127,11 +122,11 @@ class MyQRCodePage extends StatelessWidget {
                 : Container(
                     color: _avatarPlaceholderColor,
                     child:
-                        Icon(Icons.person, size: 40, color: Colors.white),
+                        const Icon(Icons.person, size: 40, color: Colors.white),
                   ),
           ),
         ),
-        SizedBox(width: 16),
+        const SizedBox(width: 16),
 
         /// 用户名
         Expanded(
@@ -146,8 +141,8 @@ class MyQRCodePage extends StatelessWidget {
 
   /// 构建二维码区域
   Widget _buildQRCode(User userInfo, BuildContext context) {
-    final userId = userInfo.userId ?? _defaultUserId;
-    final avatarUrl = userInfo.avatar ?? _defaultAvatar;
+    final userId = userInfo.userId;
+    final avatarUrl = userInfo.avatar;
     final qrData =
         Uri.encodeComponent('${AppConstants.friendProfilePrefix}$userId');
 
@@ -174,8 +169,8 @@ class MyQRCodePage extends StatelessWidget {
             debugPrint('二维码生成失败: $error');
             return Center(
               child: Text(
-                '二维码生成失败',
-                style: TextStyle(
+                'qr_code.failed'.tr,
+                style: const TextStyle(
                     color: AppColors.error, fontSize: AppSizes.font14),
               ),
             );

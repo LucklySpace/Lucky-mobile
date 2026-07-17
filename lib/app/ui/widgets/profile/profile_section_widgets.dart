@@ -9,7 +9,12 @@ import '../icon/icon_font.dart';
 class ProfileSectionWidgets {
   ProfileSectionWidgets._();
 
+  /// 大头像：用于用户资料页这类以头像为主视觉的页面
   static const double avatarSize = 100;
+
+  /// 紧凑头像：用于会话详情这类「一行条目」式的头卡，避免占掉半屏
+  static const double compactAvatarSize = 56;
+
   static const double avatarRadius = AppSizes.radius12;
 
   static Widget surfaceSection({required List<Widget> children}) {
@@ -19,26 +24,31 @@ class ProfileSectionWidgets {
     );
   }
 
-  static Widget sectionGap() => SizedBox(height: AppSizes.spacing12);
+  static Widget sectionGap() => const SizedBox(height: AppSizes.spacing12);
 
+  /// 资料头卡片。
+  ///
+  /// [onTap] 传入时**整卡可点**（而非只有头像），并自动显示右侧箭头——会话详情页点它跳到用户资料页。
+  /// [size] 控制头像边长：会话详情用紧凑尺寸（[compactAvatarSize]），资料页可传更大值。
   static Widget profileHeader({
     required String imageUrl,
     required String title,
     String? subtitle,
     String? meta,
-    VoidCallback? onAvatarTap,
+    VoidCallback? onTap,
     Widget? trailing,
     String? heroTag,
+    double size = compactAvatarSize,
   }) {
     Widget avatar = ClipRRect(
       borderRadius: BorderRadius.circular(avatarRadius),
       child: CachedNetworkImage(
         imageUrl: imageUrl,
-        width: avatarSize,
-        height: avatarSize,
+        width: size,
+        height: size,
         fit: BoxFit.cover,
-        placeholder: (_, __) => _avatarPlaceholder(),
-        errorWidget: (_, __, ___) => _avatarPlaceholder(),
+        placeholder: (_, __) => _avatarPlaceholder(size: size),
+        errorWidget: (_, __, ___) => _avatarPlaceholder(size: size),
       ),
     );
 
@@ -46,21 +56,17 @@ class ProfileSectionWidgets {
       avatar = Hero(tag: heroTag, child: avatar);
     }
 
-    if (onAvatarTap != null) {
-      avatar = GestureDetector(onTap: onAvatarTap, child: avatar);
-    }
-
-    return Container(
+    final content = Container(
       color: AppColors.themed.cardSurface,
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSizes.spacing20,
-        vertical: AppSizes.spacing24,
+        horizontal: AppSizes.spacing16,
+        vertical: AppSizes.spacing12,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           avatar,
-          SizedBox(width: AppSizes.spacing20),
+          const SizedBox(width: AppSizes.spacing12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,9 +76,11 @@ class ProfileSectionWidgets {
                     Expanded(
                       child: Text(
                         title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: AppSizes.font22,
-                          fontWeight: FontWeight.bold,
+                          fontSize: AppSizes.font16,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.themed.textPrimary,
                         ),
                       ),
@@ -81,7 +89,7 @@ class ProfileSectionWidgets {
                   ],
                 ),
                 if (subtitle != null && subtitle.isNotEmpty) ...[
-                  SizedBox(height: AppSizes.spacing4),
+                  const SizedBox(height: AppSizes.spacing4),
                   Text(
                     subtitle,
                     style: TextStyle(
@@ -91,11 +99,11 @@ class ProfileSectionWidgets {
                   ),
                 ],
                 if (meta != null && meta.isNotEmpty) ...[
-                  SizedBox(height: AppSizes.spacing8),
+                  const SizedBox(height: AppSizes.spacing4),
                   Text(
                     meta,
                     style: TextStyle(
-                      fontSize: AppSizes.font14,
+                      fontSize: AppSizes.font13,
                       color: AppColors.themed.textSecondary,
                     ),
                   ),
@@ -103,15 +111,26 @@ class ProfileSectionWidgets {
               ],
             ),
           ),
+          // 可点时给出箭头，明示这张卡片能进下一页
+          if (onTap != null) ...[
+            const SizedBox(width: AppSizes.spacing4),
+            Icon(Icons.chevron_right, color: AppColors.themed.textHint),
+          ],
         ],
       ),
     );
+
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(onTap: onTap, child: content),
+    );
   }
 
-  static Widget _avatarPlaceholder() {
+  static Widget _avatarPlaceholder({double size = compactAvatarSize}) {
     return Container(
-      width: avatarSize,
-      height: avatarSize,
+      width: size,
+      height: size,
       color: AppColors.themed.pageBackground,
       child: Icon(Iconfont.person,
           size: AppSizes.spacing40, color: AppColors.themed.textHint),
@@ -139,7 +158,7 @@ class ProfileSectionWidgets {
               color: AppColors.themed.textPrimary,
             ),
           ),
-          SizedBox(width: AppSizes.spacing24),
+          const SizedBox(width: AppSizes.spacing24),
           Expanded(
             child: Text(
               value,
@@ -191,7 +210,7 @@ class ProfileSectionWidgets {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),
@@ -225,7 +244,7 @@ class ProfileSectionWidgets {
           children: [
             if (icon != null) ...[
               Icon(icon, size: 20, color: AppColors.themed.textSecondary),
-              SizedBox(width: AppSizes.spacing16),
+              const SizedBox(width: AppSizes.spacing16),
             ],
             Expanded(
               child: Text(
@@ -265,7 +284,7 @@ class ProfileSectionWidgets {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: AppSizes.iconMedium, color: color),
-            SizedBox(width: AppSizes.spacing12),
+            const SizedBox(width: AppSizes.spacing12),
             Text(
               text,
               style: TextStyle(

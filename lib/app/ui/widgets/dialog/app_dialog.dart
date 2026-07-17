@@ -4,12 +4,28 @@ import 'package:get/get.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 
-/// 统一弹窗工具
+/// 统一弹窗工具——**全应用唯一的弹窗入口**。
 ///
-/// 提供全局一致的确认弹窗、输入弹窗、底部操作菜单。
-/// 所有弹窗均使用圆角卡片 + 品牌主色按钮 + 缩放动画。
+/// 提供确认弹窗、输入弹窗、底部操作菜单。不要再用原生 `AlertDialog`，也不要另起一套
+/// 自定义弹窗：那正是此前 4 套弹窗并存、样式各异的原因。
+///
+/// 视觉规范（简洁 / 美观 / 大方）：
+/// - 大圆角卡片 + 克制的柔和投影，不用分割线切割版面；
+/// - 留白优先：内容区四周 [_padding]，标题与正文、正文与按钮之间层次分明；
+/// - 按钮为并排填充式——取消用中性底、确认用主色（危险操作用错误色），
+///   而非「分割线 + 等分文字按钮」那种密集老式样式；
+/// - 缩放入场动画统一。
 class AppDialog {
   AppDialog._();
+
+  /// 卡片圆角
+  static const double _radius = AppSizes.radius16;
+
+  /// 内容区统一内边距
+  static const double _padding = AppSizes.spacing24;
+
+  /// 按钮高度
+  static const double _buttonHeight = 44;
 
   // ==================== 确认弹窗 ====================
 
@@ -48,13 +64,16 @@ class AppDialog {
         title: title,
         content: content,
         cancelText: cancelText,
-        confirmText: confirmText ?? '确认删除',
+        confirmText: confirmText ?? 'dialog.confirm_delete'.tr,
         confirmColor: AppColors.error,
       );
 
   // ==================== 输入弹窗 ====================
 
-  /// 显示单行输入弹窗，返回用户输入的文本（取消返回 null）
+  /// 显示单行输入弹窗，返回用户输入的文本（取消返回 null）。
+  ///
+  /// [allowEmpty] 为 true 时允许提交空串（如「群昵称」清空即恢复显示原名）；
+  /// 默认 false —— 空输入时确认按钮置灰，避免把名称改没。
   static Future<String?> input({
     required String title,
     String? hintText,
@@ -63,6 +82,7 @@ class AppDialog {
     String? confirmText,
     int maxLength = 50,
     int maxLines = 1,
+    bool allowEmpty = false,
   }) {
     return Get.dialog<String>(
       _InputDialog(
@@ -73,6 +93,7 @@ class AppDialog {
         confirmText: confirmText ?? 'confirm'.tr,
         maxLength: maxLength,
         maxLines: maxLines,
+        allowEmpty: allowEmpty,
       ),
       barrierDismissible: true,
       transitionDuration: const Duration(milliseconds: 250),
@@ -130,93 +151,166 @@ class _ConfirmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing40),
-        decoration: BoxDecoration(
-          color: AppColors.themed.cardSurface,
-          borderRadius: BorderRadius.circular(AppSizes.radius16),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadow,
-              blurRadius: 20,
-              offset: Offset(0, 8),
-            ),
-          ],
+    return _DialogCard(
+      children: [
+        _DialogTitle(title),
+        const SizedBox(height: AppSizes.spacing10),
+        Text(
+          content,
+          style: TextStyle(
+            fontSize: AppSizes.font15,
+            color: AppColors.themed.textSecondary,
+            height: 1.5,
+          ),
+          textAlign: TextAlign.center,
         ),
+        const SizedBox(height: AppSizes.spacing24),
+        _DialogActions(
+          cancelText: cancelText,
+          confirmText: confirmText,
+          confirmColor: confirmColor,
+          onCancel: () => Get.back(result: false),
+          onConfirm: () => Get.back(result: true),
+        ),
+      ],
+    );
+  }
+}
+
+// ==================== 共用外观：卡片 / 标题 / 按钮组 ====================
+
+/// 统一的弹窗卡片：大圆角、柔和投影、四周等距留白。
+class _DialogCard extends StatelessWidget {
+  final List<Widget> children;
+
+  const _DialogCard({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        // 用 padding 而非 margin：保证窄屏上左右留白一致
+        padding: const EdgeInsets.symmetric(horizontal: AppSizes.spacing32),
         child: Material(
-          color: Colors.transparent,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(height: AppSizes.spacing24),
-              // 标题
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppSizes.spacing20),
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: AppSizes.font18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.themed.textPrimary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
+          color: AppColors.themed.cardSurface,
+          borderRadius: BorderRadius.circular(AppDialog._radius),
+          clipBehavior: Clip.antiAlias,
+          // 投影克制：只做轻微悬浮感，不喧宾夺主
+          elevation: 8,
+          shadowColor: AppColors.shadow,
+          child: Padding(
+            padding: const EdgeInsets.all(AppDialog._padding),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DialogTitle extends StatelessWidget {
+  final String text;
+
+  const _DialogTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: AppSizes.font18,
+        fontWeight: FontWeight.w600,
+        color: AppColors.themed.textPrimary,
+      ),
+    );
+  }
+}
+
+/// 并排填充式按钮组：取消（中性底）+ 确认（主色/错误色）。
+class _DialogActions extends StatelessWidget {
+  final String cancelText;
+  final String confirmText;
+  final Color confirmColor;
+  final VoidCallback onCancel;
+
+  /// 为 null 时确认按钮禁用（置灰不可点）
+  final VoidCallback? onConfirm;
+
+  const _DialogActions({
+    required this.cancelText,
+    required this.confirmText,
+    required this.confirmColor,
+    required this.onCancel,
+    required this.onConfirm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.themed;
+    final enabled = onConfirm != null;
+    return Row(
+      children: [
+        Expanded(
+          child: _FilledButton(
+            text: cancelText,
+            background: colors.pageBackground,
+            foreground: colors.textSecondary,
+            onTap: onCancel,
+          ),
+        ),
+        const SizedBox(width: AppSizes.spacing12),
+        Expanded(
+          child: _FilledButton(
+            text: confirmText,
+            background: enabled ? confirmColor : colors.pageBackground,
+            foreground: enabled ? AppColors.textWhite : colors.textHint,
+            onTap: onConfirm,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FilledButton extends StatelessWidget {
+  final String text;
+  final Color background;
+  final Color foreground;
+  final VoidCallback? onTap;
+
+  const _FilledButton({
+    required this.text,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(AppSizes.radius8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: AppDialog._buttonHeight,
+          child: Center(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppSizes.font16,
+                fontWeight: FontWeight.w500,
+                color: foreground,
               ),
-              SizedBox(height: AppSizes.spacing12),
-              // 内容
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppSizes.spacing24),
-                child: Text(
-                  content,
-                  style: TextStyle(
-                    fontSize: AppSizes.font14,
-                    color: AppColors.themed.textSecondary,
-                    height: 1.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              SizedBox(height: AppSizes.spacing24),
-              // 分割线
-              Divider(height: 1, color: AppColors.themed.divider),
-              // 按钮
-              SizedBox(
-                height: AppSizes.spacing50,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _DialogButton(
-                        text: cancelText,
-                        color: AppColors.themed.textSecondary,
-                        onTap: () => Get.back(result: false),
-                        borderRadius: const BorderRadius.only(
-                          bottomLeft: Radius.circular(AppSizes.radius16),
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 1,
-                      color: AppColors.themed.divider,
-                    ),
-                    Expanded(
-                      child: _DialogButton(
-                        text: confirmText,
-                        color: confirmColor,
-                        fontWeight: FontWeight.w600,
-                        onTap: () => Get.back(result: true),
-                        borderRadius: const BorderRadius.only(
-                          bottomRight: Radius.circular(AppSizes.radius16),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -234,6 +328,7 @@ class _InputDialog extends StatefulWidget {
   final String confirmText;
   final int maxLength;
   final int maxLines;
+  final bool allowEmpty;
 
   const _InputDialog({
     required this.title,
@@ -243,6 +338,7 @@ class _InputDialog extends StatefulWidget {
     required this.confirmText,
     required this.maxLength,
     required this.maxLines,
+    required this.allowEmpty,
   });
 
   @override
@@ -251,137 +347,91 @@ class _InputDialog extends StatefulWidget {
 
 class _InputDialogState extends State<_InputDialog> {
   late final TextEditingController _controller;
+  late final ValueNotifier<bool> _canSubmit;
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.initialValue);
+    final initial = widget.initialValue ?? '';
+    _controller = TextEditingController(text: initial)
+      // 进入即全选，方便直接改写而不用先手动清空
+      ..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
+    _canSubmit = ValueNotifier(widget.allowEmpty || initial.trim().isNotEmpty);
+    _controller.addListener(() {
+      _canSubmit.value = widget.allowEmpty || _controller.text.trim().isNotEmpty;
+    });
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _canSubmit.dispose();
     super.dispose();
+  }
+
+  void _submit() {
+    if (!_canSubmit.value) return;
+    Get.back(result: _controller.text.trim());
   }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing40),
-        decoration: BoxDecoration(
-          color: AppColors.themed.cardSurface,
-          borderRadius: BorderRadius.circular(AppSizes.radius16),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadow,
-              blurRadius: 20,
-              offset: Offset(0, 8),
+    final colors = AppColors.themed;
+    return _DialogCard(
+      children: [
+        _DialogTitle(widget.title),
+        const SizedBox(height: AppSizes.spacing16),
+        TextField(
+          controller: _controller,
+          maxLength: widget.maxLength,
+          maxLines: widget.maxLines,
+          autofocus: true,
+          textInputAction:
+              widget.maxLines > 1 ? TextInputAction.newline : TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+          cursorColor: AppColors.primary,
+          style: TextStyle(fontSize: AppSizes.font16, color: colors.textPrimary),
+          decoration: InputDecoration(
+            hintText: widget.hintText,
+            hintStyle:
+                TextStyle(fontSize: AppSizes.font15, color: colors.textHint),
+            filled: true,
+            fillColor: colors.inputFill,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.spacing14,
+              vertical: AppSizes.spacing12,
             ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(height: AppSizes.spacing24),
-              // 标题
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppSizes.spacing20),
-                child: Text(
-                  widget.title,
-                  style: TextStyle(
-                    fontSize: AppSizes.font18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.themed.textPrimary,
-                  ),
-                ),
-              ),
-              SizedBox(height: AppSizes.spacing16),
-              // 输入框
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppSizes.spacing20),
-                child: TextField(
-                  controller: _controller,
-                  maxLength: widget.maxLength,
-                  maxLines: widget.maxLines,
-                  autofocus: true,
-                  style: TextStyle(
-                    fontSize: AppSizes.font14,
-                    color: AppColors.themed.textPrimary,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: widget.hintText,
-                    hintStyle: TextStyle(
-                      fontSize: AppSizes.font14,
-                      color: AppColors.themed.textHint,
-                    ),
-                    filled: true,
-                    fillColor: AppColors.themed.inputFill,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSizes.spacing14,
-                      vertical: AppSizes.spacing12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppSizes.radius8),
-                      borderSide: BorderSide.none,
-                    ),
-                    counterStyle: TextStyle(
-                      fontSize: AppSizes.font12,
-                      color: AppColors.themed.textHint,
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(height: AppSizes.spacing16),
-              // 分割线
-              Divider(height: 1, color: AppColors.themed.divider),
-              // 按钮
-              SizedBox(
-                height: AppSizes.spacing50,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _DialogButton(
-                        text: widget.cancelText,
-                        color: AppColors.themed.textSecondary,
-                        onTap: Get.back,
-                        borderRadius: const BorderRadius.only(
-                          bottomLeft: Radius.circular(AppSizes.radius16),
-                        ),
-                      ),
-                    ),
-                    Container(width: 1, color: AppColors.themed.divider),
-                    Expanded(
-                      child: _DialogButton(
-                        text: widget.confirmText,
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                        onTap: () {
-                          final text = _controller.text.trim();
-                          if (text.isNotEmpty) {
-                            Get.back(result: text);
-                          }
-                        },
-                        borderRadius: const BorderRadius.only(
-                          bottomRight: Radius.circular(AppSizes.radius16),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            counterStyle:
+                TextStyle(fontSize: AppSizes.font12, color: colors.textHint),
+            // 无边框填充式：聚焦时才用主色描边，安静且有反馈
+            border: _inputBorder(Colors.transparent),
+            enabledBorder: _inputBorder(Colors.transparent),
+            focusedBorder: _inputBorder(AppColors.primary),
           ),
         ),
-      ),
+        const SizedBox(height: AppSizes.spacing12),
+        ValueListenableBuilder<bool>(
+          valueListenable: _canSubmit,
+          builder: (_, enabled, __) => _DialogActions(
+            cancelText: widget.cancelText,
+            confirmText: widget.confirmText,
+            confirmColor: AppColors.primary,
+            onCancel: Get.back,
+            // 空输入时禁用，而不是让用户点了没反应
+            onConfirm: enabled ? _submit : null,
+          ),
+        ),
+      ],
     );
   }
+
+  OutlineInputBorder _inputBorder(Color color) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppSizes.radius8),
+        borderSide: color == Colors.transparent
+            ? BorderSide.none
+            : BorderSide(color: color, width: 1.2),
+      );
 }
 
 // ==================== 底部菜单组件 ====================
@@ -462,7 +512,7 @@ class _BottomSheetMenu<T> extends StatelessWidget {
                                     color: action.textColor ??
                                         AppColors.themed.textPrimary,
                                   ),
-                                  SizedBox(
+                                  const SizedBox(
                                       width: AppSizes.spacing8),
                                 ],
                                 Text(
@@ -484,7 +534,7 @@ class _BottomSheetMenu<T> extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(height: AppSizes.spacing8),
+            const SizedBox(height: AppSizes.spacing8),
             // 取消按钮
             Container(
               width: double.infinity,
@@ -517,38 +567,3 @@ class _BottomSheetMenu<T> extends StatelessWidget {
   }
 }
 
-// ==================== 通用弹窗按钮 ====================
-
-class _DialogButton extends StatelessWidget {
-  final String text;
-  final Color color;
-  final FontWeight? fontWeight;
-  final VoidCallback onTap;
-  final BorderRadius borderRadius;
-
-  const _DialogButton({
-    required this.text,
-    required this.color,
-    this.fontWeight,
-    required this.onTap,
-    required this.borderRadius,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: borderRadius,
-      child: Center(
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: AppSizes.font16,
-            color: color,
-            fontWeight: fontWeight ?? FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-}

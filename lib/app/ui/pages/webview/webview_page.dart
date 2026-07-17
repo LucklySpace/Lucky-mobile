@@ -11,7 +11,7 @@ import '../../widgets/common/app_webview.dart';
 /// 简化后的 WebView 容器页面
 /// 具备沉浸式能力，逻辑全部托管给 AppWebView 组件
 class WebViewPage extends StatefulWidget {
-  WebViewPage({super.key});
+  const WebViewPage({super.key});
 
   @override
   State<WebViewPage> createState() => _WebViewPageState();
@@ -19,7 +19,7 @@ class WebViewPage extends StatefulWidget {
 
 class _WebViewPageState extends State<WebViewPage> {
   WebViewController? _webController;
-  String _title = "加载中...";
+  String _title = 'loading'.tr;
   late final String _url;
   late final bool _hideAppBar; // 是否全屏隐藏导航栏
 
@@ -59,22 +59,22 @@ class _WebViewPageState extends State<WebViewPage> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: Text(_title, style: TextStyle(fontSize: 16)),
+      title: Text(_title, style: const TextStyle(fontSize: 16)),
       centerTitle: true,
       elevation: 0,
       leading: IconButton(
-        icon: Icon(Icons.arrow_back_ios_new, size: 20),
-        onPressed: () => Get.back(),
+        icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+        onPressed: Get.back,
       ),
       actions: [
         PopupMenuButton<String>(
-          icon: Icon(Icons.more_horiz),
+          icon: const Icon(Icons.more_horiz),
           onSelected: _handleMenuAction,
           itemBuilder: (context) => [
-            _buildMenuItem('refresh', Icons.refresh, '刷新'),
-            _buildMenuItem('copy', Icons.copy, '复制链接'),
-            _buildMenuItem('share', Icons.share, '分享'),
-            _buildMenuItem('browser', Icons.open_in_browser, '浏览器打开'),
+            _buildMenuItem('refresh', Icons.refresh, 'refresh'.tr),
+            _buildMenuItem('copy', Icons.copy, 'webview.copy_link'.tr),
+            _buildMenuItem('share', Icons.share, 'share.share'.tr),
+            _buildMenuItem('browser', Icons.open_in_browser, 'share.open_browser'.tr),
           ],
         ),
       ],
@@ -88,7 +88,7 @@ class _WebViewPageState extends State<WebViewPage> {
       child: Row(
         children: [
           Icon(icon, size: 20, color: AppColors.themed.textPrimary),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Text(text),
         ],
       ),
@@ -105,7 +105,8 @@ class _WebViewPageState extends State<WebViewPage> {
         // 逻辑已在之前实现，这里简化
         break;
       case 'share':
-        Share.share(currentUrl);
+        // share_plus 11：Share.share() 已废弃，改用 SharePlus.instance.share(ShareParams)
+        SharePlus.instance.share(ShareParams(text: currentUrl));
         break;
       case 'browser':
         launchUrl(Uri.parse(currentUrl), mode: LaunchMode.externalApplication);

@@ -4,14 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' hide MessageType;
 import 'package:get/get.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../../../../config/app_config.dart';
 import '../../../../constants/app_colors.dart';
-import '../../../../constants/app_message.dart';
 import '../../../../constants/app_sizes.dart';
-import '../../../api/api_service.dart';
+import '../../../controller/chat_controller.dart';
+import '../../../models/call_session.dart';
+import '../../../services/call_signaling_service.dart';
+import '../../../services/livekit_call_service.dart';
 import '../../../controller/webrtc_controller.dart';
 import '../../../services/event_bus_service.dart';
 
@@ -23,7 +25,7 @@ import '../../../services/event_bus_service.dart';
 /// - 全屏方案: https://dev59.com/_bTma4cB1Zd3GeqP-a-c
 /// - 屏幕常亮: https://juejin.cn/post/7226745855033540666
 class VideoCallPage extends StatefulWidget {
-  VideoCallPage({Key? key}) : super(key: key);
+  const VideoCallPage({Key? key}) : super(key: key);
 
   @override
   State<VideoCallPage> createState() => _VideoCallPageState();
@@ -40,8 +42,25 @@ class _VideoCallPageState extends State<VideoCallPage>
   late final String _userId; // 当前用户的推流ID
   late final String _friendId; // 对方用户的ID
   late final bool _isInitiator; // 是否为通话发起方
-  bool _isAudioEnabled = false; // 音频是否开启
-  bool _isRemoteSuccess = false; // 远程流是否成功
+  bool _isAudioEnabled = true; // 音频是否开启（LiveKit 连上后默认开麦）
+
+  /// 当前是否走 LiveKit 媒体后端（由服务端下发的 mediaSession.provider 决定）
+  bool _useLiveKit = false;
+
+  LiveKitCallService get _livekit => Get.find<LiveKitCallService>();
+  bool _isRemoteSuccess = false; // SRS 路径：远程流是否拉起来了
+
+  /// 通话是否已由对端结束（拒绝/取消/挂断/离线）。
+  /// 置位后关闭页面时不再回发挂断/取消信令——对端已收尾，避免多余信令。
+  bool _ended = false;
+
+  /// 通话是否真的接通过。
+  ///
+  /// 挂断时据此决定发「挂断(706)」还是「取消(704)」——两者会落成不同的通话记录。
+  /// LiveKit 路径下没有手工拉流的概念，得看房间里有没有出现过对端轨道，
+  /// 否则已接通的通话会被错记成「已取消」。
+  bool get _hasConnectedPeer =>
+      _useLiveKit ? _livekit.remoteVideos.isNotEmpty : _isRemoteSuccess;
   int cameraIndex = 0; // 相机索引
 
   @override
@@ -78,37 +97,50 @@ class _VideoCallPageState extends State<VideoCallPage>
 
   void _setupEventListeners() {
     _eventBus.on('call_accept', (data) async {
-      Get.log("开始拉流");
-      await _startRemoteStream();
+      // LiveKit 下双方进房后 SDK 自动互相订阅轨道，不需要手工拉流
+      if (_useLiveKit) return;
+
+      // SRS 是手工推拉流：主叫必须等被叫接听（对端开始推流）后才能拉，否则必失败
+      Get.log('对方已接听，开始拉流');
+      final srs = Get.find<CallSignalingService>().mediaSession.value?.srs;
+      if (srs == null) {
+        Get.log('⚠️ 尚未拿到媒体会话，跳过拉流');
+        return;
+      }
+      await _startRemoteStream(srs);
     });
 
     _eventBus.on('call_reject', (data) {
-      _handleCallTermination("对方拒绝了通话");
+      _handleCallTermination('call.rejected'.tr);
     });
 
     _eventBus.on('call_cancel', (data) {
-      _handleCallTermination("对方取消了通话");
+      _handleCallTermination('call.canceled'.tr);
     });
 
     _eventBus.on('call_hangup', (data) {
-      _handleCallTermination("对方挂断了通话");
+      _handleCallTermination('call.ended'.tr);
     });
   }
 
   void _handleCallTermination(String message) {
-    Get.snackbar('提示', message,
+    if (_ended) return; // 幂等：多个结束事件只关闭一次
+    _ended = true;
+    Get.snackbar('info'.tr, message,
         backgroundColor: AppColors.themed.cardSurface,
         duration: const Duration(seconds: 2));
+    // 对端已结束通话 → 关闭通话页（释放媒体走 PopScope，_ended 会跳过回发信令）
+    if (mounted) Get.back();
   }
 
-  Future<void> _startRemoteStream() async {
+  Future<void> _startRemoteStream(SrsConnection srs) async {
     try {
       final remoteSuccess = await controller.addRemoteLive(
-        AppConfig.srsServer,
-        '${AppConfig.webRtcServer}$_friendId',
+        srs,
+        _friendId,
         callback: (bool res) {
           if (!res) {
-            Get.snackbar('提示', '远程视频连接失败',
+            Get.snackbar('info'.tr, 'call.remote_video_failed'.tr,
                 backgroundColor: AppColors.themed.cardSurface,
                 duration: const Duration(seconds: 2));
           }
@@ -124,6 +156,23 @@ class _VideoCallPageState extends State<VideoCallPage>
     }
   }
 
+  /// 等待 im-live 在 join 后下发媒体会话（端点/流名/ICE 全由服务端给）
+  Future<MediaSession?> _awaitMediaSession() async {
+    final signaling = Get.find<CallSignalingService>();
+    final existing = signaling.mediaSession.value;
+    if (existing != null) return existing;
+
+    try {
+      return await signaling.signals
+          .firstWhere((s) => s.mediaSession != null)
+          .timeout(const Duration(seconds: 10))
+          .then((s) => s.mediaSession);
+    } catch (e) {
+      Get.log('❌ 等待媒体会话超时: $e');
+      return null;
+    }
+  }
+
   Future<void> _initVideo() async {
     try {
       // 请求相机和麦克风权限
@@ -131,7 +180,42 @@ class _VideoCallPageState extends State<VideoCallPage>
       final micStatus = await Permission.microphone.request();
 
       if (!cameraStatus.isGranted || !micStatus.isGranted) {
-        Get.snackbar('权限提示', '需要相机和麦克风权限才能进行视频通话',
+        Get.snackbar('call.permission_title'.tr, 'call.permission_required'.tr,
+            backgroundColor: AppColors.themed.cardSurface,
+            duration: const Duration(seconds: 2));
+        Get.back();
+        return;
+      }
+
+      final session = await _awaitMediaSession();
+      if (session == null) {
+        Get.snackbar('error'.tr, 'call.media_unavailable'.tr,
+            backgroundColor: AppColors.themed.cardSurface,
+            duration: const Duration(seconds: 2));
+        Get.back();
+        return;
+      }
+
+      // 后端可配 livekit / srs 两种媒体后端，客户端按下发的 provider 选实现。
+      // 生产默认是 livekit。
+      _useLiveKit = session.isLiveKit;
+
+      if (_useLiveKit) {
+        // LiveKit 的媒体协商由 SDK 内部完成，客户端只需拿服务端签发的 token 连房间。
+        // 双方都进房后 SDK 会自动互相订阅轨道，不需要「主叫等被叫接听后再拉流」那一套。
+        final ok = await _livekit.connect(session);
+        if (!ok) {
+          Get.snackbar('error'.tr, 'call.media_connect_failed'.tr,
+              backgroundColor: AppColors.themed.cardSurface,
+              duration: const Duration(seconds: 2));
+          Get.back();
+        }
+        return;
+      }
+
+      final srs = session.srs;
+      if (srs == null) {
+        Get.snackbar('error'.tr, 'call.media_session_incomplete'.tr,
             backgroundColor: AppColors.themed.cardSurface,
             duration: const Duration(seconds: 2));
         Get.back();
@@ -139,14 +223,14 @@ class _VideoCallPageState extends State<VideoCallPage>
       }
 
       await controller.loadDevices();
-      await controller.openVideo();
+      await controller.openVideo(iceServers: srs.iceServers);
 
       final localSuccess = await controller.addLocalMedia(
-        AppConfig.srsServer,
-        '${AppConfig.webRtcServer}$_userId',
+        srs,
+        _userId,
         callback: (bool res) {
           if (!res) {
-            Get.snackbar('提示', '开启本地视频失败',
+            Get.snackbar('info'.tr, 'call.local_video_failed'.tr,
                 backgroundColor: AppColors.themed.cardSurface,
                 duration: const Duration(seconds: 2));
           }
@@ -155,13 +239,14 @@ class _VideoCallPageState extends State<VideoCallPage>
 
       if (!localSuccess) return;
 
-      // 如果为接收方则拉取远程流
+      // SRS 是手工推拉流：被叫方进来时主叫已在推流，可以直接拉；
+      // 主叫方则要等被叫接听（call_accept）后再拉，否则对端还没开始推。
       if (!_isInitiator) {
-        await _startRemoteStream();
+        await _startRemoteStream(srs);
       }
     } catch (e) {
       Get.log('初始化视频失败: $e');
-      Get.snackbar('错误', '视频初始化失败',
+      Get.snackbar('error'.tr, 'call.init_failed'.tr,
           backgroundColor: AppColors.themed.cardSurface,
           duration: const Duration(seconds: 2));
     }
@@ -169,8 +254,12 @@ class _VideoCallPageState extends State<VideoCallPage>
 
   Future<void> _closeVideo() async {
     try {
-      // 关闭控制器中的所有连接和资源
-      await controller.close();
+      // 关闭媒体资源：两套后端各自释放（LiveKit 由 SDK 管，SRS 是我们手工建的 PeerConnection）
+      if (_useLiveKit) {
+        await _livekit.disconnect();
+      } else {
+        await controller.close();
+      }
 
       // 恢复系统 UI 设置
       await SystemChrome.setEnabledSystemUIMode(
@@ -180,16 +269,16 @@ class _VideoCallPageState extends State<VideoCallPage>
       await SystemChrome.setPreferredOrientations(
           [DeviceOrientation.portraitUp]);
 
-      // 发送挂断消息给对方
-      if (_userId.isNotEmpty && _friendId.isNotEmpty) {
+      // 本方主动挂断才发信令给对方：接通过 → 挂断(706)，未接通 → 取消(704)。
+      // 若通话已由对端结束（_ended），对端已收尾，不再回发多余信令。
+      if (!_ended && _userId.isNotEmpty && _friendId.isNotEmpty) {
         try {
-          await Get.find<ApiService>().sendCallMessage({
-            'fromId': _userId,
-            'toId': _friendId,
-            'type': _isRemoteSuccess
-                ? MessageType.rtcHangup.code
-                : MessageType.rtcCancel.code
-          });
+          final video = Get.find<ChatController>().video;
+          if (_hasConnectedPeer) {
+            await video.hangupCall(_friendId);
+          } else {
+            await video.cancelCall(_friendId);
+          }
         } catch (e) {
           Get.log('发送挂断消息时出错: $e');
         }
@@ -222,10 +311,16 @@ class _VideoCallPageState extends State<VideoCallPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return WillPopScope(
-      onWillPop: () async {
+    // WillPopScope 已废弃，改用 PopScope：返回时先释放媒体资源再放行。
+    // canPop:false + onPopInvoked 里手动 pop，保证 _closeVideo 一定先跑完。
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        // 先把 NavigatorState 抓住，再 await——await 之后 context 可能已失效
+        final navigator = Navigator.of(context);
         await _closeVideo();
-        return true;
+        navigator.pop();
       },
       child: Scaffold(
         backgroundColor: AppColors.black,
@@ -246,7 +341,23 @@ class _VideoCallPageState extends State<VideoCallPage>
   }
 
   /// 构建本地视频预览窗口
+  ///
+  /// 两套媒体后端的渲染方式不同，必须按 provider 分流：
+  /// - LiveKit：SDK 自己管理轨道，用它的 [lk.VideoTrackRenderer]；
+  /// - SRS：我们手工做 SDP 协商，渲染的是 [RTCVideoRenderer]。
   Widget _buildLocalVideoPreview() {
+    if (_useLiveKit) {
+      return Obx(() {
+        final track = _livekit.localVideo.value;
+        if (track == null) return _buildLoadingIndicator();
+        return lk.VideoTrackRenderer(
+          track,
+          fit: lk.VideoViewFit.cover,
+          mirrorMode: lk.VideoViewMirrorMode.mirror,
+        );
+      });
+    }
+
     return Obx(() {
       if (controller.rtcList.isEmpty) {
         return _buildLoadingIndicator();
@@ -267,9 +378,10 @@ class _VideoCallPageState extends State<VideoCallPage>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(color: AppColors.textWhite),
-          SizedBox(height: AppSizes.spacing16),
-          Text('正在启动摄像头...', style: TextStyle(color: AppColors.textWhite)),
+          const CircularProgressIndicator(color: AppColors.textWhite),
+          const SizedBox(height: AppSizes.spacing16),
+          Text('call.starting_camera'.tr,
+              style: const TextStyle(color: AppColors.textWhite)),
         ],
       ),
     );
@@ -286,7 +398,7 @@ class _VideoCallPageState extends State<VideoCallPage>
         decoration: BoxDecoration(
           color: AppColors.mask,
           borderRadius: BorderRadius.circular(AppSizes.radius8),
-          border: Border.all(color: AppColors.textWhite.withOpacity(0.3)),
+          border: Border.all(color: AppColors.textWhite.withValues(alpha: 0.3)),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppSizes.radius8),
@@ -298,15 +410,18 @@ class _VideoCallPageState extends State<VideoCallPage>
 
   /// 构建远程视频预览
   Widget _buildRemoteVideoPreview() {
+    if (_useLiveKit) {
+      return Obx(() {
+        // 1:1 通话房间里除了自己只会有一个人
+        final track = _livekit.remoteVideos.values.firstOrNull;
+        if (track == null) return _buildWaitingPeer();
+        return lk.VideoTrackRenderer(track, fit: lk.VideoViewFit.cover);
+      });
+    }
+
     return Obx(() {
       if (controller.rtcList.length < 2) {
-        return Center(
-          child: Text(
-            '等待连接...',
-            style: TextStyle(
-                color: AppColors.textWhite, fontSize: AppSizes.font12),
-          ),
-        );
+        return _buildWaitingPeer();
       }
       final remoteRenderer =
           controller.rtcList[1]['renderer'] as RTCVideoRenderer;
@@ -316,6 +431,16 @@ class _VideoCallPageState extends State<VideoCallPage>
         objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
       );
     });
+  }
+
+  Widget _buildWaitingPeer() {
+    return Center(
+      child: Text(
+        'call.waiting_connect'.tr,
+        style: const TextStyle(
+            color: AppColors.textWhite, fontSize: AppSizes.font12),
+      ),
+    );
   }
 
   /// 构建底部控制按钮
@@ -377,6 +502,11 @@ class _VideoCallPageState extends State<VideoCallPage>
 
   /// 处理摄像头切换事件
   Future<void> _handleCameraSwitch() async {
+    if (_useLiveKit) {
+      await _livekit.switchCamera();
+      return;
+    }
+
     final currentId = controller.cameraIndex;
     final isFront = currentId?.contains('1') ?? true;
     final newDeviceId = controller.getVideoDevice(front: !isFront);
@@ -385,6 +515,13 @@ class _VideoCallPageState extends State<VideoCallPage>
 
   /// 处理音频开关事件
   Future<void> _handleAudioToggle() async {
+    if (_useLiveKit) {
+      final next = !_livekit.micEnabled.value;
+      await _livekit.setMicrophoneEnabled(next);
+      setState(() => _isAudioEnabled = next);
+      return;
+    }
+
     await controller.toggleAudio();
     setState(() {
       _isAudioEnabled = !_isAudioEnabled;

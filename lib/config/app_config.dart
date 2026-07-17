@@ -107,7 +107,12 @@ class AppConfig {
 
   static String get wsServer => '$_wsScheme://$_apiHost:$_wsPort/im';
 
-  static String get meetWsServer => '$_wsScheme://$_apiHost:$_wsPort/meet';
+  /// 通话信令地址：im-live 的 `/live` WebSocket。
+  ///
+  /// 走网关（`/live/**` 已在网关放行、由 im-live 的握手 handler 自行鉴权），
+  /// 因此用网关端口而不是 im-connect 的长连接端口。
+  /// 旧值 `:19000/meet` 端口与路径双错——19000 是 im-connect，且 im-live 的路径是 `/live`。
+  static String get liveWsServer => '$_wsScheme://$_apiHost:$_apiPort/live';
 
   /// 长连接协议：json | proto（与 im-connect-netty lucky.im.connect.netty.config.protocol 一致）
   static String get protocolType =>
@@ -118,6 +123,15 @@ class AppConfig {
   static String get webRtcServer => 'webRTC://$_apiHost/live/';
 
   static String get srsServer => '$_httpScheme://$_apiHost:$_srsPort';
+
+  // ==================== 功能开关 ====================
+
+  /// 钱包功能开关。
+  ///
+  /// 钱包页依赖 `im-wallet` 服务，但 lucky-cloud 里**没有这个模块**——网关配了 `/wallet/**`
+  /// 路由，后面却没有服务在跑。开着的话用户点进去只会一路报错。
+  /// 后端补齐 im-wallet 后把这里改成 true（或改成读环境变量），页面与 API 代码都原样保留。
+  static const bool walletEnabled = false;
 
   // ==================== 应用信息 ====================
 
@@ -160,7 +174,13 @@ class AppConfig {
   static const int connectTimeout = 10;
   static const int receiveTimeout = 10;
   static const int sendTimeout = 10;
-  static const int heartbeatInterval = 20000;
+
+  /// 心跳间隔（毫秒）。
+  ///
+  /// 服务端 im-connect 的 `netty.config.heartBeatTime`（默认 30000ms）同时驱动空闲检测与
+  /// Redis 在线 TTL——无上行 30s 即踢连接。心跳间隔必须显著小于该值，留 ≥2× 容错，
+  /// 否则一次网络抖动就会被误踢。任一侧调整都要复核这个比值。
+  static const int heartbeatInterval = 15000;
   static const int maxReconnectAttempts = 10;
   static const int reconnectBaseDelay = 2;
 
