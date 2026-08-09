@@ -9,6 +9,7 @@ import '../../../config/backend_reachability.dart';
 import '../../../constants/app_message.dart';
 import '../../../constants/group_operation_type.dart';
 import '../../../routes/app_routes.dart';
+import '../../models/call_session.dart';
 import '../../models/chats.dart';
 import '../../models/friend.dart';
 import '../../models/group_member.dart';
@@ -137,8 +138,9 @@ class ChatCoordinatorController extends ChatBaseController {
     _authSubscription = bindAuthEvents(onSessionCleared: resetOnLogout);
 
     // 网络从离线恢复时冲刷离线队列（断网期间发的消息在这里自动补发）
-    _onlineSubscription =
-        Get.find<NetworkService>().onOnlineRestored.listen((_) => flushOutbox());
+    _onlineSubscription = Get.find<NetworkService>()
+        .onOnlineRestored
+        .listen((_) => flushOutbox());
   }
 
   @override
@@ -267,8 +269,8 @@ class ChatCoordinatorController extends ChatBaseController {
       return;
     }
 
-    final chat = chatHint ??
-        await session.findChatByTargetId(targetId, raw.messageType);
+    final chat =
+        chatHint ?? await session.findChatByTargetId(targetId, raw.messageType);
     final normalized = chat != null
         ? MessageNormalizer.enrichWithChat(raw, chat, userId.value)
         : raw;
@@ -293,15 +295,35 @@ class ChatCoordinatorController extends ChatBaseController {
     String text, {
     List<String>? mentionedUserIds,
     bool mentionAll = false,
+    IMessage? replyTo,
   }) =>
       message.sendTextMessage(
         text,
         mentionedUserIds: mentionedUserIds,
         mentionAll: mentionAll,
+        replyTo: replyTo,
       );
 
   /// 发送图片
   Future<void> sendImageMessage(File file) => message.sendImageMessage(file);
+
+  Future<void> sendLocationMessage({
+    required String title,
+    required String address,
+    required double latitude,
+    required double longitude,
+  }) =>
+      message.sendLocationMessage(
+          title: title,
+          address: address,
+          latitude: latitude,
+          longitude: longitude);
+
+  Future<void> sendLocationShareSignal({
+    required String sessionId,
+    required String status,
+  }) =>
+      message.sendLocationShareSignal(sessionId: sessionId, status: status);
 
   /// 发送视频
   Future<void> sendVideoFileMessage(File file, {int? durationSec}) =>
@@ -364,7 +386,10 @@ class ChatCoordinatorController extends ChatBaseController {
         Get.log('⚠️ 同步跳过: $unreachable');
         return;
       }
-      await session.syncFromServer();
+      // 全量拉会话列表（full: true）：多端追平要拿到「本人其他端新建 / 有活动」的会话。
+      // 增量游标是本地会话 MAX(sequence)，而 sequence 是**会话内**序号（跨会话不可比）——
+      // 序号更低的会话会被 `sequence > 游标` 漏掉，从而不进本地列表，syncMessages 也就拉不到它的历史。
+      await session.syncFromServer(full: true);
       await message.syncMessages();
       _lastSyncAt = DateTime.now();
     } finally {
@@ -388,6 +413,11 @@ class ChatCoordinatorController extends ChatBaseController {
   GroupMember? getGroupMember(String groupId, String userId) =>
       group.getGroupMember(groupId, userId);
 
+  /// 全量重拉会话列表（服务端 → 本地库 → 内存）。
+  /// 用于「改群名 / 改备注」——它们不 bump 会话 sequence，增量同步拿不到；
+  /// 且会话标题由服务端按「我的备注 > 公共名」解析，读本地库只会拿到旧名字。
+  Future<void> refreshChatsFromServer() => session.syncFromServer(full: true);
+
   /// 群消息发送者展示（昵称 + 头像 URL）
   GroupSenderDisplay resolveGroupMessageSender({
     required String groupId,
@@ -409,15 +439,25 @@ class ChatCoordinatorController extends ChatBaseController {
   Future<bool> handleCallVideo(Friend friend, {bool isVideo = true}) =>
       video.initiateCall(friend, isVideo: isVideo);
 
-  /// 处理视频通话消息
+  /// 处理视频通话消息（旧 relay 链路）
   Future<void> handleCallMessage(MessageVideoCallDto dto) =>
       video.handleCallMessage(dto);
 
+  /// 处理服务端权威状态帧 call.state（阶段2）
+  Future<void> handleCallState(CallStateFrame frame) =>
+      video.handleCallState(frame);
+
   /// WS 1006：消息操作。457=正在输入（瞬时，不落库）；其余=远程撤回。
   Future<void> handleMessageOperation(dynamic data) async {
-    if (data is Map &&
-        _asInt(data['messageContentType']) == MessageContentType.typing.code) {
+    final contentType = data is Map ? _asInt(data['messageContentType']) : null;
+    if (contentType == MessageContentType.typing.code) {
       _applyRemoteTyping(data);
+      return;
+    }
+
+    if (contentType == MessageContentType.editMessage.code) {
+      final edit = MessageActionHandler.parseEdit(data);
+      if (edit != null) await message.applyRemoteEdit(edit);
       return;
     }
 

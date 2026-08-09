@@ -29,6 +29,8 @@ export 'message_receive.dart';
 export 'message_status.dart';
 // ==================== 在线状态相关 ====================
 export 'online_status.dart';
+// ==================== 发布更新相关 ====================
+export 'release_info.dart';
 // ==================== 搜索相关 ====================
 export 'search.dart';
 export 'message_search_result.dart';

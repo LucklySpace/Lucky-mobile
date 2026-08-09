@@ -6,6 +6,7 @@ import '../../../../config/app_config.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../models/message_receive.dart';
+import '../../../services/download_service.dart';
 import '../icon/icon_font.dart';
 import '../../../controller/chat_controller.dart';
 import 'bubble_frame.dart';
@@ -22,7 +23,8 @@ class FileBubble extends StatelessWidget {
   static const _nameStyle = TextStyle(
       fontSize: AppSizes.font14, fontWeight: FontWeight.w500); // 文件名样式
   static final _sizeStyle = TextStyle(
-      fontSize: AppSizes.font12, color: AppColors.themed.textSecondary); // 文件大小样式
+      fontSize: AppSizes.font12,
+      color: AppColors.themed.textSecondary); // 文件大小样式
   static const _spacing = AppSizes.spacing8; // 水平间距
 
   final IMessage message; // 消息对象
@@ -74,8 +76,9 @@ class FileBubble extends StatelessWidget {
           child: Container(
             padding: _bubblePadding,
             decoration: BoxDecoration(
-              color:
-                  isMe ? AppColors.primary.withValues(alpha: 0.1) : AppColors.themed.cardSurface,
+              color: isMe
+                  ? AppColors.primary.withValues(alpha: 0.1)
+                  : AppColors.themed.cardSurface,
               // 四角统一圆角，与图片/视频气泡一致（不再用不对称尖尾角）
               borderRadius: BorderRadius.circular(AppSizes.radius12),
             ),
@@ -86,7 +89,8 @@ class FileBubble extends StatelessWidget {
                 Iconfont.buildIcon(
                   icon: _getFileIcon(fileBody.suffix ?? ''),
                   size: _iconSize,
-                  color: isMe ? AppColors.primary : AppColors.themed.textPrimary,
+                  color:
+                      isMe ? AppColors.primary : AppColors.themed.textPrimary,
                 ),
                 const SizedBox(width: _spacing),
 
@@ -108,16 +112,13 @@ class FileBubble extends StatelessWidget {
                       const SizedBox(height: AppSizes.spacing2),
                       Text(
                         _formatFileSize(fileBody.size ?? 0),
-                        style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: AppColors.themed.textSecondary) ??
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: AppColors.themed.textSecondary) ??
                             _sizeStyle,
                       ),
                     ],
                   ),
                 ),
-
               ],
             ),
           ),
@@ -143,9 +144,9 @@ class FileBubble extends StatelessWidget {
     return '${(size / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
-  /// 打开文件：交给系统（浏览器 / 对应 App）处理。
+  /// 打开文件：先**断点续传**下载到设备再本地打开；下载或本地打开失败则回退到外部打开远端 URL。
   ///
-  /// 之前这里只是弹一个「即将打开文件」的提示，实际什么都不做。
+  /// 下载走 [DownloadService]：持久 `.part` + `Range` 续传，断网/重启可续；已下载过则幂等直接打开。
   Future<void> _openFile(FileMessageBody fileBody) async {
     final url = AppConfig.getFullUrl(fileBody.path);
     if (url.isEmpty) {
@@ -153,9 +154,74 @@ class FileBubble extends StatelessWidget {
       return;
     }
 
+    final fileName = fileBody.name ?? 'download';
+    final progress = 0.0.obs;
+
+    // 下载进度对话框（不可手动关闭；下载结束由代码关闭）
+    Get.dialog(
+      PopScope(
+        canPop: false,
+        child: Center(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSizes.spacing16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Obx(() => SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: CircularProgressIndicator(
+                          value: progress.value > 0 ? progress.value : null,
+                        ),
+                      )),
+                  const SizedBox(height: AppSizes.spacing12),
+                  Text('bubble.downloading'.tr),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      barrierDismissible: false,
+    );
+
+    String localPath;
+    try {
+      localPath = await Get.find<DownloadService>().download(
+        url,
+        fileName: fileName,
+        onProgress: (received, total) {
+          if (total > 0) progress.value = received / total;
+        },
+      );
+    } catch (_) {
+      if (Get.isDialogOpen ?? false) Get.back();
+      // 下载失败 → 回退外部打开远端 URL（保持原有可用行为）
+      if (!await _launchExternal(url)) {
+        Get.snackbar('info'.tr, 'bubble.download_failed'.tr);
+      }
+      return;
+    }
+
+    if (Get.isDialogOpen ?? false) Get.back();
+
+    // 优先本地打开；本地打开失败再回退外部打开远端 URL
+    if (!await _launchExternal(Uri.file(localPath).toString())) {
+      if (!await _launchExternal(url)) {
+        Get.snackbar('info'.tr, 'bubble.file_saved'.tr);
+      }
+    }
+  }
+
+  /// 用系统外部应用打开一个 URL/本地文件；返回是否成功（异常也归为失败）。
+  Future<bool> _launchExternal(String url) async {
     final uri = Uri.tryParse(url);
-    if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      Get.snackbar('info'.tr, 'bubble.cannot_open_file'.tr);
+    if (uri == null) return false;
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
     }
   }
 }

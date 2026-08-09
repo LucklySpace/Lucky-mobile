@@ -11,6 +11,7 @@ import '../app/ui/pages/contacts/groups_list_page.dart';
 import '../app/ui/pages/home/home_page.dart';
 import '../app/ui/pages/login/login_page.dart';
 import '../app/ui/pages/contacts/invite_group_members_page.dart';
+import '../app/ui/pages/contacts/nearby_people_page.dart';
 import '../app/ui/pages/message/chat_info_page.dart';
 import '../app/ui/pages/message/group_announcement_page.dart';
 import '../app/ui/pages/message/group_chat_info_page.dart';
@@ -26,6 +27,7 @@ import '../app/ui/pages/search/search_category_page.dart';
 import '../app/ui/pages/setting/about_page.dart';
 import '../app/ui/pages/setting/language_setting_page.dart';
 import '../app/ui/pages/setting/notification_setting_page.dart';
+import '../app/ui/pages/setting/devices_page.dart';
 import '../app/ui/pages/setting/security_setting_page.dart';
 import '../app/ui/pages/setting/setting_page.dart';
 import '../app/ui/pages/setting/storage_setting_page.dart';
@@ -38,6 +40,7 @@ import '../app/ui/pages/wallet/wallet_receive_page.dart';
 import '../app/ui/pages/wallet/wallet_result_page.dart';
 import '../app/ui/pages/wallet/wallet_transaction_detail_page.dart';
 import '../app/ui/pages/wallet/wallet_transfer_page.dart';
+import '../app/ui/pages/ai/ai_chat_page.dart';
 import '../app/ui/pages/webview/webview_page.dart';
 import 'app_route_auth.dart';
 import 'app_route_guest.dart';
@@ -94,6 +97,18 @@ class AppPages {
 
   /// 首页子路由列表
   static final homeChildRoutes = <GetPage>[
+    GetPage(
+      name: Routes.NEARBY_PEOPLE,
+      page: () => const NearbyPeoplePage(),
+      transitionDuration: _defaultTransitionDuration,
+      curve: _defaultCurve,
+    ),
+    GetPage(
+      name: Routes.AI_CHAT,
+      page: () => const AIChatPage(),
+      transitionDuration: _defaultTransitionDuration,
+      curve: _defaultCurve,
+    ),
     // /// 会话页面：显示用户聊天会话列表（未启用）
     // GetPage(
     //   name: Routes.CHAT,
@@ -210,6 +225,14 @@ class AppPages {
     GetPage(
       name: Routes.SEARCH,
       page: () => const SearchPage(),
+      transitionDuration: _defaultTransitionDuration,
+      curve: _defaultCurve,
+    ),
+
+    /// 已登录设备（此刻在线的端，可踢下线）
+    GetPage(
+      name: Routes.DEVICES,
+      page: () => const DevicesPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),

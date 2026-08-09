@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import '../app/api/api_service.dart';
 import '../config/app_config.dart';
+import '../app/controller/device_controller.dart';
 import '../app/controller/chat_controller.dart';
 import '../app/controller/contact_controller.dart';
 import '../app/controller/home_controller.dart';
@@ -17,6 +18,7 @@ import '../app/services/livekit_call_service.dart';
 import '../app/services/network_service.dart';
 import '../app/services/notification_service.dart';
 import '../app/services/push_notification_service.dart';
+import '../app/services/download_service.dart';
 import '../app/services/upload_service.dart';
 import '../app/services/websocket_service.dart';
 
@@ -28,6 +30,7 @@ class AppAllBinding extends Bindings {
     Get.put(WebSocketService()); // ✅ 注入 websocket
     Get.put(NetworkService()); // 网络状态（离线队列依赖它）
     Get.put(UploadService()); // 文件上传（identifier = 内容 md5）
+    Get.put(DownloadService()); // 文件下载（断点续传：.part + Range）
     Get.put(CallSignalingService()); // im-live /live 通话信令
     Get.put(LiveKitCallService()); // LiveKit 媒体后端（后端默认 provider）
     Get.put(NfcService(), permanent: true);
@@ -43,6 +46,9 @@ class AppAllBinding extends Bindings {
     Get.put(ChatController(), permanent: true);
     Get.put(HomeController(), permanent: true);
     Get.put(StickerController(), permanent: true);
+    // 会话列表顶部的「已登录 N 台其他设备」横幅要用它，故常驻；
+    // 设备清单是在线态、不落库，onInit 里首拉一次，之后按需刷新。
+    Get.put(DeviceController(), permanent: true);
 
     // 钱包功能默认关闭（im-wallet 服务在 lucky-cloud 里不存在，见 AppConfig.walletEnabled）。
     // 常驻注册的话它 onInit 里就会去请求那个不存在的服务，白白报错。

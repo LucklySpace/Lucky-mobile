@@ -15,6 +15,7 @@ import '../../models/chats.dart';
 import '../../models/message_receive.dart';
 import '../../models/message_status.dart';
 import '../../models/sticker.dart';
+import '../user_controller.dart';
 import '../../services/message_normalizer.dart';
 import '../../services/message_ordering.dart';
 import '../../services/message_store.dart';
@@ -39,6 +40,8 @@ class ChatMessageController extends ChatBaseController {
   final RxBool isLoadingMore = false.obs;
   final RxBool hasMoreMessages = true.obs;
   final RxBool isSyncing = false.obs;
+  final Rxn<IMessage> replyingTo = Rxn<IMessage>();
+  final RxnString reeditDraft = RxnString();
 
   final int pageSize = AppConstants.defaultPageSize;
 
@@ -57,6 +60,8 @@ class ChatMessageController extends ChatBaseController {
 
   void clear() {
     messageList.clear();
+    replyingTo.value = null;
+    reeditDraft.value = null;
     _ackedMessageIds.clear();
   }
 
@@ -129,6 +134,7 @@ class ChatMessageController extends ChatBaseController {
     Chats? chat,
     List<String>? mentionedUserIds,
     bool mentionAll = false,
+    IMessage? replyTo,
   }) async {
     final trimmedText = text.trim();
     final validationError = Validator.validateMessageLength(trimmedText);
@@ -143,6 +149,35 @@ class ChatMessageController extends ChatBaseController {
       chatOverride: chat,
       mentionedUserIds: mentionedUserIds,
       mentionAll: mentionAll,
+      replyMessage: replyTo == null ? null : _replyInfo(replyTo),
+    );
+  }
+
+  void beginReply(IMessage message) {
+    // 消息操作和系统通知不属于可回复的用户内容。
+    if (message.messageType == MessageType.messageOperation.code ||
+        message.messageContentType == MessageContentType.tip.code) {
+      return;
+    }
+    replyingTo.value = message;
+  }
+
+  void cancelReply() => replyingTo.value = null;
+
+  void beginReedit(IMessage recalledMessage) {
+    final text = recalledMessage.extra?['recalledOriginalText']?.toString();
+    if (text == null || text.trim().isEmpty) return;
+    reeditDraft.value = text;
+  }
+
+  static ReplyMessageInfo _replyInfo(IMessage message) {
+    var preview = message.getMessageBodyText().trim();
+    if (preview.length > 80) preview = '${preview.substring(0, 80)}…';
+    return ReplyMessageInfo(
+      messageId: message.messageId,
+      fromId: message.fromId,
+      previewText: preview,
+      messageContentType: message.messageContentType,
     );
   }
 
@@ -213,8 +248,8 @@ class ChatMessageController extends ChatBaseController {
     // 1) 本地文件先造一条 sending 消息立即上屏 + 落库
     final pending = _buildPendingMessage(
       chat: targetChat,
-      body: AudioMessageBody(
-          path: file.path, duration: durationSec, size: size),
+      body:
+          AudioMessageBody(path: file.path, duration: durationSec, size: size),
       contentType: MessageContentType.audio.code,
       tempId: tempId,
     );
@@ -287,6 +322,43 @@ class ChatMessageController extends ChatBaseController {
     );
   }
 
+  /// 发送位置消息(300)：坐标+名称+地址随体，接收端静态图按坐标即取即渲染。
+  Future<void> sendLocationMessage({
+    required String title,
+    required String address,
+    required double latitude,
+    required double longitude,
+    Chats? chat,
+  }) async {
+    await _sendMessage(
+      body: LocationMessageBody(
+        title: title,
+        address: address,
+        latitude: latitude,
+        longitude: longitude,
+      ),
+      contentType: MessageContentType.location.code,
+      chatOverride: chat,
+    );
+  }
+
+  /// 实时位置共享信令(301)：会话内「发起/结束了位置共享」卡片。
+  Future<void> sendLocationShareSignal({
+    required String sessionId,
+    required String status,
+    Chats? chat,
+  }) async {
+    await _sendMessage(
+      body: LocationShareMessageBody(
+        sessionId: sessionId,
+        status: status,
+        operatorId: UserController.to.userId.value,
+      ),
+      contentType: MessageContentType.locationShare.code,
+      chatOverride: chat,
+    );
+  }
+
   // ==================== 发送核心 ====================
 
   /// 通用消息发送：**乐观上屏 → 请求在途 → 成功替换 / 失败置红**。
@@ -305,6 +377,7 @@ class ChatMessageController extends ChatBaseController {
     Chats? chatOverride,
     List<String>? mentionedUserIds,
     bool mentionAll = false,
+    ReplyMessageInfo? replyMessage,
   }) async {
     if (!ensureUserId()) return;
 
@@ -319,6 +392,7 @@ class ChatMessageController extends ChatBaseController {
       tempId: tempId,
       mentionedUserIds: mentionedUserIds,
       mentionAll: mentionAll,
+      replyMessage: replyMessage,
     );
 
     // 立刻上屏 + 落库（messageId 暂时用 tempId 占位）：先推进会话摘要，
@@ -384,6 +458,7 @@ class ChatMessageController extends ChatBaseController {
       messageTime: pending.messageTime,
       mentionedUserIds: pending.mentionedUserIds,
       mentionAll: pending.mentionAll ?? false,
+      replyMessage: pending.replyMessage,
     );
 
     // 先登记回执关联，再上行——避免 ACK 早于 track 到达而丢失
@@ -420,6 +495,25 @@ class ChatMessageController extends ChatBaseController {
     final current = messageList[idx];
     if (current.sendStatus.isSent) return;
     await _patchLocalMessage(current.copyWith(sendStatus: status), chat);
+  }
+
+  /// 业务 SEND_FAILED(304)：按 requestId 把占位消息置为失败。
+  ///
+  /// 覆盖「connect 已回 ACK_RESP(301)→sent，之后 im-message 才因敏感词/禁言/拉黑拒绝」的场景：
+  /// 此时发送 Completer 已完成、[WsRequestRegistry.reject] 已空操作、[_deliver] 的失败分支不再触发，
+  /// 必须由此直接落失败态，否则被拦截的消息会静默停在「已发送」。原因文案已由调用方 toast 提示。
+  ///
+  /// 仅处理仍在当前会话且**未被真实下行认领**（messageId 仍等于本地 requestId）的占位——
+  /// 已认领即确已送达，不回退；已是失败态则去重。
+  Future<void> markUpstreamFailed(String requestId) async {
+    final idx = messageList.indexWhere((m) => m.messageTempId == requestId);
+    if (idx == -1) return;
+    final current = messageList[idx];
+    if (current.messageId != requestId) return;
+    if (current.sendStatus.isFailed) return;
+    final failed = current.copyWith(sendStatus: MessageSendStatus.failed);
+    messageList[idx] = failed;
+    await _persistMessage(failed);
   }
 
   /// 冲刷离线队列：把所有排队中的消息按原始顺序重发一遍。
@@ -481,6 +575,7 @@ class ChatMessageController extends ChatBaseController {
     required String tempId,
     List<String>? mentionedUserIds,
     bool mentionAll = false,
+    ReplyMessageInfo? replyMessage,
   }) {
     final isGroup = chat.chatType == MessageType.groupMessage.code;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -500,6 +595,7 @@ class ChatMessageController extends ChatBaseController {
       messageType: chat.chatType,
       mentionedUserIds: mentionedUserIds,
       mentionAll: mentionAll ? true : null,
+      replyMessage: replyMessage,
       sendStatus: MessageSendStatus.sending,
     );
   }
@@ -564,10 +660,11 @@ class ChatMessageController extends ChatBaseController {
 
       if (res.isSuccess) {
         showSuccess('消息已撤回');
-        await _deleteMessageFromDb(message);
-        // RxList 的 removeWhere / insert / []= 内部已经 refresh 过了，
-        // 再手动调一次 refresh() 等于让整个列表白重建一遍。
-        messageList.removeWhere((m) => m.messageId == messageId);
+        final placeholder =
+            _recalledPlaceholder(message, operatorId: userId.value);
+        await _persistMessage(placeholder);
+        final index = messageList.indexWhere((m) => m.messageId == messageId);
+        if (index != -1) messageList[index] = placeholder;
       } else {
         throw BusinessException(res.message);
       }
@@ -697,6 +794,9 @@ class ChatMessageController extends ChatBaseController {
       }
 
       final chats = await db.chatsDao.getAllChats(userId.value) ?? [];
+      // 诊断：本轮要历史同步的会话集合——「没同步」的会话先看它在不在这里
+      Get.log('📥 历史同步：本地会话 ${chats.length} 个 → '
+          '${chats.map((c) => '[chat=${c.chatId} to=${c.toId} type=${c.chatType} syncedUpTo=${c.syncedUpTo}]').join(' ')}');
       for (final chat in chats) {
         try {
           await _syncHistoryForChat(chat);
@@ -738,9 +838,76 @@ class ChatMessageController extends ChatBaseController {
   /// WS 1006 / 远程撤回
   Future<void> applyRemoteRecall(String recalledMessageId) async {
     if (recalledMessageId.isEmpty) return;
+    final index =
+        messageList.indexWhere((m) => m.messageId == recalledMessageId);
+    if (index == -1) {
+      // 当前窗口没有原消息时先清除旧正文；下次历史同步会按服务端 recalled ext 还原占位。
+      await _deleteRecalledById(recalledMessageId);
+      return;
+    }
+    final placeholder = _recalledPlaceholder(messageList[index]);
+    await _persistMessage(placeholder);
+    messageList[index] = placeholder;
+  }
 
-    await _deleteRecalledById(recalledMessageId);
-    messageList.removeWhere((m) => m.messageId == recalledMessageId);
+  Future<void> applyRemoteEdit(EditMessageBody edit) async {
+    final targetId = edit.messageId;
+    final contentType = edit.newMessageContentType;
+    final newBody = edit.newMessageBody;
+    if (targetId == null ||
+        targetId.isEmpty ||
+        contentType == null ||
+        newBody == null) {
+      return;
+    }
+
+    final index = messageList.indexWhere((m) => m.messageId == targetId);
+    if (index == -1) return;
+    final original = messageList[index];
+    final parsed = IMessage.fromJson({
+      'fromId': original.fromId,
+      'messageId': original.messageId,
+      'messageType': original.messageType,
+      'messageContentType': contentType,
+      'messageBody': newBody,
+      'messageTime': original.messageTime,
+      'sequence': original.sequence,
+      'toId': original.toId,
+      'groupId': original.groupId,
+    });
+    final updated = original.copyWith(
+      messageContentType: contentType,
+      messageBody: parsed.messageBody,
+      extra: {
+        ...?original.extra,
+        'edited': true,
+        'editorId': edit.editorId,
+        'editTime': edit.editTime,
+      },
+    );
+    await _persistMessage(updated);
+    messageList[index] = updated;
+  }
+
+  IMessage _recalledPlaceholder(IMessage original, {String? operatorId}) {
+    final mine = MessageNormalizer.isSameUser(
+      operatorId ?? original.fromId,
+      userId.value,
+    );
+    return original.copyWith(
+      messageContentType: MessageContentType.tip.code,
+      messageBody: SystemMessageBody(
+        text: mine ? '你撤回了一条消息' : '对方撤回了一条消息',
+      ),
+      extra: {
+        ...?original.extra,
+        'recalled': true,
+        'recalledOriginalText': original.messageBody is TextMessageBody
+            ? original.getMessageBodyText()
+            : null,
+        'canReedit': mine && original.messageBody is TextMessageBody,
+      },
+    );
   }
 
   /// 发送成功时保证当前打开会话立即展示（ingest 可能因路由字段缺失而跳过）
@@ -843,6 +1010,8 @@ class ChatMessageController extends ChatBaseController {
       }
 
       final messages = response.data ?? [];
+      Get.log(
+          '📥 会话 ${chat.chatId} 拉历史: minSequence=$minSequence 返回 ${messages.length} 条 (session=$parsedSessionId)');
       if (messages.isEmpty) break;
 
       for (final message in messages) {
@@ -891,7 +1060,8 @@ class ChatMessageController extends ChatBaseController {
     bool fromHistorySync = false,
   }) async {
     if (onIngest != null) {
-      await onIngest!(message, chatHint: chatHint, fromHistorySync: fromHistorySync);
+      await onIngest!(message,
+          chatHint: chatHint, fromHistorySync: fromHistorySync);
     }
   }
 
@@ -917,7 +1087,24 @@ class ChatMessageController extends ChatBaseController {
 
   Future<void> _persistMessage(IMessage message) async {
     if (MessageNormalizer.isRecall(message)) {
-      await _deleteRecalledMessage(message);
+      final recalledId = MessageNormalizer.recalledMessageId(message);
+      if (recalledId == null || recalledId.isEmpty) return;
+      final index = messageList.indexWhere((m) => m.messageId == recalledId);
+      if (index != -1) {
+        final operator =
+            RecallMessageBody.fromMessageBody(message.messageBody)?.operatorId;
+        await MessageStore.put(
+          db,
+          _recalledPlaceholder(messageList[index], operatorId: operator),
+          userId.value,
+        );
+      } else if (message.messageType != MessageType.messageOperation.code) {
+        // 历史接口返回的是已经被改写为 453 的原记录，可直接保留为撤回占位。
+        await MessageStore.put(db, message, userId.value);
+      } else {
+        // WS 操作帧不属于会话记录；当前窗口又没有原消息，只清理可能残留的正文。
+        await _deleteRecalledById(recalledId);
+      }
       return;
     }
 
@@ -928,10 +1115,6 @@ class ChatMessageController extends ChatBaseController {
 
     // 一律走 MessageStore：它保证基表与全文索引同进同退（别改回直接调 DAO）
     await MessageStore.put(db, message, userId.value);
-  }
-
-  Future<void> _deleteMessageFromDb(IMessage message) async {
-    await _deleteMessageById(message.messageId, message.messageType);
   }
 
   Future<void> _deleteMessageById(String messageId, int messageType) async {
@@ -947,12 +1130,6 @@ class ChatMessageController extends ChatBaseController {
     if (userId.isEmpty) return;
     await db.singleMessageDao.requeueStaleSending(userId.value);
     await db.groupMessageDao.requeueStaleSending(userId.value);
-  }
-
-  Future<void> _deleteRecalledMessage(IMessage recallMessage) async {
-    final recalledId = MessageNormalizer.recalledMessageId(recallMessage);
-    if (recalledId == null || recalledId.isEmpty) return;
-    await _deleteRecalledById(recalledId);
   }
 
   /// 撤回：把被撤回的那条从本地抹掉（撤回信令只带 messageId、不带会话类型）。
@@ -975,7 +1152,17 @@ class ChatMessageController extends ChatBaseController {
     if (MessageNormalizer.isRecall(message)) {
       final recalledId = MessageNormalizer.recalledMessageId(message);
       if (recalledId != null && recalledId.isNotEmpty) {
-        messageList.removeWhere((m) => m.messageId == recalledId);
+        final index = messageList.indexWhere((m) => m.messageId == recalledId);
+        if (index != -1) {
+          final operator =
+              RecallMessageBody.fromMessageBody(message.messageBody)
+                  ?.operatorId;
+          messageList[index] =
+              _recalledPlaceholder(messageList[index], operatorId: operator);
+        } else if (message.messageType != MessageType.messageOperation.code) {
+          messageList.add(message);
+          messageList.sort(MessageOrdering.descending);
+        }
       }
       return;
     }

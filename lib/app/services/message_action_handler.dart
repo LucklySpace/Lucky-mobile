@@ -22,4 +22,13 @@ class MessageActionHandler {
 
     return null;
   }
+
+  static EditMessageBody? parseEdit(dynamic data) {
+    if (data is! Map) return null;
+    final map = Map<String, dynamic>.from(data);
+    final body = map['messageBody'];
+    if (body is! Map) return null;
+    final edit = EditMessageBody.fromJson(Map<String, dynamic>.from(body));
+    return edit.messageId?.isNotEmpty == true ? edit : null;
+  }
 }

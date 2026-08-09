@@ -4,7 +4,9 @@ import 'package:get/get.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
+import '../../../../routes/app_routes.dart';
 import '../../../controller/chat_controller.dart';
+import '../../../controller/device_controller.dart';
 import '../../../controller/user_controller.dart';
 import '../../../models/chats.dart';
 import '../../widgets/chat/chat_item.dart';
@@ -19,8 +21,49 @@ class ChatPage extends GetView<ChatController> {
     return Scaffold(
       backgroundColor: AppColors.themed.pageBackground,
       appBar: _buildAppBar(context),
-      body: Obx(() => _buildChatList(context, controller.chatList)),
+      body: Column(
+        children: [
+          _buildDeviceBanner(),
+          Expanded(
+              child: Obx(() => _buildChatList(context, controller.chatList))),
+        ],
+      ),
     );
+  }
+
+  /// 「已登录 N 台其他设备」——对齐微信：仅当本机之外还有端在线时才出现。
+  ///
+  /// 常驻在列表上方而不随列表滚动：它是账号级状态，滚走了反而不易察觉。
+  /// 设备清单是**在线态**（服务端读注册表），对端断线后这条会自动消失。
+  Widget _buildDeviceBanner() {
+    final deviceController = Get.find<DeviceController>();
+    return Obx(() {
+      final count = deviceController.otherDeviceCount;
+      if (count <= 0) return const SizedBox.shrink();
+      final colors = AppColors.themed;
+      return InkWell(
+        onTap: () => Get.toNamed('${Routes.HOME}${Routes.DEVICES}'),
+        child: Container(
+          color: colors.cardSurface,
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.spacing16, vertical: AppSizes.spacing12),
+          child: Row(
+            children: [
+              Icon(Icons.devices_outlined, size: 20, color: colors.textHint),
+              const SizedBox(width: AppSizes.spacing12),
+              Expanded(
+                child: Text(
+                  'device.banner_others'.trParams({'count': '$count'}),
+                  style: TextStyle(
+                      fontSize: AppSizes.font14, color: colors.textSecondary),
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 18, color: colors.textHint),
+            ],
+          ),
+        ),
+      );
+    });
   }
 
   /// 构建 AppBar，包含头像、用户名和操作按钮
@@ -57,7 +100,8 @@ class ChatPage extends GetView<ChatController> {
       ),
       actions: [
         IconButton(
-          icon: Icon(Iconfont.search, color: AppColors.themed.textPrimary, size: 22),
+          icon: Icon(Iconfont.search,
+              color: AppColors.themed.textPrimary, size: 22),
           onPressed: () => controller.openSearch(),
         ),
         _buildPopupMenuButton(context),
@@ -78,20 +122,21 @@ class ChatPage extends GetView<ChatController> {
               fit: BoxFit.cover,
               placeholder: (context, url) => Container(
                 color: AppColors.themed.pageBackground,
-                child:
-                    Icon(Iconfont.person, size: 20, color: AppColors.themed.textHint),
+                child: Icon(Iconfont.person,
+                    size: 20, color: AppColors.themed.textHint),
               ),
               errorWidget: (context, url, error) => Container(
                 color: AppColors.themed.pageBackground,
-                child:
-                    Icon(Iconfont.person, size: 20, color: AppColors.themed.textHint),
+                child: Icon(Iconfont.person,
+                    size: 20, color: AppColors.themed.textHint),
               ),
             )
           : Container(
               width: 36,
               height: 36,
               color: AppColors.themed.pageBackground,
-              child: Icon(Iconfont.person, size: 20, color: AppColors.themed.textHint),
+              child: Icon(Iconfont.person,
+                  size: 20, color: AppColors.themed.textHint),
             ),
     );
   }
@@ -109,7 +154,8 @@ class ChatPage extends GetView<ChatController> {
       itemBuilder: (context) => [
         _buildPopupItem('create_group', Iconfont.add, 'chat.create_group'.tr),
         _buildPopupItem('scan', Iconfont.scan, 'scan.title'.tr),
-        _buildPopupItem('add_friend', Iconfont.addFriend, 'chat.add_friend_group'.tr),
+        _buildPopupItem(
+            'add_friend', Iconfont.addFriend, 'chat.add_friend_group'.tr),
       ],
       onSelected: controller.onMenuSelected,
     );
@@ -182,7 +228,8 @@ class ChatPage extends GetView<ChatController> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('liaotian'),
-              size: 80, color: AppColors.themed.textHint.withValues(alpha: 0.3)),
+              size: 80,
+              color: AppColors.themed.textHint.withValues(alpha: 0.3)),
           const SizedBox(height: AppSizes.spacing16),
           Text(
             'chat.no_records'.tr,

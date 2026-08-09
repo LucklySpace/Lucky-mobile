@@ -35,6 +35,13 @@ migrate_working_dir/
 
 # Environment variables
 .env
+.env.production
+
+# Release signing and collected artifacts
+/android/key.properties
+*.jks
+*.keystore
+/release/
 
 # Symbolication related
 app.*.symbols

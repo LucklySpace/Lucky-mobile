@@ -43,7 +43,11 @@ class GroupMember {
   final int? mute;
 
   /// 群内昵称
-  final String? alias;
+  /// 他在本群的群昵称（公开，全群可见）
+  final String? groupNickname;
+
+  /// 我给他设的好友备注（私有，仅本人可见）
+  final String? friendRemark;
 
   /// 角色 (0: 群主, 1: 管理员, 2: 普通成员)
   final int? role;
@@ -60,7 +64,8 @@ class GroupMember {
     this.location,
     this.selfSignature,
     this.mute,
-    this.alias,
+    this.groupNickname,
+    this.friendRemark,
     this.role,
     this.joinType,
   });
@@ -68,9 +73,7 @@ class GroupMember {
   /// 从 JSON 解析
   factory GroupMember.fromJson(Map<String, dynamic> json) {
     return GroupMember(
-      userId: json['userId']?.toString() ??
-          json['memberId']?.toString() ??
-          '',
+      userId: json['userId']?.toString() ?? json['memberId']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       avatar: json['avatar']?.toString() ?? '',
       gender: _parseIntSafely(json['gender']),
@@ -78,7 +81,8 @@ class GroupMember {
       location: json['location']?.toString() ?? '',
       selfSignature: json['selfSignature']?.toString() ?? '',
       mute: _parseIntSafely(json['mute']),
-      alias: json['alias']?.toString() ?? '',
+      groupNickname: json['groupNickname']?.toString() ?? '',
+      friendRemark: json['friendRemark']?.toString() ?? '',
       role: _parseIntSafely(json['role']),
       joinType: json['joinType']?.toString() ?? '',
     );
@@ -104,15 +108,21 @@ class GroupMember {
       'location': location,
       'selfSignature': selfSignature,
       'mute': mute,
-      'alias': alias,
+      'groupNickname': groupNickname,
+      'friendRemark': friendRemark,
       'role': role,
       'joinType': joinType,
     };
   }
 
-  /// 获取显示名称（优先使用群内昵称）
-  String get displayName =>
-      alias?.isNotEmpty == true ? alias! : (name.isNotEmpty ? name : '未知用户');
+  /// 显示名：好友备注（我给他起的）> 群昵称（他在本群起的）> 用户昵称。
+  /// 与桌面端 resolveMemberName 同口径——「我的叫法」压过「他的叫法」，向主流 IM 看齐。
+  /// 空串视为未设置（清空时服务端写 NULL，但 JSON 往返可能变空串），故用 isNotEmpty。
+  String get displayName => friendRemark?.isNotEmpty == true
+      ? friendRemark!
+      : (groupNickname?.isNotEmpty == true
+          ? groupNickname!
+          : (name.isNotEmpty ? name : '未知用户'));
 
   /// 完整头像 URL（相对路径会拼接 API 域名）
   String get fullAvatar => AppConfig.getFullUrl(avatar);
@@ -196,7 +206,8 @@ class GroupMember {
     String? location,
     String? selfSignature,
     int? mute,
-    String? alias,
+    String? groupNickname,
+    String? friendRemark,
     int? role,
     String? joinType,
   }) {
@@ -209,7 +220,8 @@ class GroupMember {
       location: location ?? this.location,
       selfSignature: selfSignature ?? this.selfSignature,
       mute: mute ?? this.mute,
-      alias: alias ?? this.alias,
+      groupNickname: groupNickname ?? this.groupNickname,
+      friendRemark: friendRemark ?? this.friendRemark,
       role: role ?? this.role,
       joinType: joinType ?? this.joinType,
     );

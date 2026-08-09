@@ -129,8 +129,8 @@ class MyPage extends StatelessWidget {
 
             /// 二维码入口
             IconButton(
-              icon:
-                  Icon(Iconfont.scan, size: 24, color: AppColors.themed.textSecondary),
+              icon: Icon(Iconfont.scan,
+                  size: 24, color: AppColors.themed.textSecondary),
               onPressed: () =>
                   Get.toNamed('${Routes.HOME}${Routes.MY_QR_CODE}'),
             ),
@@ -175,6 +175,20 @@ class MyPage extends StatelessWidget {
             iconColor: Colors.green,
             title: 'me.scan'.tr,
             onTap: () => Get.toNamed('${Routes.HOME}${Routes.SCAN}'),
+          ),
+          Divider(height: 1, indent: 56, color: AppColors.themed.divider),
+          _buildListItem(
+            icon: Icons.auto_awesome_rounded,
+            iconColor: Colors.deepPurple,
+            title: 'ai.title'.tr,
+            onTap: () => Get.toNamed('${Routes.HOME}${Routes.AI_CHAT}'),
+          ),
+          Divider(height: 1, indent: 56, color: AppColors.themed.divider),
+          _buildListItem(
+            icon: Icons.near_me_rounded,
+            iconColor: Colors.orange,
+            title: 'nearby.title'.tr,
+            onTap: () => Get.toNamed('${Routes.HOME}${Routes.NEARBY_PEOPLE}'),
           ),
           Divider(height: 1, indent: 56, color: AppColors.themed.divider),
           _buildListItem(
@@ -238,7 +252,9 @@ class MyPage extends StatelessWidget {
                 textAlign: centerTitle ? TextAlign.center : TextAlign.start,
                 style: TextStyle(
                   fontSize: AppSizes.font16,
-                  color: centerTitle ? AppColors.error : AppColors.themed.textPrimary,
+                  color: centerTitle
+                      ? AppColors.error
+                      : AppColors.themed.textPrimary,
                   fontWeight: centerTitle ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),

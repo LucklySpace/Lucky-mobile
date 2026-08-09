@@ -88,8 +88,10 @@ class _ScanPageState extends State<ScanPage>
     final barcode = capture.barcodes.firstOrNull;
     if (barcode == null) return;
 
-    final code = barcode.rawValue;
-    if (code == null) return;
+    final rawCode = barcode.rawValue;
+    if (rawCode == null) return;
+    // 兼容旧版 App 曾生成的整体 percent-encoded 二维码。
+    final code = Uri.decodeComponent(rawCode);
 
     debugPrint(
         '✅ 扫码结果: $code, 格式: ${barcode.format.name}, 类型: ${barcode.type.name}');

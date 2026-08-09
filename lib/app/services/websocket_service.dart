@@ -84,6 +84,10 @@ class WebSocketService extends GetxService {
   /// 是否手动关闭（手动关闭时不自动重连）
   bool _isManualClose = false;
 
+  /// 服务端下发的主/备路由，构建配置仅作为最后一个运维兜底。
+  List<Uri> _endpointCandidates = [Uri.parse(AppConfig.wsServer)];
+  int _endpointIndex = 0;
+
   // ==================== 配置参数 ====================
 
   /// 心跳间隔（毫秒）
@@ -150,6 +154,33 @@ class WebSocketService extends GetxService {
 
   // ==================== 连接管理 ====================
 
+  void configureEndpoints(List<String> endpoints) {
+    final parsed = <Uri>[];
+    for (final value in [...endpoints, AppConfig.wsServer]) {
+      final uri = Uri.tryParse(value);
+      if (uri == null ||
+          (uri.scheme != 'ws' && uri.scheme != 'wss') ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          uri.query.isNotEmpty ||
+          uri.fragment.isNotEmpty ||
+          parsed.any((candidate) => candidate.toString() == uri.toString())) {
+        continue;
+      }
+      parsed.add(uri);
+    }
+    if (parsed.isEmpty) {
+      throw const FormatException('没有可用的 WebSocket 路由');
+    }
+    _endpointCandidates = List.unmodifiable(parsed);
+    _endpointIndex = 0;
+  }
+
+  void resetEndpoints() {
+    _endpointCandidates = [Uri.parse(AppConfig.wsServer)];
+    _endpointIndex = 0;
+  }
+
   /// 初始化WebSocket连接
   ///
   /// [onOpen] 连接成功回调
@@ -209,7 +240,9 @@ class WebSocketService extends GetxService {
       return;
     }
 
-    final url = Uri.parse(AppConfig.wsServer).replace(queryParameters: {
+    final endpoint =
+        _endpointCandidates[_endpointIndex % _endpointCandidates.length];
+    final url = endpoint.replace(queryParameters: {
       'uid': credentials.uid,
       'token': credentials.token,
     });
@@ -224,9 +257,8 @@ class WebSocketService extends GetxService {
     _socketStatus.value = SocketStatus.connecting;
 
     try {
-      final protocol = serializationType == SerializationType.protobuf
-          ? 'proto'
-          : 'json';
+      final protocol =
+          serializationType == SerializationType.protobuf ? 'proto' : 'json';
 
       // 创建 WebSocket 连接（subprotocol 须与 im-connect 的 protocol 配置一致）
       _webSocket = WebSocketChannel.connect(
@@ -234,7 +266,7 @@ class WebSocketService extends GetxService {
         protocols: [protocol],
       );
 
-      Get.log('🔄 WebSocket 开始连接: ${AppConfig.wsServer} [$protocol]');
+      Get.log('🔄 WebSocket 开始连接: $endpoint [$protocol]');
 
       // 监听消息流
       _streamSubscription = _webSocket!.stream.listen(
@@ -571,6 +603,7 @@ class WebSocketService extends GetxService {
 
     // 设置重连定时器
     _reconnectTimer = Timer(Duration(seconds: actualDelay), () {
+      _endpointIndex = (_endpointIndex + 1) % _endpointCandidates.length;
       Get.log('🔄 开始第 $_reconnectAttempts 次重连...');
       _connect();
     });
@@ -633,5 +666,6 @@ class WebSocketService extends GetxService {
     _closeConnection(manual: true);
     _reconnectAttempts = 0;
     _requestUrl = null;
+    resetEndpoints();
   }
 }

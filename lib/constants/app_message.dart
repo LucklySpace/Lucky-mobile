@@ -98,6 +98,18 @@ enum CallType {
   rtcCandidate(707, '同步 Candidate'),
   rtcOffline(708, '对方离线'),
 
+  /// 被叫来电 UI 已弹出的回执（上行）——阶段2 权威状态机据此 INVITING→RINGING
+  rtcRinging(709, '被叫已振铃'),
+
+  /// 服务端权威状态帧 call.state（下行，server-authored），对齐后端 IMCallSignalType.CALL_STATE
+  rtcCallState(710, '权威通话状态'),
+
+  /// 查询权威状态（上行）：断线重连/久无帧时拉当前快照，服务端向本人重发最新帧
+  rtcStateSync(711, '查询权威状态'),
+
+  /// 通话中切到语音（上行，对齐微信）：会话 mediaType 降级 voice，双方关摄像头
+  rtcSwitchToVoice(712, '切到语音'),
+
   unknown(-1, '未知通话信令');
 
   final int code;
@@ -132,12 +144,24 @@ enum CallResult {
   canceled(1, '主叫在对方接听前取消'),
   rejected(2, '被叫拒绝'),
   noAnswer(3, '无人接听/超时'),
-  failed(4, '异常结束（断线等）');
+  failed(4, '异常结束（断线等）'),
+
+  /// 被叫忙线——主叫「对方忙线中」/被叫「忙线未接听」（对齐微信）
+  busy(5, '对方忙线中');
 
   final int code;
   final String description;
 
   const CallResult(this.code, this.description);
+
+  /// 解析 call.state 帧的 endReason；空/未知回退 failed（与后端 IMCallResult.fromCode 同口径）
+  static CallResult fromCode(int? code) {
+    if (code == null) return CallResult.failed;
+    return CallResult.values.firstWhere(
+      (r) => r.code == code,
+      orElse: () => CallResult.failed,
+    );
+  }
 }
 
 // ==================== 消息内容类型枚举 ====================
@@ -167,6 +191,7 @@ enum MessageContentType {
 
   // ========== 富媒体 / 结构化内容（300-399）==========
   location(300, '位置 / 地理位置信息'),
+  locationShare(301, '实时位置共享信令(发起/结束卡片,房间状态在 im-lbs)'),
   contactCard(310, '名片 / 联系人卡片'),
   urlPreview(320, '链接预览（网页摘要）'),
   poll(330, '投票 / 问卷'),

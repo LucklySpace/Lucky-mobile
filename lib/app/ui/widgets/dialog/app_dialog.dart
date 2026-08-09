@@ -83,6 +83,7 @@ class AppDialog {
     int maxLength = 50,
     int maxLines = 1,
     bool allowEmpty = false,
+    bool obscureText = false,
   }) {
     return Get.dialog<String>(
       _InputDialog(
@@ -94,11 +95,31 @@ class AppDialog {
         maxLength: maxLength,
         maxLines: maxLines,
         allowEmpty: allowEmpty,
+        obscureText: obscureText,
       ),
       barrierDismissible: true,
       transitionDuration: const Duration(milliseconds: 250),
       transitionCurve: Curves.easeOutBack,
     );
+  }
+
+  /// 展示可选择、可滚动的长文本；确认返回 true，适合“复制结果”一类操作。
+  static Future<bool> viewText({
+    required String title,
+    required String text,
+    String? actionText,
+  }) async {
+    final result = await Get.dialog<bool>(
+      _TextViewerDialog(
+        title: title,
+        text: text,
+        actionText: actionText ?? 'confirm'.tr,
+      ),
+      barrierDismissible: true,
+      transitionDuration: const Duration(milliseconds: 250),
+      transitionCurve: Curves.easeOutBack,
+    );
+    return result ?? false;
   }
 
   // ==================== 底部操作菜单 ====================
@@ -231,6 +252,51 @@ class _DialogTitle extends StatelessWidget {
   }
 }
 
+class _TextViewerDialog extends StatelessWidget {
+  final String title;
+  final String text;
+  final String actionText;
+
+  const _TextViewerDialog({
+    required this.title,
+    required this.text,
+    required this.actionText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _DialogCard(
+      children: [
+        _DialogTitle(title),
+        const SizedBox(height: AppSizes.spacing16),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+          ),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              text,
+              style: TextStyle(
+                fontSize: AppSizes.font15,
+                height: 1.5,
+                color: AppColors.themed.textPrimary,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSizes.spacing24),
+        _DialogActions(
+          cancelText: 'close'.tr,
+          confirmText: actionText,
+          confirmColor: AppColors.primary,
+          onCancel: () => Get.back(result: false),
+          onConfirm: () => Get.back(result: true),
+        ),
+      ],
+    );
+  }
+}
+
 /// 并排填充式按钮组：取消（中性底）+ 确认（主色/错误色）。
 class _DialogActions extends StatelessWidget {
   final String cancelText;
@@ -329,6 +395,7 @@ class _InputDialog extends StatefulWidget {
   final int maxLength;
   final int maxLines;
   final bool allowEmpty;
+  final bool obscureText;
 
   const _InputDialog({
     required this.title,
@@ -339,6 +406,7 @@ class _InputDialog extends StatefulWidget {
     required this.maxLength,
     required this.maxLines,
     required this.allowEmpty,
+    required this.obscureText,
   });
 
   @override
@@ -358,7 +426,8 @@ class _InputDialogState extends State<_InputDialog> {
       ..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
     _canSubmit = ValueNotifier(widget.allowEmpty || initial.trim().isNotEmpty);
     _controller.addListener(() {
-      _canSubmit.value = widget.allowEmpty || _controller.text.trim().isNotEmpty;
+      _canSubmit.value =
+          widget.allowEmpty || _controller.text.trim().isNotEmpty;
     });
   }
 
@@ -385,12 +454,17 @@ class _InputDialogState extends State<_InputDialog> {
           controller: _controller,
           maxLength: widget.maxLength,
           maxLines: widget.maxLines,
+          obscureText: widget.obscureText,
+          enableSuggestions: !widget.obscureText,
+          autocorrect: !widget.obscureText,
           autofocus: true,
-          textInputAction:
-              widget.maxLines > 1 ? TextInputAction.newline : TextInputAction.done,
+          textInputAction: widget.maxLines > 1
+              ? TextInputAction.newline
+              : TextInputAction.done,
           onSubmitted: (_) => _submit(),
           cursorColor: AppColors.primary,
-          style: TextStyle(fontSize: AppSizes.font16, color: colors.textPrimary),
+          style:
+              TextStyle(fontSize: AppSizes.font16, color: colors.textPrimary),
           decoration: InputDecoration(
             hintText: widget.hintText,
             hintStyle:
@@ -482,8 +556,7 @@ class _BottomSheetMenu<T> extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (index > 0 && title == null)
-                          Divider(
-                              height: 1, color: AppColors.themed.divider),
+                          Divider(height: 1, color: AppColors.themed.divider),
                         InkWell(
                           onTap: () => Get.back<T>(result: action.value),
                           borderRadius: BorderRadius.vertical(
@@ -512,8 +585,7 @@ class _BottomSheetMenu<T> extends StatelessWidget {
                                     color: action.textColor ??
                                         AppColors.themed.textPrimary,
                                   ),
-                                  const SizedBox(
-                                      width: AppSizes.spacing8),
+                                  const SizedBox(width: AppSizes.spacing8),
                                 ],
                                 Text(
                                   action.label,
@@ -546,8 +618,8 @@ class _BottomSheetMenu<T> extends StatelessWidget {
                 onTap: Get.back,
                 borderRadius: BorderRadius.circular(AppSizes.radius16),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      vertical: AppSizes.spacing16),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: AppSizes.spacing16),
                   child: Text(
                     'cancel'.tr,
                     textAlign: TextAlign.center,
@@ -566,4 +638,3 @@ class _BottomSheetMenu<T> extends StatelessWidget {
     );
   }
 }
-

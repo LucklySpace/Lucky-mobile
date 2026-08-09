@@ -19,9 +19,9 @@ class AppConfig {
   static late Environment _currentEnv;
   static late String _apiHost;
   static late String _configuredApiHost;
+  static late String _wsHost;
   static late int _apiPort;
   static late int _wsPort;
-  static late int _srsPort;
   static late bool _useHttps;
 
   static bool get isDebug => kDebugMode;
@@ -37,7 +37,13 @@ class AppConfig {
     _currentEnv = _parseEnv(dotenv.env['ENVIRONMENT']);
     _configuredApiHost = dotenv.env['API_HOST']?.trim() ?? '';
     _apiHost = DevApiHostResolver.resolve(
-      _configuredApiHost.isEmpty ? DevApiHostResolver.autoHost : _configuredApiHost,
+      _configuredApiHost.isEmpty
+          ? DevApiHostResolver.autoHost
+          : _configuredApiHost,
+    );
+    final configuredWsHost = dotenv.env['WS_HOST']?.trim() ?? '';
+    _wsHost = DevApiHostResolver.resolve(
+      configuredWsHost.isEmpty ? _configuredApiHost : configuredWsHost,
     );
 
     final useHttpsEnv = dotenv.env['USE_HTTPS'];
@@ -49,11 +55,12 @@ class AppConfig {
 
     _apiPort = int.tryParse(dotenv.env['API_PORT'] ?? '') ?? 9191;
     _wsPort = int.tryParse(dotenv.env['WS_PORT'] ?? '') ?? 19000;
-    _srsPort = int.tryParse(dotenv.env['SRS_PORT'] ?? '') ?? 1980;
 
     if (isDebug) {
       final misconfig = DevApiHostResolver.loopbackMisconfigurationHint(
-        _configuredApiHost.isEmpty ? DevApiHostResolver.autoHost : _configuredApiHost,
+        _configuredApiHost.isEmpty
+            ? DevApiHostResolver.autoHost
+            : _configuredApiHost,
       );
       if (misconfig != null) {
         debugPrint('⚠️ $misconfig');
@@ -62,8 +69,9 @@ class AppConfig {
   }
 
   /// 配置中的原始 API_HOST（未做平台解析）。
-  static String get configuredApiHost =>
-      _configuredApiHost.isEmpty ? DevApiHostResolver.autoHost : _configuredApiHost;
+  static String get configuredApiHost => _configuredApiHost.isEmpty
+      ? DevApiHostResolver.autoHost
+      : _configuredApiHost;
 
   /// 解析后的 API 主机（用于连接）。
   static String get resolvedApiHost => _apiHost;
@@ -87,7 +95,8 @@ class AppConfig {
   /// 后端不可达时的用户提示（含当前配置的服务地址）。
   static String get backendUnreachableHint {
     final target = apiServer;
-    final loopbackHint = DevApiHostResolver.loopbackMisconfigurationHint(configuredApiHost);
+    final loopbackHint =
+        DevApiHostResolver.loopbackMisconfigurationHint(configuredApiHost);
     if (loopbackHint != null) {
       return '$loopbackHint\n当前配置: $target';
     }
@@ -100,12 +109,24 @@ class AppConfig {
         'message': '$apiServer/message',
         'oss': '$apiServer/oss',
         'wallet': '$apiServer/wallet',
+        'lbs': '$apiServer/lbs',
+        'push': '$apiServer/push',
+        'ai': '$apiServer/ai',
+        'translation': '$apiServer/translation',
+        'system': '$apiServer/system',
+        // 网关路由名是 /plat/**（不是服务注册名 im-platform）。
+        'platform': '$apiServer/plat',
         'webrtc': '$_httpScheme://$_apiHost',
       };
 
+  /// 位置消息气泡的静态地图缩略图 URL（服务端代理，key 不下发；404 时客户端瓦片降级）
+  static String lbsStaticMapUrl(double lat, double lng,
+          {int zoom = 15, int width = 400, int height = 240}) =>
+      '$apiServer/lbs/api/v1/lbs/map/staticmap?lat=$lat&lng=$lng&zoom=$zoom&width=$width&height=$height';
+
   static const String baseApi = '/api';
 
-  static String get wsServer => '$_wsScheme://$_apiHost:$_wsPort/im';
+  static String get wsServer => '$_wsScheme://$_wsHost:$_wsPort/im';
 
   /// 通话信令地址：im-live 的 `/live` WebSocket。
   ///
@@ -122,8 +143,6 @@ class AppConfig {
 
   static String get webRtcServer => 'webRTC://$_apiHost/live/';
 
-  static String get srsServer => '$_httpScheme://$_apiHost:$_srsPort';
-
   // ==================== 功能开关 ====================
 
   /// 钱包功能开关。
@@ -136,6 +155,16 @@ class AppConfig {
   // ==================== 应用信息 ====================
 
   static const String appName = 'Lucky IM';
+  static const String releaseAppCode = 'lucky-mobile';
+  static String get releaseChannel =>
+      dotenv.env['RELEASE_CHANNEL']?.trim().isNotEmpty == true
+          ? dotenv.env['RELEASE_CHANNEL']!.trim().toLowerCase()
+          : 'stable';
+  static String? get releaseVariant {
+    final value = dotenv.env['RELEASE_VARIANT']?.trim();
+    return value == null || value.isEmpty ? null : value.toLowerCase();
+  }
+
   static const String version = '1.0.0';
   static const String appVersion = '1.0.0';
   static const String appDescription = '即时通讯应用';
@@ -195,8 +224,7 @@ class AppConfig {
 
   static String get appSecret => dotenv.env['APP_SECRET']?.trim() ?? '';
 
-  static bool get apiSigningEnabled =>
-      appId.isNotEmpty && appSecret.isNotEmpty;
+  static bool get apiSigningEnabled => appId.isNotEmpty && appSecret.isNotEmpty;
 
   // ==================== 工具方法 ====================
 

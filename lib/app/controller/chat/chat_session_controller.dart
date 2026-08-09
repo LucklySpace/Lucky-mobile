@@ -219,7 +219,8 @@ class ChatSessionController extends ChatBaseController {
     final rows =
         await db.chatsDao.getChatByOwnerIdAndToId(userId.value, targetId);
     if (rows != null && rows.isNotEmpty) {
-      return rows.firstWhere((c) => c.chatType == chatType, orElse: () => rows.first);
+      return rows.firstWhere((c) => c.chatType == chatType,
+          orElse: () => rows.first);
     }
     return null;
   }
@@ -374,13 +375,12 @@ class ChatSessionController extends ChatBaseController {
   }
 
   /// 打开群聊会话
-  Future<void> openGroupChat(String groupId, {String? name, String? avatar}) async {
+  Future<void> openGroupChat(String groupId,
+      {String? name, String? avatar}) async {
     if (!ensureUserId()) return;
 
     final existing = chatList.where(
-      (c) =>
-          c.toId == groupId &&
-          c.chatType == MessageType.groupMessage.code,
+      (c) => c.toId == groupId && c.chatType == MessageType.groupMessage.code,
     );
     if (existing.isNotEmpty) {
       await setCurrentChat(existing.first);
@@ -422,8 +422,7 @@ class ChatSessionController extends ChatBaseController {
     bool fromHistorySync = false,
   }) async {
     final isNewer = dto.sequence > chat.sequence ||
-        (dto.sequence == chat.sequence &&
-            dto.messageTime >= chat.messageTime);
+        (dto.sequence == chat.sequence && dto.messageTime >= chat.messageTime);
 
     if (isNewer) {
       chat
@@ -497,8 +496,13 @@ class ChatSessionController extends ChatBaseController {
     }
   }
 
-  /// 从服务器增量同步会话列表
-  Future<void> syncFromServer() async {
+  /// 从服务器同步会话列表。
+  ///
+  /// [full] = true 时全量重拉（sequence=0）：「改群名 / 改备注」这类变更**不会 bump 会话
+  /// sequence**（它只随新消息推进），增量按 `sequence > 游标` 过滤天然拿不到，只能全量。
+  /// 会话标题由服务端按「我的备注 > 公共名」解析后给出，故必须回服务端——
+  /// 读本地库（[fetchChats]）拿到的还是旧名字。
+  Future<void> syncFromServer({bool full = false}) async {
     if (!ensureLoggedIn(showMessage: false)) return;
 
     try {
@@ -508,7 +512,8 @@ class ChatSessionController extends ChatBaseController {
         return;
       }
 
-      final lastChat = await db.chatsDao.getLastChat(userId.value);
+      final lastChat =
+          full ? null : await db.chatsDao.getLastChat(userId.value);
       final response = await apiService.getChatList({
         'ownerId': userId.value,
         'sequence': lastChat?.sequence ?? 0,
@@ -523,8 +528,8 @@ class ChatSessionController extends ChatBaseController {
               MessageNormalizer.isSameUser(chat.toId, userId.value)) {
             continue;
           }
-          final existing =
-              await db.chatsDao.getChatByOwnerIdAndToId(userId.value, chat.toId);
+          final existing = await db.chatsDao
+              .getChatByOwnerIdAndToId(userId.value, chat.toId);
           if (existing != null && existing.isNotEmpty) {
             chat.draft = existing.first.draft;
           }

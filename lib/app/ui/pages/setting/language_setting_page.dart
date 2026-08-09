@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
@@ -15,16 +16,24 @@ class LanguageSettingPage extends StatefulWidget {
 
 class _LanguageSettingPageState extends State<LanguageSettingPage> {
   // 当前选择的语言
-  String _selectedLanguage = 'zh_CN';
+  late String _selectedLanguage;
+  final GetStorage _storage = GetStorage();
 
   // 支持的语言列表
   final List<Map<String, String>> _languages = [
     {'code': 'zh_CN', 'name': '简体中文'},
-    {'code': 'zh_TW', 'name': '繁體中文'},
     {'code': 'en_US', 'name': 'English'},
-    {'code': 'ja_JP', 'name': '日本語'},
-    {'code': 'ko_KR', 'name': '한국어'},
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final locale = Get.locale;
+    final current = locale == null
+        ? _storage.read<String>('app_locale')
+        : '${locale.languageCode}_${locale.countryCode}';
+    _selectedLanguage = current == 'en_US' ? 'en_US' : 'zh_CN';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +102,9 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
                 language['name']!,
                 style: TextStyle(
                   fontSize: AppSizes.font16,
-                  color: isSelected ? AppColors.primary : AppColors.themed.textPrimary,
+                  color: isSelected
+                      ? AppColors.primary
+                      : AppColors.themed.textPrimary,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),
@@ -110,12 +121,16 @@ class _LanguageSettingPageState extends State<LanguageSettingPage> {
     );
   }
 
-  void _selectLanguage(String code) {
+  Future<void> _selectLanguage(String code) async {
+    if (code == _selectedLanguage) return;
+    final parts = code.split('_');
+    final locale = Locale(parts.first, parts.length > 1 ? parts[1] : null);
+    await Get.updateLocale(locale);
+    await _storage.write('app_locale', code);
+    if (!mounted) return;
     setState(() {
       _selectedLanguage = code;
     });
-
-    // TODO: 实现语言切换逻辑
     Get.snackbar(
       'info'.tr,
       'language.changed'.tr,

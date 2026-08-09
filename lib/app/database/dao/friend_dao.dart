@@ -25,13 +25,13 @@ abstract class FriendDao {
   /// 那样用户输入里的 `%` / `_` 会被当成通配符（搜 `%` 返回全部好友）。
   /// `ESCAPE` 子句要与 [SqlLike.escapeChar] 保持一致，否则转义不生效。
   ///
-  /// 备注(alias)优先于昵称展示，所以也必须可搜——此前只搜了 name/friendId，
+  /// 备注(remark)优先于昵称展示，所以也必须可搜——此前只搜了 name/friendId，
   /// 用户按备注搜自己的好友会搜不到。
   @Query('''
     SELECT * FROM Friend
     WHERE userId = :userId
       AND (name LIKE :pattern ESCAPE '\\'
-        OR alias LIKE :pattern ESCAPE '\\'
+        OR remark LIKE :pattern ESCAPE '\\'
         OR friendId LIKE :pattern ESCAPE '\\')
     ORDER BY name
     LIMIT :limit

@@ -230,7 +230,8 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
                   const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
               child: Row(
                 children: [
-                  const Icon(Iconfont.search, size: 14, color: AppColors.primary),
+                  const Icon(Iconfont.search,
+                      size: 14, color: AppColors.primary),
                   const SizedBox(width: 8),
                   Text(
                     '${I18n.t('search.more')} $title',
@@ -255,8 +256,8 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   /// 标题体现出来，用户就会看到一条「凭什么搜出来」的结果——所以此时把命中来源补在副标题。
   Widget _buildContactItem(Friend friend) {
     final keyword = controller.currentKeyword.value.toLowerCase();
-    final alias = friend.alias ?? '';
-    final title = alias.isNotEmpty ? alias : friend.name;
+    final remark = friend.remark ?? '';
+    final title = remark.isNotEmpty ? remark : friend.name;
 
     bool hit(String v) =>
         keyword.isNotEmpty && v.toLowerCase().contains(keyword);
@@ -324,8 +325,8 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
               style: TextStyle(
                   color: AppColors.themed.textHint, fontSize: AppSizes.font13),
             ),
-      trailing:
-          Icon(Iconfont.fromName('right'), size: 14, color: AppColors.themed.textHint),
+      trailing: Icon(Iconfont.fromName('right'),
+          size: 14, color: AppColors.themed.textHint),
       onTap: () => Get.toNamed(
         '${Routes.HOME}${Routes.CHAT_MESSAGE_SEARCH}',
         arguments: {
@@ -362,7 +363,8 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
   Widget _buildHighlightedText(String text, {bool isSubtitle = false}) {
     final keyword = controller.currentKeyword.value;
     final style = TextStyle(
-      color: isSubtitle ? AppColors.themed.textHint : AppColors.themed.textPrimary,
+      color:
+          isSubtitle ? AppColors.themed.textHint : AppColors.themed.textPrimary,
       fontSize: isSubtitle ? AppSizes.font13 : AppSizes.font16,
       fontWeight: isSubtitle ? FontWeight.normal : FontWeight.w600,
     );
@@ -413,7 +415,8 @@ class SearchPage extends GetView<search_ctrl.SearchController> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 70, color: AppColors.themed.textHint.withValues(alpha: 0.5)),
+              size: 70,
+              color: AppColors.themed.textHint.withValues(alpha: 0.5)),
           const SizedBox(height: AppSizes.spacing16),
           Text(
             I18n.t('search.no_result'),

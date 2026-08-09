@@ -104,7 +104,7 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `chats` (`chatId` TEXT NOT NULL, `id` TEXT NOT NULL, `chatType` INTEGER NOT NULL, `ownerId` TEXT NOT NULL, `toId` TEXT NOT NULL, `isMute` INTEGER NOT NULL, `isTop` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, `syncedUpTo` INTEGER NOT NULL, `name` TEXT NOT NULL, `avatar` TEXT NOT NULL, `unread` INTEGER NOT NULL, `message` TEXT, `messageContentType` INTEGER, `messageTime` INTEGER NOT NULL, `draft` TEXT, PRIMARY KEY (`chatId`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `friend` (`userId` TEXT NOT NULL, `friendId` TEXT NOT NULL, `name` TEXT NOT NULL, `alias` TEXT, `avatar` TEXT, `gender` INTEGER, `location` TEXT, `isBlacklisted` INTEGER, `flag` INTEGER, `birthday` TEXT, `selfSignature` TEXT, `sequence` INTEGER, PRIMARY KEY (`userId`, `friendId`))');
+            'CREATE TABLE IF NOT EXISTS `friend` (`userId` TEXT NOT NULL, `friendId` TEXT NOT NULL, `name` TEXT NOT NULL, `remark` TEXT, `avatar` TEXT, `gender` INTEGER, `location` TEXT, `isBlacklisted` INTEGER, `flag` INTEGER, `birthday` TEXT, `selfSignature` TEXT, `sequence` INTEGER, PRIMARY KEY (`userId`, `friendId`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `group_message` (`messageId` TEXT NOT NULL, `fromId` TEXT NOT NULL, `ownerId` TEXT NOT NULL, `groupId` TEXT NOT NULL, `messageBody` TEXT NOT NULL, `messageContentType` INTEGER NOT NULL, `messageTime` INTEGER NOT NULL, `messageType` INTEGER NOT NULL, `readStatus` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, `extra` TEXT, `sendStatus` INTEGER NOT NULL, `messageTempId` TEXT, PRIMARY KEY (`messageId`))');
         await database.execute(
@@ -336,7 +336,7 @@ class _$FriendDao extends FriendDao {
                   'userId': item.userId,
                   'friendId': item.friendId,
                   'name': item.name,
-                  'alias': item.alias,
+                  'remark': item.remark,
                   'avatar': item.avatar,
                   'gender': item.gender,
                   'location': item.location,
@@ -354,7 +354,7 @@ class _$FriendDao extends FriendDao {
                   'userId': item.userId,
                   'friendId': item.friendId,
                   'name': item.name,
-                  'alias': item.alias,
+                  'remark': item.remark,
                   'avatar': item.avatar,
                   'gender': item.gender,
                   'location': item.location,
@@ -386,7 +386,7 @@ class _$FriendDao extends FriendDao {
             userId: row['userId'] as String,
             friendId: row['friendId'] as String,
             name: row['name'] as String,
-            alias: row['alias'] as String?,
+            remark: row['remark'] as String?,
             avatar: row['avatar'] as String?,
             gender: row['gender'] as int?,
             location: row['location'] as String?,
@@ -405,7 +405,7 @@ class _$FriendDao extends FriendDao {
             userId: row['userId'] as String,
             friendId: row['friendId'] as String,
             name: row['name'] as String,
-            alias: row['alias'] as String?,
+            remark: row['remark'] as String?,
             avatar: row['avatar'] as String?,
             gender: row['gender'] as int?,
             location: row['location'] as String?,
@@ -434,8 +434,8 @@ class _$FriendDao extends FriendDao {
     int limit,
   ) async {
     return _queryAdapter.queryList(
-        'SELECT * FROM Friend     WHERE userId = ?1       AND (name LIKE ?2 ESCAPE \'\\\'         OR alias LIKE ?2 ESCAPE \'\\\'         OR friendId LIKE ?2 ESCAPE \'\\\')     ORDER BY name     LIMIT ?3',
-        mapper: (Map<String, Object?> row) => Friend(userId: row['userId'] as String, friendId: row['friendId'] as String, name: row['name'] as String, alias: row['alias'] as String?, avatar: row['avatar'] as String?, gender: row['gender'] as int?, location: row['location'] as String?, isBlacklisted: row['isBlacklisted'] as int?, flag: row['flag'] as int?, birthday: row['birthday'] as String?, selfSignature: row['selfSignature'] as String?, sequence: row['sequence'] as int?),
+        'SELECT * FROM Friend     WHERE userId = ?1       AND (name LIKE ?2 ESCAPE \'\\\'         OR remark LIKE ?2 ESCAPE \'\\\'         OR friendId LIKE ?2 ESCAPE \'\\\')     ORDER BY name     LIMIT ?3',
+        mapper: (Map<String, Object?> row) => Friend(userId: row['userId'] as String, friendId: row['friendId'] as String, name: row['name'] as String, remark: row['remark'] as String?, avatar: row['avatar'] as String?, gender: row['gender'] as int?, location: row['location'] as String?, isBlacklisted: row['isBlacklisted'] as int?, flag: row['flag'] as int?, birthday: row['birthday'] as String?, selfSignature: row['selfSignature'] as String?, sequence: row['sequence'] as int?),
         arguments: [userId, pattern, limit]);
   }
 

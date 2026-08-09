@@ -9,12 +9,14 @@ import 'package:flutter_im/exceptions/app_exception.dart';
 import '../../config/app_config.dart';
 
 /// 统一解析 HTTP 响应体
-Result<T> _normalizeResponse<T>(dynamic responseData, T Function(dynamic)? fromJson) {
+Result<T> normalizeResponse<T>(
+    dynamic responseData, T Function(dynamic)? fromJson) {
   final timestamp = DateTime.now().millisecondsSinceEpoch;
 
   if (responseData is Map<String, dynamic>) {
     final hasResultEnvelope = responseData.containsKey('code') &&
-        (responseData.containsKey('data') || responseData.containsKey('message'));
+        (responseData.containsKey('data') ||
+            responseData.containsKey('message'));
 
     if (hasResultEnvelope) {
       final result = Result<T>.fromJson(responseData, fromJson);
@@ -26,7 +28,8 @@ Result<T> _normalizeResponse<T>(dynamic responseData, T Function(dynamic)? fromJ
 
     // im-message 等：直接返回 VO（如 { items: [...] }）
     try {
-      final parsed = fromJson != null ? fromJson(responseData) : responseData as T?;
+      final parsed =
+          fromJson != null ? fromJson(responseData) : responseData as T?;
       return Result<T>(
         code: AppConstants.httpStatusSuccess,
         message: 'success',
@@ -111,6 +114,12 @@ class Http {
 
   Http._internal();
 
+  /// 暴露唯一的 Dio 实例给 Retrofit 生成客户端。
+  ///
+  /// Retrofit 只负责声明 endpoint；鉴权、签名、401 单飞刷新、超时和日志仍全部由
+  /// 本类的拦截器负责，避免出现两套网络行为。
+  dio.Dio get dioClient => _dio;
+
   late final dio.Dio _dio;
   HttpConfig? _config;
 
@@ -179,7 +188,8 @@ class Http {
 
         // 内置：日志
         if (_config?.enableLogging ?? false) {
-          debugPrint('✅ 响应: ${response.statusCode} ${response.requestOptions.uri}');
+          debugPrint(
+              '✅ 响应: ${response.statusCode} ${response.requestOptions.uri}');
         }
 
         return handler.next(response);
@@ -319,7 +329,7 @@ class Http {
         options: requestOptions,
       );
 
-      return _normalizeResponse<T>(response.data, fromJson);
+      return normalizeResponse<T>(response.data, fromJson);
     } on dio.DioException catch (e) {
       final appEx = NetworkException.fromDioError(e);
       return Result<T>(

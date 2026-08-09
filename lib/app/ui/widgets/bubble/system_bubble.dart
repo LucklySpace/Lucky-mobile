@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../models/message_receive.dart';
+import '../../../controller/chat_controller.dart';
 
 /// 系统消息气泡组件，展示系统通知的时间和内容
 /// 特性：
@@ -15,8 +16,8 @@ class SystemMessageBubble extends StatelessWidget {
       horizontal: AppSizes.spacing8, vertical: AppSizes.spacing8); // 外边距
   static const _contentPadding = EdgeInsets.all(AppSizes.spacing8); // 内容内边距
   static const _borderRadius = AppSizes.radius8; // 圆角半径
-  static final _messageStyle =
-      TextStyle(fontSize: AppSizes.font12, color: AppColors.themed.textHint); // 消息样式
+  static final _messageStyle = TextStyle(
+      fontSize: AppSizes.font12, color: AppColors.themed.textHint); // 消息样式
   static String get _defaultText => 'bubble.no_content'.tr; // 默认消息文本
   static const _spacing = AppSizes.spacing4; // 时间与内容间距
 
@@ -44,7 +45,6 @@ class SystemMessageBubble extends StatelessWidget {
 
   // --- UI 构建方法 ---
 
-
   /// 构建消息内容容器
   Widget _buildMessageContent() {
     final text = _resolveDisplayText();
@@ -54,10 +54,26 @@ class SystemMessageBubble extends StatelessWidget {
         color: AppColors.transparent,
         borderRadius: BorderRadius.circular(_borderRadius),
       ),
-      child: Text(
-        text.isNotEmpty ? text : _defaultText,
-        style: _messageStyle,
-        textAlign: TextAlign.center,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              text.isNotEmpty ? text : _defaultText,
+              style: _messageStyle,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          if (message.extra?['canReedit'] == true)
+            TextButton(
+              onPressed: () =>
+                  Get.find<ChatController>().message.beginReedit(message),
+              child: Text(
+                'chat.reedit'.tr,
+                style: const TextStyle(fontSize: AppSizes.font12),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -72,6 +88,9 @@ class SystemMessageBubble extends StatelessWidget {
       return body.description?.trim().isNotEmpty == true
           ? body.description!.trim()
           : message.getMessageBodyText();
+    }
+    if (body is RecallMessageBody) {
+      return body.operatorId == null ? 'chat.recalled'.tr : 'chat.recalled'.tr;
     }
     return message.getMessageBodyText();
   }

@@ -5,9 +5,39 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
 
+def signingValue = { String environmentKey, String propertyKey ->
+    def environmentValue = System.getenv(environmentKey)
+    environmentValue != null && !environmentValue.trim().isEmpty()
+            ? environmentValue.trim()
+            : keystoreProperties.getProperty(propertyKey)?.trim()
+}
+def releaseStorePath = signingValue("ANDROID_KEYSTORE_PATH", "storeFile")
+def releaseStorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+def releaseKeyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
+def releaseKeyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
+def releaseSigningConfigured = [releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
+        .every { it != null && !it.isEmpty() }
+def releaseTaskRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
 
+if (releaseTaskRequested && !releaseSigningConfigured) {
+    throw new GradleException(
+            "Android release 签名未配置：请提供 android/key.properties 或 ANDROID_KEYSTORE_* 环境变量")
+}
 
+def releaseStoreFile = releaseStorePath == null
+        ? null
+        : (new File(releaseStorePath).isAbsolute()
+            ? new File(releaseStorePath)
+            : rootProject.file(releaseStorePath))
+if (releaseTaskRequested && releaseStoreFile != null && !releaseStoreFile.exists()) {
+    throw new GradleException("Android release keystore 不存在：${releaseStoreFile}")
+}
 
 android {
     namespace = "com.xy.mobile"
@@ -31,18 +61,31 @@ android {
         applicationId = "com.xy.mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        minSdkVersion flutter.minSdkVersion
+        // livekit_noise_filter(Krisp AI 降噪)要求 minSdk ≥ 23;取上限保证不降低 Flutter 默认值
+        minSdk = Math.max(flutter.minSdkVersion, 23)
+        minSdkVersion Math.max(flutter.minSdkVersion, 23)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // 严禁正式包回退到 debug key；未配置 release 签名时在配置阶段直接失败。
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.release
+            }
         }
     }
 

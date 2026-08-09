@@ -1,12 +1,20 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_im/config/app_config.dart';
-import 'package:get/get.dart';
+import 'dart:ffi';
+import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../config/app_config.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
+import '../../../../utils/installation_identity.dart';
+import '../../../api/api_service.dart';
+import '../../../models/release_info.dart';
 import '../../widgets/icon/icon_font.dart';
 
-/// 检查更新页面
+/// 移动端更新页。版本决策、渠道和灰度均由 lucky-cloud Release API 统一处理。
 class UpdatePage extends StatefulWidget {
   const UpdatePage({super.key});
 
@@ -16,10 +24,32 @@ class UpdatePage extends StatefulWidget {
 
 class _UpdatePageState extends State<UpdatePage> {
   bool _isChecking = false;
-  bool _hasUpdate = false;
-  String? _newVersion;
-  String? _updateSize;
-  List<String> _updateLog = [];
+  bool _hasChecked = false;
+  String? _error;
+  ReleaseInfo? _release;
+  String _currentVersion = AppConfig.appVersion;
+  int _currentBuildNumber = 0;
+
+  bool get _hasUpdate => _release != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPackageInfo();
+  }
+
+  Future<void> _loadPackageInfo() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      setState(() {
+        _currentVersion = info.version;
+        _currentBuildNumber = int.tryParse(info.buildNumber) ?? 0;
+      });
+    } catch (_) {
+      // 平台插件不可用时使用 pubspec 对齐的 AppConfig 兜底，不阻断页面。
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,64 +59,46 @@ class _UpdatePageState extends State<UpdatePage> {
       body: ListView(
         children: [
           const SizedBox(height: AppSizes.spacing20),
-
-          // 应用信息卡片
           _buildAppInfoCard(),
-
           const SizedBox(height: AppSizes.spacing24),
-
-          // 更新设置
-          _buildSettingGroup('update.settings'.tr, [
-            _buildSwitchItem('update.auto_check'.tr, true, (value) {}),
-            _buildSwitchItem('update.wifi_only'.tr, true, (value) {}),
-            _buildCheckUpdateItem(),
-          ]),
-
-          // 更新信息
+          _buildSettingGroup('update.settings'.tr, [_buildCheckUpdateItem()]),
           if (_hasUpdate) ...[
             const SizedBox(height: AppSizes.spacing24),
             _buildUpdateInfo(),
           ],
-
           const SizedBox(height: AppSizes.spacing32),
         ],
       ),
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      title: Text('update.check'.tr),
-      centerTitle: true,
-      backgroundColor: AppColors.themed.cardSurface,
-      elevation: 0,
-      leading: IconButton(
-        icon: Icon(Icons.arrow_back_ios_new,
-            color: AppColors.themed.textPrimary, size: 20),
-        onPressed: Get.back,
-      ),
-    );
-  }
+  PreferredSizeWidget _buildAppBar() => AppBar(
+        title: Text('update.check'.tr),
+        centerTitle: true,
+        backgroundColor: AppColors.themed.cardSurface,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new,
+              color: AppColors.themed.textPrimary, size: 20),
+          onPressed: Get.back,
+        ),
+      );
 
-  /// 构建应用信息卡片
   Widget _buildAppInfoCard() {
+    final isError = _error != null;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing20),
       padding: const EdgeInsets.all(AppSizes.spacing24),
       decoration: BoxDecoration(
         color: AppColors.themed.cardSurface,
         borderRadius: BorderRadius.circular(AppSizes.radius16),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
+              color: Color(0x05000000), blurRadius: 10, offset: Offset(0, 4)),
         ],
       ),
       child: Column(
         children: [
-          // App 图标
           Container(
             padding: const EdgeInsets.all(AppSizes.spacing4),
             decoration: BoxDecoration(
@@ -107,31 +119,22 @@ class _UpdatePageState extends State<UpdatePage> {
                 width: 80,
                 height: 80,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.primary, Color(0xFF64B5F6)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(AppSizes.radius16),
+                errorBuilder: (_, __, ___) => Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppColors.primary, Color(0xFF64B5F6)],
                     ),
-                    child: const Icon(
-                      Icons.chat_bubble_rounded,
-                      size: 40,
-                      color: AppColors.white,
-                    ),
-                  );
-                },
+                    borderRadius: BorderRadius.circular(AppSizes.radius16),
+                  ),
+                  child: const Icon(Icons.chat_bubble_rounded,
+                      size: 40, color: AppColors.white),
+                ),
               ),
             ),
           ),
           const SizedBox(height: AppSizes.spacing16),
-
-          // 应用信息
           Text(
             AppConfig.appName,
             style: TextStyle(
@@ -142,51 +145,30 @@ class _UpdatePageState extends State<UpdatePage> {
           ),
           const SizedBox(height: AppSizes.spacing4),
           Text(
-            'update.current_version'.trParams({'version': AppConfig.version}),
+            'update.current_version'.trParams({'version': _currentVersion}),
             style: TextStyle(
-              fontSize: AppSizes.font14,
-              color: AppColors.themed.textSecondary,
-            ),
+                fontSize: AppSizes.font14,
+                color: AppColors.themed.textSecondary),
           ),
           const SizedBox(height: AppSizes.spacing12),
-
-          // 状态行
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: (_hasUpdate && !_isChecking)
+              color: (_hasUpdate || isError)
                   ? AppColors.error.withValues(alpha: 0.1)
                   : AppColors.themed.pageBackground,
               borderRadius: BorderRadius.circular(AppSizes.radius20),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_hasUpdate && !_isChecking)
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: const BoxDecoration(
-                      color: AppColors.error,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                Text(
-                  _isChecking
-                      ? 'update.checking'.tr
-                      : (_hasUpdate
-                          ? 'update.found'.trParams({'version': _newVersion ?? ''})
-                          : 'update.latest'.tr),
-                  style: TextStyle(
-                    fontSize: AppSizes.font12,
-                    color:
-                        _hasUpdate ? AppColors.error : AppColors.themed.textSecondary,
-                    fontWeight:
-                        _hasUpdate ? FontWeight.w600 : FontWeight.normal,
-                  ),
-                ),
-              ],
+            child: Text(
+              _statusText(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: AppSizes.font12,
+                color: (_hasUpdate || isError)
+                    ? AppColors.error
+                    : AppColors.themed.textSecondary,
+                fontWeight: _hasUpdate ? FontWeight.w600 : FontWeight.normal,
+              ),
             ),
           ),
         ],
@@ -194,135 +176,102 @@ class _UpdatePageState extends State<UpdatePage> {
     );
   }
 
-  /// 构建检查更新项
-  Widget _buildCheckUpdateItem() {
-    return InkWell(
-      onTap: _isChecking ? null : _checkUpdate,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.spacing16, vertical: AppSizes.spacing16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'update.check'.tr,
-                style: TextStyle(
-                    fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
-              ),
-            ),
-            if (_isChecking)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-                ),
-              )
-            else
-              Icon(Iconfont.fromName('right'),
-                  size: 14, color: AppColors.themed.textHint),
-          ],
-        ),
-      ),
-    );
+  String _statusText() {
+    if (_isChecking) return 'update.checking'.tr;
+    if (_error != null) return 'update.check_failed'.tr;
+    if (_release != null) {
+      return 'update.found'.trParams({'version': _release!.version});
+    }
+    return _hasChecked ? 'update.latest'.tr : 'update.not_checked'.tr;
   }
 
-  /// 构建更新信息卡片
+  Widget _buildCheckUpdateItem() => InkWell(
+        onTap: _isChecking ? null : _checkUpdate,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.spacing16, vertical: AppSizes.spacing16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('update.check'.tr,
+                    style: TextStyle(
+                        fontSize: AppSizes.font16,
+                        color: AppColors.themed.textPrimary)),
+              ),
+              if (_isChecking)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(AppColors.primary)),
+                )
+              else
+                Icon(Iconfont.fromName('right'),
+                    size: 14, color: AppColors.themed.textHint),
+            ],
+          ),
+        ),
+      );
+
   Widget _buildUpdateInfo() {
+    final release = _release!;
+    final notes = (release.notes ?? '')
+        .split('\n')
+        .map((line) => line.trim().replaceFirst(RegExp(r'^[-*]\s*'), ''))
+        .where((line) => line.isNotEmpty)
+        .toList();
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
       padding: const EdgeInsets.all(AppSizes.spacing24),
       decoration: BoxDecoration(
         color: AppColors.themed.cardSurface,
         borderRadius: BorderRadius.circular(AppSizes.radius16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.primary, Color(0xFF64B5F6)],
-                  ),
-                  borderRadius: BorderRadius.circular(AppSizes.radius4),
-                ),
-                child: const Text(
-                  'NEW',
-                  style: TextStyle(
-                    color: AppColors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSizes.spacing8),
-              Text(
-                'update.version'.trParams({'version': _newVersion ?? ''}),
-                style: TextStyle(
-                  fontSize: AppSizes.font18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.themed.textPrimary,
-                ),
-              ),
+              _badge('NEW', AppColors.primary),
+              if (release.forceUpdate) ...[
+                const SizedBox(width: AppSizes.spacing8),
+                _badge('update.required'.tr, AppColors.error),
+              ],
               const Spacer(),
-              if (_updateSize != null)
-                Text(
-                  _updateSize!,
-                  style: TextStyle(
-                    fontSize: AppSizes.font14,
-                    color: AppColors.themed.textSecondary,
-                  ),
-                ),
+              if (release.asset.size != null)
+                Text(_formatBytes(release.asset.size!),
+                    style: TextStyle(
+                        fontSize: AppSizes.font14,
+                        color: AppColors.themed.textSecondary)),
             ],
           ),
-          const SizedBox(height: AppSizes.spacing20),
-          Text(
-            'update.changelog'.tr,
-            style: TextStyle(
-              fontSize: AppSizes.font15,
-              fontWeight: FontWeight.w600,
-              color: AppColors.themed.textPrimary,
-            ),
-          ),
           const SizedBox(height: AppSizes.spacing12),
-          ...(_updateLog.map((log) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSizes.spacing8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.only(top: 8, right: 10),
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        log,
-                        style: TextStyle(
-                          fontSize: AppSizes.font14,
-                          color: AppColors.themed.textSecondary,
-                          height: 1.6,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ))),
+          Text(
+            'update.version'.trParams({'version': release.version}),
+            style: TextStyle(
+                fontSize: AppSizes.font18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.themed.textPrimary),
+          ),
+          if (release.fullPackageRequired) ...[
+            const SizedBox(height: AppSizes.spacing8),
+            Text('update.full_package'.tr,
+                style: const TextStyle(
+                    color: AppColors.error, fontWeight: FontWeight.w500)),
+          ],
+          const SizedBox(height: AppSizes.spacing20),
+          Text('update.changelog'.tr,
+              style: TextStyle(
+                  fontSize: AppSizes.font15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.themed.textPrimary)),
+          const SizedBox(height: AppSizes.spacing12),
+          if (notes.isEmpty)
+            Text('-', style: TextStyle(color: AppColors.themed.textSecondary))
+          else
+            ...notes.map(_buildNote),
           const SizedBox(height: AppSizes.spacing24),
           SizedBox(
             width: double.infinity,
@@ -332,19 +281,12 @@ class _UpdatePageState extends State<UpdatePage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
-                elevation: 4,
-                shadowColor: AppColors.primary.withValues(alpha: 0.3),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSizes.radius24),
-                ),
+                    borderRadius: BorderRadius.circular(AppSizes.radius24)),
               ),
-              child: Text(
-                'update.download'.tr,
-                style: const TextStyle(
-                  fontSize: AppSizes.font16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              child: Text('update.download'.tr,
+                  style: const TextStyle(
+                      fontSize: AppSizes.font16, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -352,107 +294,138 @@ class _UpdatePageState extends State<UpdatePage> {
     );
   }
 
-  /// 构建设置分组
-  Widget _buildSettingGroup(String title, List<Widget> children) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSizes.spacing20, 0, AppSizes.spacing20, AppSizes.spacing8),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: AppSizes.font13,
-              color: AppColors.themed.textSecondary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
-          decoration: BoxDecoration(
-            color: AppColors.themed.cardSurface,
-            borderRadius: BorderRadius.circular(AppSizes.radius12),
-          ),
-          child: Column(
-            children: children.asMap().entries.map((entry) {
-              final index = entry.key;
-              final child = entry.value;
-              return Column(
-                children: [
-                  child,
-                  if (index < children.length - 1)
-                    Divider(
-                        height: 1, indent: 20, color: AppColors.themed.divider),
-                ],
-              );
-            }).toList(),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _badge(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(AppSizes.radius4)),
+        child: Text(label,
+            style: const TextStyle(
+                color: AppColors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.bold)),
+      );
 
-  /// 构建开关设置项
-  Widget _buildSwitchItem(
-    String title,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSizes.spacing16, vertical: AppSizes.spacing8),
-      child: Row(
-        children: [
+  Widget _buildNote(String note) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSizes.spacing8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            margin: const EdgeInsets.only(top: 8, right: 10),
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+                color: AppColors.primary, shape: BoxShape.circle),
+          ),
           Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                  fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
-            ),
+              child: Text(note,
+                  style: TextStyle(
+                      fontSize: AppSizes.font14,
+                      color: AppColors.themed.textSecondary,
+                      height: 1.6))),
+        ]),
+      );
+
+  Widget _buildSettingGroup(String title, List<Widget> children) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSizes.spacing20, 0, AppSizes.spacing20, AppSizes.spacing8),
+            child: Text(title,
+                style: TextStyle(
+                    fontSize: AppSizes.font13,
+                    color: AppColors.themed.textSecondary,
+                    fontWeight: FontWeight.w500)),
           ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: AppColors.primary,
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: AppSizes.spacing16),
+            decoration: BoxDecoration(
+                color: AppColors.themed.cardSurface,
+                borderRadius: BorderRadius.circular(AppSizes.radius12)),
+            child: Column(children: children),
           ),
         ],
-      ),
-    );
-  }
+      );
 
   Future<void> _checkUpdate() async {
     setState(() {
       _isChecking = true;
+      _error = null;
     });
-
-    // 模拟实际的版本检查逻辑
-    await Future.delayed(const Duration(seconds: 2));
-
+    final platform = Platform.isIOS ? 'ios' : 'android';
+    final packageType = AppConfig.releaseVariant == 'store'
+        ? null
+        : Platform.isIOS
+            ? 'ipa'
+            : 'apk';
+    final result = await ApiService.to.checkRelease(
+      currentVersion: _currentVersion,
+      currentBuildNumber: _currentBuildNumber,
+      platform: platform,
+      arch: _releaseArch(),
+      packageType: packageType,
+      variant: AppConfig.releaseVariant,
+      channel: AppConfig.releaseChannel,
+      deviceId: InstallationIdentity.value,
+    );
+    if (!mounted) return;
     setState(() {
       _isChecking = false;
-      // 模拟有新版本
-      _hasUpdate = true;
-      _newVersion = '2.0.0';
-      _updateSize = '25.6 MB';
-      _updateLog = [
-        '新增视频通话功能，支持多人在线视频',
-        '优化消息推送性能，消息送达更及时',
-        '修复已知问题，提升系统稳定性',
-        '全新设计的 UI 界面，带来更流畅的视觉体验',
-      ];
+      _hasChecked = true;
+      if (result.isSuccess) {
+        _release = result.data;
+        _error = null;
+      } else {
+        _release = null;
+        _error = result.message;
+      }
     });
+    if (!result.isSuccess) {
+      Get.snackbar('info'.tr, 'update.check_failed'.tr,
+          snackPosition: SnackPosition.BOTTOM);
+    }
   }
 
-  void _downloadUpdate() {
-    Get.snackbar(
-      'info'.tr,
-      'update.downloading'.tr,
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.themed.cardSurface.withValues(alpha: 0.9),
-      colorText: AppColors.themed.textPrimary,
-    );
-    // TODO: 实现实际的下载更新逻辑
+  Future<void> _downloadUpdate() async {
+    final rawUrl = _release?.asset.downloadUrl.trim() ?? '';
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null ||
+        !uri.hasScheme ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      _showOpenFailed();
+      return;
+    }
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened) _showOpenFailed();
+    } catch (_) {
+      _showOpenFailed();
+    }
+  }
+
+  void _showOpenFailed() => Get.snackbar('info'.tr, 'update.open_failed'.tr,
+      snackPosition: SnackPosition.BOTTOM);
+
+  String _releaseArch() {
+    final abi = Abi.current().toString().toLowerCase();
+    if (abi.contains('arm64')) {
+      return Platform.isAndroid ? 'arm64-v8a' : 'arm64';
+    }
+    if (abi.contains('arm')) {
+      return Platform.isAndroid ? 'armeabi-v7a' : 'armv7';
+    }
+    if (abi.contains('x64')) return 'x86_64';
+    if (abi.contains('ia32')) return 'x86';
+    return 'universal';
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes >= 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+    }
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
   }
 }

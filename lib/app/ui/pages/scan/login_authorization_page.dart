@@ -9,176 +9,194 @@ import '../../../../routes/app_routes.dart';
 import '../../../controller/home_controller.dart';
 import '../../../controller/user_controller.dart';
 
-/// 登录授权页面，确认用户通过二维码扫描登录设备
-/// 特性：
-/// - 显示用户头像和授权确认提示。
-/// - 提供“取消”和“确认登录”按钮，执行相应操作。
-/// - 支持头像加载和错误处理，提升用户体验。
+/// 登录授权页面：确认通过二维码扫描在其它设备登录。
+///
+/// 设计与登录页保持一致：干净的居中布局、圆形头像 + 设备角标、
+/// 全宽堆叠按钮（主操作在上）。所有主题相关颜色在 build 期读取，
+/// 保证深色模式切换即时生效（不使用 static final 缓存 themed 颜色）。
 class AuthorizationPage extends StatelessWidget {
-  // 常量定义
-  static const _avatarSize = AppSizes.spacing120; // 头像容器尺寸
-  static const _avatarBorderRadius = AppSizes.radius6; // 头像圆角
-  static final _avatarPlaceholderColor = AppColors.themed.textHint; // 头像占位颜色
-  static const _avatarBackgroundOpacity = 0.1; // 头像背景透明度
-  static const _padding = EdgeInsets.all(AppSizes.spacing24); // 页面边距
-  static final _titleStyle = TextStyle(
-      fontSize: AppSizes.font24,
-      fontWeight: FontWeight.bold,
-      color: AppColors.themed.textPrimary); // 标题样式
-  static final _subtitleStyle = TextStyle(
-      fontSize: AppSizes.font16, color: AppColors.themed.textSecondary); // 副标题样式
-  static const _buttonPadding = EdgeInsets.symmetric(
-      horizontal: AppSizes.spacing32, vertical: AppSizes.spacing12); // 按钮内边距
-  static const _buttonBorderRadius = AppSizes.radius8; // 按钮圆角
-  static const _buttonTextStyle = TextStyle(
-      fontSize: AppSizes.font16, fontWeight: FontWeight.w500); // 按钮文本样式
+  /// 头像直径。
+  static const double _avatarSize = 96;
 
-  final String code; // 二维码数据
+  /// 二维码数据。
+  final String code;
 
   const AuthorizationPage({super.key, required this.code});
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.themed;
     return Scaffold(
+      backgroundColor: colors.pageBackground,
       appBar: AppBar(
         title: Text('scan_auth.title'.tr),
         centerTitle: true,
-        backgroundColor: AppColors.themed.cardSurface,
+        backgroundColor: colors.appBarBackground,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new,
-              color: AppColors.themed.textPrimary),
-          onPressed: Get.back, // 使用 Get.back 替代 Navigator.pop
+              size: AppSizes.font20, color: colors.textPrimary),
+          onPressed: Get.back,
         ),
       ),
-      body: GetBuilder<UserController>(
-        builder: (controller) => Container(
-          padding: _padding,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              /// 用户头像
-              _buildAvatar(controller.userInfo.value as User, context),
-              const SizedBox(height: AppSizes.spacing32),
-
-              /// 标题
-              Text(
-                'scan_auth.confirm_title'.tr,
-                style: _titleStyle,
-              ),
-              const SizedBox(height: AppSizes.spacing16),
-
-              /// 副标题
-              Text(
-                'scan_auth.confirm_msg'.tr,
-                style: _subtitleStyle,
-              ),
-              const SizedBox(height: AppSizes.spacing40),
-
-              /// 按钮区域
-              _buildButtons(context, controller),
-            ],
+      body: SafeArea(
+        child: GetBuilder<UserController>(
+          builder: (controller) => Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSizes.spacing32, vertical: AppSizes.spacing24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _buildAvatar(controller.userInfo.value as User),
+                const SizedBox(height: AppSizes.spacing32),
+                Text(
+                  'scan_auth.confirm_title'.tr,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: AppSizes.font22,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.spacing12),
+                Text(
+                  'scan_auth.confirm_msg'.tr,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: AppSizes.font15,
+                    height: 1.5,
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSizes.spacing40),
+                _buildActions(controller),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // --- UI 构建方法 ---
-
-  /// 构建用户头像区域
-  Widget _buildAvatar(User userInfo, BuildContext context) {
+  /// 圆形头像 + 右下角设备角标，缺省与加载失败均回退占位图标。
+  Widget _buildAvatar(User userInfo) {
+    final colors = AppColors.themed;
     final avatarUrl = userInfo.avatar;
 
-    return Container(
-        width: _avatarSize,
-        height: _avatarSize,
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: _avatarBackgroundOpacity),
-          shape: BoxShape.circle,
-        ),
-        child: Center(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(_avatarBorderRadius),
-            child: SizedBox(
-              width: AppSizes.spacing36,
-              height: AppSizes.spacing36,
-              child: avatarUrl.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: avatarUrl,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) =>
-                          const Center(child: CircularProgressIndicator()),
-                      errorWidget: (context, url, error) {
-                        debugPrint('加载头像失败: $error');
-                        return Container(
-                          color: _avatarPlaceholderColor,
-                          child: const Icon(Icons.person,
-                              size: AppSizes.spacing36,
-                              color: AppColors.textWhite),
-                        );
-                      },
-                    )
-                  : Container(
-                      color: _avatarPlaceholderColor,
-                      child: const Icon(Icons.person,
-                          size: AppSizes.spacing36, color: AppColors.textWhite),
-                    ),
-            ),
+    Widget placeholder() => Container(
+          color: AppColors.primary.withValues(alpha: 0.12),
+          alignment: Alignment.center,
+          child: const Icon(Icons.person,
+              size: _avatarSize * 0.5, color: AppColors.primary),
+        );
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: _avatarSize,
+          height: _avatarSize,
+          padding: const EdgeInsets.all(AppSizes.spacing3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.cardSurface,
+            border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.25), width: 2),
           ),
-        ));
+          child: ClipOval(
+            child: avatarUrl.isEmpty
+                ? placeholder()
+                : CachedNetworkImage(
+                    imageUrl: avatarUrl,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => Container(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      alignment: Alignment.center,
+                      child: const SizedBox(
+                        width: AppSizes.spacing24,
+                        height: AppSizes.spacing24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                    errorWidget: (_, __, error) {
+                      debugPrint('加载头像失败: $error');
+                      return placeholder();
+                    },
+                  ),
+          ),
+        ),
+
+        /// 设备角标：直观传达“在其它设备登录”。
+        Positioned(
+          right: -2,
+          bottom: -2,
+          child: Container(
+            padding: const EdgeInsets.all(AppSizes.spacing6),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.primary,
+              border: Border.all(color: colors.pageBackground, width: 2),
+            ),
+            child: const Icon(Icons.devices,
+                size: AppSizes.font16, color: AppColors.textWhite),
+          ),
+        ),
+      ],
+    );
   }
 
-  /// 构建取消和确认按钮
-  Widget _buildButtons(BuildContext context, UserController controller) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+  /// 全宽堆叠按钮：主操作「确认登录」在上，「取消」在下。
+  Widget _buildActions(UserController controller) {
+    final colors = AppColors.themed;
+    return Column(
       children: [
-        /// 取消按钮
-        OutlinedButton(
-          onPressed: Get.back,
-          style: OutlinedButton.styleFrom(
-            padding: _buttonPadding,
-            side: const BorderSide(color: AppColors.primary),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(_buttonBorderRadius),
+        SizedBox(
+          width: double.infinity,
+          height: AppSizes.spacing50,
+          child: ElevatedButton(
+            onPressed: () async {
+              final success = await controller.scanQrCode(code);
+              if (success) {
+                Get.offAllNamed(Routes.HOME);
+                Get.find<HomeController>().changeTabIndex(0);
+              } else {
+                // 用 Get.snackbar 而非 ScaffoldMessenger：后者在 await 之后用 context 会踩
+                // use_build_context_synchronously，而扫码授权本就是全局操作，不依赖某个页面的 context
+                Get.snackbar('info'.tr, 'scan_auth.failed'.tr,
+                    snackPosition: SnackPosition.TOP,
+                    duration: const Duration(seconds: 2));
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.textWhite,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppSizes.radius12)),
             ),
-          ),
-          child: Text(
-            'cancel'.tr,
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontSize: AppSizes.font16,
+            child: Text(
+              'scan_auth.confirm_login'.tr,
+              style: const TextStyle(
+                  fontSize: AppSizes.font16, fontWeight: FontWeight.w600),
             ),
           ),
         ),
-        const SizedBox(width: AppSizes.spacing20),
-
-        /// 确认登录按钮
-        ElevatedButton(
-          onPressed: () async {
-            final success = await controller.scanQrCode(code);
-            if (success) {
-              Get.offAllNamed(Routes.HOME);
-              Get.find<HomeController>().changeTabIndex(0);
-            } else {
-              // 用 Get.snackbar 而非 ScaffoldMessenger：后者在 await 之后用 context 会踩
-              // use_build_context_synchronously，而扫码授权本就是全局操作，不依赖某个页面的 context
-              Get.snackbar('info'.tr, 'scan_auth.failed'.tr,
-                  snackPosition: SnackPosition.TOP,
-                  duration: const Duration(seconds: 2));
-            }
-          },
-          style: ElevatedButton.styleFrom(
-            padding: _buttonPadding,
-            backgroundColor: AppColors.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(_buttonBorderRadius),
+        const SizedBox(height: AppSizes.spacing12),
+        SizedBox(
+          width: double.infinity,
+          height: AppSizes.spacing50,
+          child: OutlinedButton(
+            onPressed: Get.back,
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: colors.divider),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppSizes.radius12)),
             ),
-          ),
-          child: Text(
-            'scan_auth.confirm_login'.tr,
-            style: _buttonTextStyle.copyWith(color: AppColors.textWhite),
+            child: Text(
+              'cancel'.tr,
+              style: TextStyle(
+                  fontSize: AppSizes.font16, color: colors.textSecondary),
+            ),
           ),
         ),
       ],

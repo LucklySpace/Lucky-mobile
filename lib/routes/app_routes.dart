@@ -102,4 +102,13 @@ abstract class Routes {
   /// 搜索分类结果
   static const CHAT_MESSAGE_SEARCH = '/chat_message_search';
   static const SEARCH_CATEGORY = '/search_category';
+
+  /// 已登录设备
+  static const DEVICES = '/devices';
+
+  /// AI 对话
+  static const AI_CHAT = '/ai_chat';
+
+  /// 附近的人
+  static const NEARBY_PEOPLE = '/nearby_people';
 }

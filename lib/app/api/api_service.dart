@@ -3,20 +3,52 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_im/app/controller/user_controller.dart';
 import 'package:flutter_im/app/models/models.dart';
 import 'package:flutter_im/constants/app_message.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' hide MessageType;
 import 'package:get/get.dart';
 
 import '../../config/app_config.dart';
-import '../../exceptions/app_exception.dart';
 import '../../utils/api_response.dart';
 import '../../utils/api_signer.dart';
 import '../../utils/http.dart';
 import '../../utils/slider_captcha.dart';
+import 'api_client_factory.dart';
+import 'im_account_api.dart';
+import 'im_auth_api.dart';
+import 'im_chat_api.dart';
+import 'im_device_api.dart';
+import 'im_file_api.dart';
+import 'im_friend_api.dart';
+import 'im_group_api.dart';
+import 'im_message_api.dart';
+import 'im_push_api.dart';
+import 'im_ai_api.dart';
+import 'im_lbs_api.dart';
+import 'im_platform_api.dart';
+import 'im_release_api.dart';
+import 'im_sticker_api.dart';
+import 'im_translation_api.dart';
+import 'im_wallet_api.dart';
 
 class ApiService extends GetxService {
   static ApiService get to => Get.find();
 
   late final Http _http;
+  late final ImAuthApi _authApi;
+  late final ImPushApi _pushApi;
+  late final ImAccountApi _accountApi;
+  late final ImUserApi _userApi;
+  late final ImFriendApi _friendApi;
+  late final ImGroupApi _groupApi;
+  late final ImDeviceApi _deviceApi;
+  late final ImChatApi _chatApi;
+  late final ImMessageApi _messageApi;
+  late final ImWalletApi _walletApi;
+  late final ImFileApi _fileApi;
+  late final ImStickerApi _stickerApi;
+  late final ImAiApi _aiApi;
+  late final ImLbsApi _lbsApi;
+  late final ImPlatformApi _platformApi;
+  late final ImReleaseApi _releaseApi;
+  late final ImTranslationApi _translationApi;
 
   String? get _token => Get.find<UserController>().token.value;
 
@@ -58,6 +90,25 @@ class ApiService extends GetxService {
       enableLogging: AppConfig.isDebug,
     ));
 
+    // Retrofit 客户端必须在 Http.init 之后装配，确保复用已配置拦截器的 Dio。
+    _authApi = ImAuthApi.acquire();
+    _pushApi = ImPushApi.acquire();
+    _accountApi = ImAccountApi.acquire();
+    _userApi = ImUserApi.acquire();
+    _friendApi = ImFriendApi.acquire();
+    _groupApi = ImGroupApi.acquire();
+    _deviceApi = ImDeviceApi.acquire();
+    _chatApi = ImChatApi.acquire();
+    _messageApi = ImMessageApi.acquire();
+    _walletApi = ImWalletApi.acquire();
+    _fileApi = ImFileApi.acquire();
+    _stickerApi = ImStickerApi.acquire();
+    _aiApi = ImAiApi.acquire();
+    _lbsApi = ImLbsApi.acquire();
+    _platformApi = ImPlatformApi.acquire();
+    _releaseApi = ImReleaseApi.acquire();
+    _translationApi = ImTranslationApi.acquire();
+
     if (AppConfig.apiSigningEnabled) {
       _http.addRequestInterceptor((options) async {
         final body = options.data;
@@ -85,31 +136,209 @@ class ApiService extends GetxService {
   // 路径对齐 lucky-client 与 im-auth security ignore: /api/v1/auth/**
   // ========================================
 
-  static const _authPrefix = '/api/v1/auth';
-
   Future<Result<LoginResponse>> login(Map<String, dynamic> data) {
-    return _http.post<LoginResponse>(
-      '$_authPrefix/login',
-      service: 'auth',
-      data: data,
-      fromJson: (json) => LoginResponse.fromJson(json),
+    return ImApiFactory.execute<LoginResponse>(
+      () => _authApi.login(data),
+      fromJson: ImApiFactory.mapDecoder(LoginResponse.fromJson),
+    );
+  }
+
+  /// 登录二次验证-发码：凭票据向绑定手机发送验证码（客户端不接触明文手机号）。
+  Future<Result<dynamic>> loginVerifySms(String ticket) {
+    return ImApiFactory.execute(
+      () => _authApi.sendLoginVerifySms({'ticket': ticket}),
+    );
+  }
+
+  /// 登录二次验证-校验：验证码通过后返回完整登录结果（令牌+连接端点）。
+  Future<Result<LoginResponse>> loginVerify(String ticket, String code) {
+    return ImApiFactory.execute<LoginResponse>(
+      () => _authApi.verifyLogin({'ticket': ticket, 'code': code}),
+      fromJson: ImApiFactory.mapDecoder(LoginResponse.fromJson),
     );
   }
 
   Future<Result<dynamic>> logout() {
-    return _http.get('$_authPrefix/logout', service: 'auth');
+    return ImApiFactory.execute(_authApi.logout);
+  }
+
+  /// 修改当前账号密码。调用方负责先用服务端 RSA 公钥加密新旧密码。
+  Future<Result<bool>> changePassword(Map<String, dynamic> data) {
+    return ImApiFactory.execute<bool>(
+      () => _accountApi.changePassword(data),
+      fromJson: _parseBooleanResult,
+    );
+  }
+
+  /// 删除当前登录用户资料。目标身份由网关提供，客户端不传 userId。
+  Future<Result<bool>> deleteCurrentUser() {
+    return ImApiFactory.execute<bool>(
+      _userApi.deleteCurrentUser,
+      fromJson: _parseBooleanResult,
+    );
+  }
+
+  static bool _parseBooleanResult(dynamic json) =>
+      json == true ||
+      (json is Map && (json['success'] == true || json['value'] == true));
+
+  Future<Result<String>> askAi(String text) {
+    return ImApiFactory.execute<String>(
+      () => _aiApi.ask(text),
+      fromJson: (json) => json?.toString() ?? '',
+    );
+  }
+
+  Future<Result<Map<String, dynamic>>> translateMessage({
+    required String messageId,
+    required String text,
+    required String targetLang,
+  }) {
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _translationApi.translate({
+        'messageId': messageId,
+        'text': text,
+        'targetLang': targetLang,
+        'style': 'DEFAULT',
+        'refresh': false,
+      }),
+      fromJson: (json) => Map<String, dynamic>.from(json as Map),
+    );
+  }
+
+  /// 对已上传的聊天图片做 OCR，按服务端返回顺序拼接文本行。
+  Future<Result<String>> recognizeImageText(String url) {
+    return ImApiFactory.execute<String>(
+      () => _platformApi.recognizeImageUrl(url),
+      fromJson: (json) {
+        if (json is! Map) return '';
+        final results = json['results'];
+        if (results is! List) return '';
+        return results
+            .whereType<List>()
+            .expand((group) => group)
+            .whereType<Map>()
+            .map((item) => item['text']?.toString().trim() ?? '')
+            .where((text) => text.isNotEmpty)
+            .join('\n');
+      },
+    );
+  }
+
+  /// 公开 Release API：204 被归一化为成功且 data=null，调用方据此表示“无更新”。
+  Future<Result<ReleaseInfo>> checkRelease({
+    required String currentVersion,
+    required int currentBuildNumber,
+    required String platform,
+    String? arch,
+    String? packageType,
+    String? variant,
+    required String channel,
+    required String deviceId,
+  }) {
+    return ImApiFactory.execute<ReleaseInfo>(
+      () => _releaseApi.latest(
+        AppConfig.releaseAppCode,
+        currentVersion,
+        currentBuildNumber,
+        platform,
+        arch,
+        packageType,
+        variant,
+        channel,
+        deviceId,
+      ),
+      fromJson: ReleaseInfo.fromJson,
+    );
+  }
+
+  // ========================================
+  // 定位/地图 API (Gateway: /lbs/** → im-lbs)
+  // key 只在服务端；静态图经服务端代理，供应商无此能力时 404（客户端瓦片降级）
+  // ========================================
+
+  /// 逆地理编码：坐标 → 地址（选点页初始地址）
+  Future<Result<dynamic>> lbsRegeo(double lat, double lng) {
+    return ImApiFactory.execute(() => _lbsApi.regeo(lat, lng));
+  }
+
+  /// 周边 POI（选点页「附近地点」，按距离排序）
+  Future<Result<dynamic>> lbsPoiAround(double lat, double lng,
+      {String? keyword, int pageSize = 20}) {
+    return ImApiFactory.execute(
+      () => _lbsApi.poiAround(
+        lat,
+        lng,
+        keyword?.isNotEmpty == true ? keyword : null,
+        pageSize,
+      ),
+    );
+  }
+
+  /// 关键词搜索 POI
+  Future<Result<dynamic>> lbsPoiSearch(String keyword, {String? city}) {
+    return ImApiFactory.execute(
+      () => _lbsApi.poiSearch(
+        keyword,
+        city?.isNotEmpty == true ? city : null,
+      ),
+    );
+  }
+
+  /// 实时位置共享：上报本端位置（首报即入房间），返回房间全部在场成员
+  Future<Result<dynamic>> lbsShareUpdate(
+      String sessionId, double lat, double lng) {
+    return ImApiFactory.execute(
+      () => _lbsApi.shareUpdate({
+        'sessionId': sessionId,
+        'lat': lat,
+        'lng': lng,
+      }),
+    );
+  }
+
+  /// 实时位置共享：退出
+  Future<Result<dynamic>> lbsShareLeave(String sessionId) {
+    return ImApiFactory.execute(() => _lbsApi.shareLeave(sessionId));
+  }
+
+  /// 实时位置共享：旁观拉取成员位置
+  Future<Result<dynamic>> lbsShareMembers(String sessionId) {
+    return ImApiFactory.execute(() => _lbsApi.shareMembers(sessionId));
+  }
+
+  /// 上报当前用户位置。坐标只发给 LBS 服务，不写本地持久化。
+  Future<Result<dynamic>> reportCurrentLocation({
+    required double latitude,
+    required double longitude,
+  }) {
+    return ImApiFactory.execute(
+      () => _lbsApi.reportLocation({
+        'latitude': latitude,
+        'longitude': longitude,
+      }),
+    );
+  }
+
+  Future<Result<List<Map<String, dynamic>>>> getNearbyPeople({
+    double radius = 5000,
+    int limit = 20,
+    int page = 1,
+  }) {
+    return ImApiFactory.execute<List<Map<String, dynamic>>>(
+      () => _lbsApi.nearby({
+        'radius': radius,
+        'limit': limit,
+        'page': page,
+      }),
+      fromJson: ApiResponse.extractItemMaps,
+    );
   }
 
   Future<Result<LoginResponse>> refreshToken(String refreshTokenValue) {
-    return _http.get<LoginResponse>(
-      '$_authPrefix/refresh/token',
-      service: 'auth',
-      params: {'refreshToken': refreshTokenValue},
-      options: dio.Options(
-        headers: {'X-Refresh-Token': refreshTokenValue},
-        extra: const {'skipAuth': true},
-      ),
-      fromJson: (json) => LoginResponse.fromJson(json),
+    return ImApiFactory.execute<LoginResponse>(
+      () => _authApi.refreshToken(refreshTokenValue, refreshTokenValue),
+      fromJson: ImApiFactory.mapDecoder(LoginResponse.fromJson),
     );
   }
 
@@ -118,12 +347,11 @@ class ApiService extends GetxService {
   /// 服务端把 challenge 绑定到 手机号 + 客户端 IP + 设备 ID 上，一次性消费。
   /// 设备 ID 未显式传头时由服务端按 `User-Agent + IP` 摘要推导（见 RequestContextUtil），
   /// 因此本接口与随后的 [sendSms] 必须来自同一客户端、且都不带 `X-Device-Id`，否则校验不通过。
-  Future<Result<SliderCaptchaChallenge>> getSliderCaptchaChallenge(String phone) {
-    return _http.get<SliderCaptchaChallenge>(
-      '$_authPrefix/slider/challenge',
-      service: 'auth',
-      params: {'phone': phone},
-      fromJson: (json) => SliderCaptchaChallenge.fromJson(json),
+  Future<Result<SliderCaptchaChallenge>> getSliderCaptchaChallenge(
+      String phone) {
+    return ImApiFactory.execute<SliderCaptchaChallenge>(
+      () => _authApi.sliderChallenge(phone),
+      fromJson: ImApiFactory.mapDecoder(SliderCaptchaChallenge.fromJson),
     );
   }
 
@@ -135,59 +363,51 @@ class ApiService extends GetxService {
     required String phone,
     required SliderCaptchaSolution captcha,
   }) {
-    return _http.get(
-      '$_authPrefix/sms',
-      service: 'auth',
-      params: {
+    return ImApiFactory.execute(
+      () => _authApi.sendSms({
         'phone': phone,
         ...captcha.toQueryParams(),
-      },
+      }),
     );
   }
 
   Future<Result<QRCodeResponse>> getQRCode(Map<String, dynamic> params) {
-    return _http.get<QRCodeResponse>(
-      '$_authPrefix/qrcode',
-      service: 'auth',
-      params: params,
-      fromJson: (json) => QRCodeResponse.fromJson(json),
+    return ImApiFactory.execute<QRCodeResponse>(
+      () => _authApi.qrcode(params),
+      fromJson: ImApiFactory.mapDecoder(QRCodeResponse.fromJson),
     );
   }
 
   Future<Result<QRCodeStatusResponse>> scanQRCode(Map<String, dynamic> data) {
-    return _http.post<QRCodeStatusResponse>(
-      '$_authPrefix/qrcode/scan',
-      service: 'auth',
-      data: data,
-      fromJson: (json) => QRCodeStatusResponse.fromJson(json),
+    return ImApiFactory.execute<QRCodeStatusResponse>(
+      () => _authApi.scanQrcode(data),
+      fromJson: ImApiFactory.mapDecoder(QRCodeStatusResponse.fromJson),
     );
   }
 
   Future<Result<QRCodeStatusResponse>> checkQRCodeStatus(
       Map<String, dynamic> params) {
-    return _http.get<QRCodeStatusResponse>(
-      '$_authPrefix/qrcode/status',
-      service: 'auth',
-      params: params,
-      fromJson: (json) => QRCodeStatusResponse.fromJson(json),
+    return ImApiFactory.execute<QRCodeStatusResponse>(
+      () => _authApi.qrcodeStatus(params),
+      fromJson: ImApiFactory.mapDecoder(QRCodeStatusResponse.fromJson),
     );
   }
 
   Future<Result<Map<String, dynamic>>> getPublicKey() {
-    return _http.get<Map<String, dynamic>>('$_authPrefix/publickey',
-        service: 'auth');
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      _authApi.publicKey,
+      fromJson: (json) => Map<String, dynamic>.from(json as Map),
+    );
   }
 
   Future<Result<dynamic>> getOnlineStatus(Map<String, dynamic> params) {
-    return _http.get('$_authPrefix/online', service: 'auth', params: params);
+    return ImApiFactory.execute(() => _authApi.onlineStatus(params));
   }
 
   Future<Result<User>> getUserInfo(Map<String, dynamic> params) {
-    return _http.get<User>(
-      '$_authPrefix/info',
-      service: 'auth',
-      params: params,
-      fromJson: (json) => User.fromJson(json),
+    return ImApiFactory.execute<User>(
+      () => _authApi.userInfo(params),
+      fromJson: ImApiFactory.mapDecoder(User.fromJson),
     );
   }
 
@@ -196,12 +416,10 @@ class ApiService extends GetxService {
   // ========================================
 
   Future<Result<bool>> updateUserInfo(Map<String, dynamic> data) {
-    return _http.post<bool>(
-      '/api/v1/user/update',
-      service: 'business',
-      data: data,
+    return ImApiFactory.execute<bool>(
+      () => _userApi.update(data),
       fromJson: (json) {
-        if (json is Map<String, dynamic>) {
+        if (json is Map) {
           return json['success'] == true;
         }
         return true;
@@ -210,87 +428,73 @@ class ApiService extends GetxService {
   }
 
   Future<Result<List<Friend>>> getFriendList(Map<String, dynamic> params) {
-    return _http.get<List<Friend>>('/api/v1/relationship/contacts/list',
-        service: 'business',
-        params: params,
-        fromJson: (json) =>
-            ApiResponse.parseList(json, Friend.fromJson));
+    return ImApiFactory.execute<List<Friend>>(
+      () => _friendApi.contacts(params),
+      fromJson: (json) => ApiResponse.parseList(json, Friend.fromJson),
+    );
   }
 
   Future<Result<List<Group>>> getGroupList(Map<String, dynamic> params) {
-    return _http.get<List<Group>>('/api/v1/relationship/groups/list',
-        service: 'business',
-        params: params,
-        fromJson: (json) =>
-            ApiResponse.parseList(json, Group.fromJson));
+    return ImApiFactory.execute<List<Group>>(
+      () => _groupApi.groups(params),
+      fromJson: (json) => ApiResponse.parseList(json, Group.fromJson),
+    );
   }
 
   Future<Result<List<FriendRequest>>> getRequestFriendList(
       Map<String, dynamic> params) {
-    return _http.get<List<FriendRequest>>('/api/v1/relationship/newFriends/list',
-        service: 'business',
-        params: params,
-        fromJson: (json) =>
-            ApiResponse.parseList(json, FriendRequest.fromJson));
+    return ImApiFactory.execute<List<FriendRequest>>(
+      () => _friendApi.requests(params),
+      fromJson: (json) => ApiResponse.parseList(json, FriendRequest.fromJson),
+    );
   }
 
   Future<Result<Friend>> getFriendInfo(Map<String, dynamic> data) {
-    return _http.post<Friend>(
-      '/api/v1/relationship/getFriendInfo',
-      service: 'business',
-      data: data,
-      fromJson: (json) => Friend.fromJson(json),
+    return ImApiFactory.execute<Friend>(
+      () => _friendApi.friendInfo(data),
+      fromJson: ImApiFactory.mapDecoder(Friend.fromJson),
     );
   }
 
   Future<Result<List<Friend>>> searchFriendInfoList(Map<String, dynamic> data) {
-    return _http.post<List<Friend>>(
-      '/api/v1/relationship/search/getFriendInfoList',
-      service: 'business',
-      data: data,
-      fromJson: (json) =>
-          ApiResponse.parseList(json, Friend.fromJson),
+    return ImApiFactory.execute<List<Friend>>(
+      () => _friendApi.search(data),
+      fromJson: (json) => ApiResponse.parseList(json, Friend.fromJson),
     );
   }
 
   Future<Result<dynamic>> requestContact(Map<String, dynamic> data) {
-    return _http.post('/api/v1/relationship/requestContact',
-        service: 'business', data: data);
+    return ImApiFactory.execute(() => _friendApi.requestContact(data));
   }
 
   Future<Result<dynamic>> approveContact(Map<String, dynamic> data) {
-    return _http.post('/api/v1/relationship/approveContact',
-        service: 'business', data: data);
+    return ImApiFactory.execute(() => _friendApi.approveContact(data));
   }
 
   Future<Result<dynamic>> deleteContact(Map<String, dynamic> data) {
-    return _http.post('/api/v1/relationship/deleteFriendById',
-        service: 'business', data: data);
+    return ImApiFactory.execute(() => _friendApi.deleteContact(data));
   }
 
   Future<Result<dynamic>> updateFriendRemark(Map<String, dynamic> data) {
-    return _http.post('/api/v1/relationship/updateFriendRemark',
-        service: 'business', data: data);
+    return ImApiFactory.execute(() => _friendApi.updateRemark(data));
   }
 
   /// 黑名单列表（仅自己可见；不含已到期的临时拉黑）
   Future<Result<List<Friend>>> getBlacklist(Map<String, dynamic> params) {
-    return _http.get<List<Friend>>('/api/v1/relationship/blacklist/list',
-        service: 'business',
-        params: params,
-        fromJson: (json) => ApiResponse.parseList(json, Friend.fromJson));
+    return ImApiFactory.execute<List<Friend>>(
+      () => _friendApi.blacklist(params),
+      fromJson: (json) => ApiResponse.parseList(json, Friend.fromJson),
+    );
   }
 
   /// 拉黑（单向：对方无感知）
   Future<Result<dynamic>> blockFriend(Map<String, dynamic> data) {
-    return _http.post('/api/v1/relationship/blockFriend',
-        service: 'business', data: data);
+    return ImApiFactory.execute(() => _friendApi.block(data));
   }
 
   /// 解除拉黑
   Future<Result<dynamic>> unblockFriend(Map<String, dynamic> data) {
-    return _http.post('/api/v1/relationship/unblockFriend',
-        service: 'business', data: data);
+    return ImApiFactory.execute(() => _friendApi.unblock(data));
   }
 
   // ========================================
@@ -299,87 +503,106 @@ class ApiService extends GetxService {
 
   Future<Result<Map<String, GroupMember>>> getGroupMembers(
       Map<String, dynamic> data) {
-    return _http.post<Map<String, GroupMember>>('/api/v1/group/member',
-        service: 'business', data: data,
-        fromJson: GroupMember.parseMembersResponse);
+    return ImApiFactory.execute<Map<String, GroupMember>>(
+      () => _groupApi.members(data),
+      fromJson: GroupMember.parseMembersResponse,
+    );
   }
 
   Future<Result<dynamic>> approveGroup(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/approve', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.approve(data));
   }
 
   Future<Result<dynamic>> quitGroup(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/quit', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.quit(data));
   }
 
   /// 创建群聊
   Future<Result<dynamic>> createGroup(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/create', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.create(data));
   }
 
   /// 邀请用户加入已有群聊
   Future<Result<dynamic>> inviteGroupMembers(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/invite', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.invite(data));
   }
 
   Future<Result<List<GroupInviteRequest>>> getGroupInviteList(
       Map<String, dynamic> data) {
-    return _http.post<List<GroupInviteRequest>>(
-      '/api/v1/group/invite/list',
-      service: 'business',
-      data: data,
+    return ImApiFactory.execute<List<GroupInviteRequest>>(
+      () => _groupApi.invites(data),
       fromJson: (json) =>
           ApiResponse.parseList(json, GroupInviteRequest.fromJson),
     );
   }
 
   Future<Result<Group>> getGroupInfo(Map<String, dynamic> data) {
-    return _http.post<Group>(
-      '/api/v1/group/info',
-      service: 'business',
-      data: data,
-      fromJson: (json) => Group.fromJson(json),
+    return ImApiFactory.execute<Group>(
+      () => _groupApi.info(data),
+      fromJson: ImApiFactory.mapDecoder(Group.fromJson),
     );
   }
 
   Future<Result<dynamic>> updateGroupInfo(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/update', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.update(data));
   }
 
   Future<Result<dynamic>> kickGroupMember(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/member/kick', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.kickMember(data));
   }
 
   Future<Result<dynamic>> setGroupAdmin(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/member/setAdmin', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.setAdmin(data));
   }
 
   Future<Result<dynamic>> transferGroupOwner(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/transferOwner', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.transferOwner(data));
   }
 
   Future<Result<dynamic>> muteGroupMember(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/member/mute', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.muteMember(data));
   }
 
   Future<Result<dynamic>> muteGroupAll(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/muteAll', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.muteAll(data));
   }
 
   Future<Result<dynamic>> dismissGroup(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/dismiss', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.dismiss(data));
   }
 
   Future<Result<dynamic>> setGroupAnnouncement(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/announcement', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.setAnnouncement(data));
   }
 
   Future<Result<dynamic>> setGroupJoinMode(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/setJoinMode', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.setJoinMode(data));
   }
 
   Future<Result<dynamic>> updateGroupMember(Map<String, dynamic> data) {
-    return _http.post('/api/v1/group/member/update', service: 'business', data: data);
+    return ImApiFactory.execute(() => _groupApi.updateMember(data));
+  }
+
+  // ========================================
+  // 已登录设备 API (Gateway: /business/** → im-business)
+  // ========================================
+
+  /// 已登录设备列表。返回的是**此刻还连着的端**（服务端读在线注册表），不是历史登录记录。
+  /// [deviceType] 传本端类型，服务端据此标记「本机」。
+  Future<Result<Map<String, dynamic>>> getDeviceList(
+      Map<String, dynamic> params) {
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _deviceApi.devices(params),
+      fromJson: (json) => Map<String, dynamic>.from(json as Map),
+    );
+  }
+
+  /// 把本人某一端踢下线（该端会收到 104 FORCE_LOGOUT 并断开）
+  Future<Result<bool>> logoutDevice(Map<String, dynamic> data) {
+    return ImApiFactory.execute<bool>(
+      () => _deviceApi.logout(data),
+      fromJson: (json) => true,
+    );
   }
 
   // ========================================
@@ -387,56 +610,50 @@ class ApiService extends GetxService {
   // ========================================
 
   Future<Result<List<Chats>>> getChatList(Map<String, dynamic> data) {
-    return _http.post<List<Chats>>('/api/v1/chat/list',
-        service: 'business',
-        data: _normalizeChatCommand(data),
-        fromJson: (json) =>
-            ApiResponse.parseList(json, Chats.fromJson));
+    return ImApiFactory.execute<List<Chats>>(
+      () => _chatApi.chats(_normalizeChatCommand(data)),
+      fromJson: (json) => ApiResponse.parseList(json, Chats.fromJson),
+    );
   }
 
   Future<Result<Chats>> getChat(Map<String, dynamic> params) {
-    return _http.get<Chats>(
-      '/api/v1/chat/one',
-      service: 'business',
-      params: _normalizeChatCommand(params),
+    return ImApiFactory.execute<Chats>(
+      () => _chatApi.chat(_normalizeChatCommand(params)),
       fromJson: (json) => Chats.fromJson(_unwrapChatSession(json)),
     );
   }
 
   Future<Result<dynamic>> readChat(Map<String, dynamic> data) {
-    return _http.post('/api/v1/chat/read',
-        service: 'business', data: _normalizeChatCommand(data));
+    return ImApiFactory.execute(
+      () => _chatApi.read(_normalizeChatCommand(data)),
+    );
   }
 
   Future<Result<Chats>> createChat(Map<String, dynamic> data) {
-    return _http.post<Chats>('/api/v1/chat/create',
-        service: 'business',
-        data: _normalizeChatCommand(data),
-        fromJson: (json) {
-          final chat = Chats.fromJson(_unwrapChatSession(json));
-          if (chat.chatId.isEmpty) {
-            throw const FormatException('服务端返回的会话缺少 chatId');
-          }
-          return chat;
-        });
+    return ImApiFactory.execute<Chats>(
+      () => _chatApi.create(_normalizeChatCommand(data)),
+      fromJson: (json) {
+        final chat = Chats.fromJson(_unwrapChatSession(json));
+        if (chat.chatId.isEmpty) {
+          throw const FormatException('服务端返回的会话缺少 chatId');
+        }
+        return chat;
+      },
+    );
   }
 
   /// 更新会话设置（置顶、免打扰），与后端 POST /api/v1/chat/update 对齐
   Future<Result<Chats>> updateChatSettings(Map<String, dynamic> data) {
-    return _http.post<Chats>(
-      '/api/v1/chat/update',
-      service: 'business',
-      data: _normalizeChatCommand(data),
+    return ImApiFactory.execute<Chats>(
+      () => _chatApi.update(_normalizeChatCommand(data)),
       fromJson: (json) => Chats.fromJson(_unwrapChatSession(json)),
     );
   }
 
   /// 清空会话未读并推进已读游标（用户侧清空，不删服务端消息存档）
   Future<Result<void>> clearChatHistory(Map<String, dynamic> data) {
-    return _http.post<void>(
-      '/api/v1/chat/clear',
-      service: 'business',
-      data: _normalizeChatCommand(data),
+    return ImApiFactory.execute<void>(
+      () => _chatApi.clear(_normalizeChatCommand(data)),
     );
   }
 
@@ -481,94 +698,99 @@ class ApiService extends GetxService {
   // ========================================
 
   Future<Result<IMessage>> sendSingleMessage(Map<String, dynamic> message) {
-    return _http.post<IMessage>(
-      '/api/v1/message/single',
-      service: 'message',
-      data: {'message': message},
+    return ImApiFactory.execute<IMessage>(
+      () => _messageApi.sendSingle({'message': message}),
       fromJson: IMessage.fromPayload,
     );
   }
 
   Future<Result<IMessage>> sendGroupMessage(Map<String, dynamic> message) {
-    return _http.post<IMessage>(
-      '/api/v1/message/group',
-      service: 'message',
-      data: {'message': message},
+    return ImApiFactory.execute<IMessage>(
+      () => _messageApi.sendGroup({'message': message}),
       fromJson: IMessage.fromPayload,
     );
   }
 
   Future<Result<dynamic>> recallMessage(Map<String, dynamic> data) {
-    return _http.post('/api/v1/message/recall',
-        service: 'message', data: data);
+    return ImApiFactory.execute(() => _messageApi.recall(data));
   }
 
   // ========================================
-  // 离线推送 token（Gateway: /message/** → im-message PushController）
-  // 见 lucky-cloud/docs/push-notification.md
+  // 离线推送 token（Gateway: /push/** → im-push）
   // ========================================
 
   /// 注册/刷新设备推送 token（登录成功或厂商 token 刷新时调用）。
   Future<Result<dynamic>> registerPushToken(Map<String, dynamic> data) {
-    return _http.post('/api/v1/push/token/register',
-        service: 'message', data: data);
+    return ImApiFactory.execute<dynamic>(() => _pushApi.register(data));
   }
 
   /// 注销设备推送 token（登出或关闭通知时调用）。
   Future<Result<dynamic>> unregisterPushToken(Map<String, dynamic> params) {
-    return _http.request('/api/v1/push/token/unregister',
-        method: 'POST', service: 'message', queryParameters: params);
+    return ImApiFactory.execute<dynamic>(() => _pushApi.unregister(
+          params['deviceId']?.toString() ?? '',
+          params['channel']?.toString(),
+        ));
   }
 
   Future<Result<List<IMessage>>> getSingleMessageList(
       Map<String, dynamic> data) {
-    return _http.post<List<IMessage>>('/api/v1/message/single/list',
-        service: 'message',
-        data: _normalizeMessageHistoryQuery(data),
-        fromJson: (json) => ApiResponse.parseList(
-              json,
-              (item) => IMessage.fromRecordVo(
-                item,
-                chatMessageType: MessageType.singleMessage.code,
-              ),
-            ));
+    return ImApiFactory.execute<List<IMessage>>(
+      () => _messageApi.singleHistory(_normalizeMessageHistoryQuery(data)),
+      fromJson: (json) => ApiResponse.parseList(
+        json,
+        (item) => IMessage.fromRecordVo(
+          item,
+          chatMessageType: MessageType.singleMessage.code,
+        ),
+      ),
+    );
   }
 
   Future<Result<List<IMessage>>> getGroupMessageList(
       Map<String, dynamic> data) {
-    return _http.post<List<IMessage>>('/api/v1/message/group/list',
-        service: 'message',
-        data: _normalizeMessageHistoryQuery(data),
-        fromJson: (json) => ApiResponse.parseList(
-              json,
-              (item) => IMessage.fromRecordVo(
-                item,
-                chatMessageType: MessageType.groupMessage.code,
-              ),
-            ));
+    return ImApiFactory.execute<List<IMessage>>(
+      () => _messageApi.groupHistory(_normalizeMessageHistoryQuery(data)),
+      fromJson: (json) => ApiResponse.parseList(
+        json,
+        (item) => IMessage.fromRecordVo(
+          item,
+          chatMessageType: MessageType.groupMessage.code,
+        ),
+      ),
+    );
   }
 
   /// 触发当前登录用户的离线消息补发。
   ///
   /// 用户身份由网关注入的 `X-User-Id` 头决定，后端不接受请求体传入（见 MessageController），
   /// 故此处不传任何 body。
+  /// 带上本端 deviceType：服务端在 per-device 同步开启时据此「按槽推」同步批（P2，双写观察）。
+  /// per-device 未开启时该参数无副作用（服务端队列为空）；per-user 补投始终是权威主链路。
   Future<Result<dynamic>> replayOfflineMessages() {
-    return _http.post('/api/v1/message/offline/replay',
-        service: 'message', data: const <String, dynamic>{});
+    return ImApiFactory.execute(
+      () => _messageApi.replayOffline(AppConfig.deviceType),
+    );
   }
 
   /// 确认离线消息已送达。
   ///
   /// 后端据此从 outbox 删除记录；不 ACK 会导致每次重连补发时重复收到同一条消息。
   /// 确认人取自网关鉴权，请求体只带 messageId（`MessageAckDto`）。
+  /// 带上本端 deviceType：per-device 同步开启时据此从对应设备槽队列删除该消息，让 per-device 队列自清；
+  /// 未开启/服务端队列为空时无副作用。per-user 的 outbox 清理仍走 messageId（现状不变）。
   Future<Result<dynamic>> acknowledgeMessage(String messageId) {
-    return _http.post('/api/v1/message/ack',
-        service: 'message', data: {'messageId': messageId});
+    return ImApiFactory.execute(
+      () => _messageApi.acknowledge({
+        'messageId': messageId,
+        'deviceType': AppConfig.deviceType,
+      }),
+    );
   }
 
   Future<Result<dynamic>> sendVideoMessage(Map<String, dynamic> message) {
-    return _http.post('/api/v1/message/media/video',
-        service: 'message', data: {'message': message});
+    return ImApiFactory.execute(
+      () => _messageApi.sendVideo({'message': message}),
+    );
   }
 
   // ========================================
@@ -576,35 +798,30 @@ class ApiService extends GetxService {
   // ========================================
 
   Future<Result<WalletVo>> createWallet(Map<String, dynamic> data) {
-    return _http.post<WalletVo>(
-      '/api/v1/wallet/create',
-      service: 'wallet',
-      data: data,
-      fromJson: (json) => WalletVo.fromJson(json),
+    return ImApiFactory.execute<WalletVo>(
+      () => _walletApi.create(data),
+      fromJson: ImApiFactory.mapDecoder(WalletVo.fromJson),
     );
   }
 
   Future<Result<WalletVo>> createUserWallet(String userId) {
-    return _http.post<WalletVo>(
-      '/api/v1/wallet/user/$userId/create',
-      service: 'wallet',
-      fromJson: (json) => WalletVo.fromJson(json),
+    return ImApiFactory.execute<WalletVo>(
+      () => _walletApi.createForUser(userId),
+      fromJson: ImApiFactory.mapDecoder(WalletVo.fromJson),
     );
   }
 
   Future<Result<WalletVo>> getWalletByAddress(String address) {
-    return _http.get<WalletVo>(
-      '/api/v1/wallet/$address',
-      service: 'wallet',
-      fromJson: (json) => WalletVo.fromJson(json),
+    return ImApiFactory.execute<WalletVo>(
+      () => _walletApi.byAddress(address),
+      fromJson: ImApiFactory.mapDecoder(WalletVo.fromJson),
     );
   }
 
   Future<Result<WalletVo>> getWalletByUser(String userId) {
-    return _http.get<WalletVo>(
-      '/api/v1/wallet/user/$userId',
-      service: 'wallet',
-      fromJson: (json) => WalletVo.fromJson(json),
+    return ImApiFactory.execute<WalletVo>(
+      () => _walletApi.byUser(userId),
+      fromJson: ImApiFactory.mapDecoder(WalletVo.fromJson),
     );
   }
 
@@ -612,12 +829,9 @@ class ApiService extends GetxService {
     String address,
     Map<String, dynamic> params,
   ) {
-    return _http.get<List<TransactionVo>>(
-      '/api/v1/wallet/$address/history',
-      service: 'wallet',
-      params: params,
-      fromJson: (json) =>
-          ApiResponse.parseList(json, TransactionVo.fromJson),
+    return ImApiFactory.execute<List<TransactionVo>>(
+      () => _walletApi.transactionsByAddress(address, params),
+      fromJson: (json) => ApiResponse.parseList(json, TransactionVo.fromJson),
     );
   }
 
@@ -625,41 +839,37 @@ class ApiService extends GetxService {
     String userId,
     Map<String, dynamic> params,
   ) {
-    return _http.get<List<TransactionVo>>(
-      '/api/v1/wallet/user/$userId/history',
-      service: 'wallet',
-      params: params,
-      fromJson: (json) =>
-          ApiResponse.parseList(json, TransactionVo.fromJson),
+    return ImApiFactory.execute<List<TransactionVo>>(
+      () => _walletApi.transactionsByUser(userId, params),
+      fromJson: (json) => ApiResponse.parseList(json, TransactionVo.fromJson),
     );
   }
 
   Future<Result<FeeVo>> fee() {
-    return _http.get<FeeVo>(
-      '/api/v1/payment/fee',
-      service: 'wallet',
-      fromJson: (json) => FeeVo.fromJson(json),
+    return ImApiFactory.execute<FeeVo>(
+      _walletApi.fee,
+      fromJson: ImApiFactory.mapDecoder(FeeVo.fromJson),
     );
   }
 
   Future<Result<dynamic>> pay(Map<String, dynamic> data) {
-    return _http.post('/api/v1/payment/pay', service: 'wallet', data: data);
+    return ImApiFactory.execute(() => _walletApi.pay(data));
   }
 
   Future<Result<dynamic>> transfer(Map<String, dynamic> data) {
-    return _http.post('/api/v1/payment/transfer', service: 'wallet', data: data);
+    return ImApiFactory.execute(() => _walletApi.transfer(data));
   }
 
   Future<Result<dynamic>> confirmPayment(Map<String, dynamic> data) {
-    return _http.post('/api/v1/payment/confirm', service: 'wallet', data: data);
+    return ImApiFactory.execute(() => _walletApi.confirm(data));
   }
 
   Future<Result<dynamic>> returnPayment(Map<String, dynamic> data) {
-    return _http.post('/api/v1/payment/return', service: 'wallet', data: data);
+    return ImApiFactory.execute(() => _walletApi.returnPayment(data));
   }
 
   Future<Result<dynamic>> cancelPayment(Map<String, dynamic> data) {
-    return _http.post('/api/v1/payment/cancel', service: 'wallet', data: data);
+    return ImApiFactory.execute(() => _walletApi.cancel(data));
   }
 
   // ========================================
@@ -668,35 +878,64 @@ class ApiService extends GetxService {
 
   Future<Result<Map<String, dynamic>>> uploadImage(
       String identifier, dio.FormData data) {
-    return _http.post<Map<String, dynamic>>(
-        '/api/v1/media/image/upload?identifier=$identifier',
-        service: 'oss',
-        data: data);
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _fileApi.uploadImage(identifier, data),
+      fromJson: _parseMap,
+    );
   }
 
   Future<Result<Map<String, dynamic>>> uploadAvatar(
       String identifier, dio.FormData data) {
-    return _http.post<Map<String, dynamic>>(
-        '/api/v1/media/avatar/upload?identifier=$identifier',
-        service: 'oss',
-        data: data);
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _fileApi.uploadAvatar(identifier, data),
+      fromJson: _parseMap,
+    );
   }
 
   Future<Result<Map<String, dynamic>>> uploadAudio(
       String identifier, dio.FormData data) {
-    return _http.post<Map<String, dynamic>>(
-        '/api/v1/media/audio/upload?identifier=$identifier',
-        service: 'oss',
-        data: data);
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _fileApi.uploadAudio(identifier, data),
+      fromJson: _parseMap,
+    );
   }
 
   Future<Result<Map<String, dynamic>>> uploadFile(
       String identifier, dio.FormData data) {
-    return _http.post<Map<String, dynamic>>(
-        '/api/v1/file/upload?identifier=$identifier',
-        service: 'oss',
-        data: data);
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _fileApi.uploadFile(identifier, data),
+      fromJson: _parseMap,
+    );
   }
+
+  /// 分片续传：查进度（续传/秒传的单一权威）。
+  /// 返回 FileUploadProgressVo：{ isNew, isFinish, path, uploadId, undoneChunkMap（缺片号→预签名PUT URL） }
+  Future<Result<Map<String, dynamic>>> checkMultipartUpload(String identifier) {
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _fileApi.checkMultipart(identifier),
+      fromJson: _parseMap,
+    );
+  }
+
+  /// 分片续传：初始化。返回 FileChunkVo：{ uploadUrl（分片号→预签名PUT URL）, uploadId }
+  Future<Result<Map<String, dynamic>>> initMultipartUpload(
+      Map<String, dynamic> payload) {
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _fileApi.initMultipart(payload),
+      fromJson: _parseMap,
+    );
+  }
+
+  /// 分片续传：合并（后端 @PostMapping，identifier 作 query、无请求体）。返回 FileVo。
+  Future<Result<Map<String, dynamic>>> mergeMultipartUpload(String identifier) {
+    return ImApiFactory.execute<Map<String, dynamic>>(
+      () => _fileApi.mergeMultipart(identifier),
+      fromJson: _parseMap,
+    );
+  }
+
+  static Map<String, dynamic> _parseMap(dynamic json) =>
+      Map<String, dynamic>.from(json as Map);
 
   // ========================================
   // 表情包 API (Gateway: /business/** → im-business)
@@ -705,141 +944,64 @@ class ApiService extends GetxService {
   // 没有无版本的 `/api/v1/sticker`，故此处路径必须带 v1。
   // ========================================
 
-  static const _stickerPrefix = '/api/v1/sticker';
-
   /// 表情包列表（全部上架的包）
   Future<Result<List<StickerPack>>> getStickerPacks() {
-    return _http.get<List<StickerPack>>(
-      '$_stickerPrefix/pack/list',
-      service: 'business',
+    return ImApiFactory.execute<List<StickerPack>>(
+      _stickerApi.packs,
       fromJson: (json) => ApiResponse.parseList(json, StickerPack.fromJson),
     );
   }
 
   /// 某个包下的表情条目
   Future<Result<List<Sticker>>> getStickersByPack(String packId) {
-    return _http.get<List<Sticker>>(
-      '$_stickerPrefix/pack/$packId/items',
-      service: 'business',
+    return ImApiFactory.execute<List<Sticker>>(
+      () => _stickerApi.packItems(packId),
       fromJson: (json) => ApiResponse.parseList(json, Sticker.fromJson),
     );
   }
 
   /// 我收藏的单个表情
   Future<Result<List<Sticker>>> getFavoriteStickers(String userId) {
-    return _http.get<List<Sticker>>(
-      '$_stickerPrefix/favorite/list',
-      service: 'business',
-      params: {'userId': int.tryParse(userId) ?? userId},
+    return ImApiFactory.execute<List<Sticker>>(
+      () => _stickerApi.favorites(userId),
       fromJson: (json) => ApiResponse.parseList(json, Sticker.fromFavoriteJson),
     );
   }
 
   /// 我收藏的表情包
   Future<Result<List<StickerPack>>> getCollectedStickerPacks(String userId) {
-    return _http.get<List<StickerPack>>(
-      '$_stickerPrefix/pack/collected',
-      service: 'business',
-      params: {'userId': int.tryParse(userId) ?? userId},
+    return ImApiFactory.execute<List<StickerPack>>(
+      () => _stickerApi.collectedPacks(userId),
       fromJson: (json) => ApiResponse.parseList(json, StickerPack.fromJson),
     );
   }
 
   Future<Result<dynamic>> collectStickerPack(String packId, String userId) {
-    return _http.post(
-      '$_stickerPrefix/pack/$packId/collect?userId=${int.tryParse(userId) ?? userId}',
-      service: 'business',
+    return ImApiFactory.execute(
+      () => _stickerApi.collectPack(packId, userId),
     );
   }
 
   Future<Result<dynamic>> uncollectStickerPack(String packId, String userId) {
-    return _http.delete(
-      '$_stickerPrefix/pack/$packId/collect?userId=${int.tryParse(userId) ?? userId}',
-      service: 'business',
+    return ImApiFactory.execute(
+      () => _stickerApi.uncollectPack(packId, userId),
     );
   }
 
   /// 收藏一张图片为个人表情。
   /// 图片须先经 im-oss 上传拿到 url，这里只做登记（与 lucky-client 的 AddFavoriteSticker 一致）。
   Future<Result<Sticker>> addFavoriteSticker(Map<String, dynamic> data) {
-    return _http.post<Sticker>(
-      '$_stickerPrefix/favorite',
-      service: 'business',
-      data: data,
-      fromJson: (json) => Sticker.fromFavoriteJson(json as Map<String, dynamic>),
+    return ImApiFactory.execute<Sticker>(
+      () => _stickerApi.addFavorite(data),
+      fromJson: (json) =>
+          Sticker.fromFavoriteJson(json as Map<String, dynamic>),
     );
   }
 
   /// 取消收藏图片表情
   Future<Result<dynamic>> removeFavoriteSticker(String id, String userId) {
-    return _http.delete(
-      '$_stickerPrefix/favorite/$id?userId=${int.tryParse(userId) ?? userId}',
-      service: 'business',
+    return ImApiFactory.execute(
+      () => _stickerApi.removeFavorite(id, userId),
     );
-  }
-
-  // ========================================
-  // WebRTC 媒体协商（SRS WHIP/WHEP）
-  //
-  // 端点由 im-live 在 join 后随 mediaSession 下发，不再硬编码——
-  // 旧版 `/rtc/v1/publish|play` 的 JSON 握手已被后端废弃。
-  // WHIP/WHEP 是标准协议：POST 的 body 直接是 SDP offer 文本（Content-Type: application/sdp），
-  // 响应 body 直接是 SDP answer 文本，不套任何 JSON 信封。
-  // ========================================
-
-  /// WHIP：推流协商（发布本地音视频）
-  Future<RTCSessionDescription> whipExchange({
-    required String whipUrl,
-    required String app,
-    required String stream,
-    required String sdp,
-  }) {
-    return _sdpExchange(baseUrl: whipUrl, app: app, stream: stream, sdp: sdp);
-  }
-
-  /// WHEP：拉流协商（订阅对端音视频）
-  Future<RTCSessionDescription> whepExchange({
-    required String whepUrl,
-    required String app,
-    required String stream,
-    required String sdp,
-  }) {
-    return _sdpExchange(baseUrl: whepUrl, app: app, stream: stream, sdp: sdp);
-  }
-
-  Future<RTCSessionDescription> _sdpExchange({
-    required String baseUrl,
-    required String app,
-    required String stream,
-    required String sdp,
-  }) async {
-    if (baseUrl.isEmpty) {
-      throw BusinessException('媒体服务地址为空');
-    }
-
-    final uri = Uri.parse(baseUrl).replace(queryParameters: {
-      'app': app,
-      'stream': stream,
-    });
-
-    final response = await _http.post<String>(
-      uri.toString(),
-      data: sdp,
-      options: dio.Options(
-        headers: {'Content-Type': 'application/sdp'},
-        // 响应是纯 SDP 文本，不能按 JSON 解析
-        responseType: dio.ResponseType.plain,
-      ),
-      fromJson: (json) => json?.toString() ?? '',
-    );
-
-    final answer = response.data;
-    if (!response.isSuccess || answer == null || answer.isEmpty) {
-      throw NetworkException(
-        response.message.isNotEmpty ? response.message : '媒体协商失败',
-        code: response.code,
-      );
-    }
-    return RTCSessionDescription(answer, 'answer');
   }
 }

@@ -95,7 +95,27 @@ const Map<String, String> enUS = {
   'chat.delete': 'Delete',
   'chat.forward': 'Forward',
   'chat.quote': 'Quote',
+  'chat.replying': 'Replying',
+  'chat.edited': 'Edited',
+  'chat.reedit': 'Edit again',
+  'chat.translate': 'Translate',
+  'chat.translation': 'Translation',
   'chat.recalled': 'Message recalled',
+  'security.old_password': 'Current password',
+  'security.new_password': 'New password',
+  'security.confirm_password': 'Confirm new password',
+  'security.password_hint': 'At least 8 characters',
+  'security.password_too_short':
+      'The new password must contain at least 8 characters',
+  'security.password_mismatch': 'The new passwords do not match',
+  'security.password_unchanged': 'The new password must be different',
+  'security.public_key_failed':
+      'Could not load the security key. Try again later.',
+  'security.password_changed': 'Password changed. Please sign in again.',
+  'security.delete_account_confirm':
+      'This removes your current user profile and signs you out. This cannot be undone. Continue?',
+  'update.mobile_channel_unavailable':
+      'The mobile release channel is not configured. Use the official app store for updates.',
   'chat.draft': 'Draft',
   'chat.video_call': 'Video Call',
   'chat.voice_call': 'Voice Call',
@@ -103,6 +123,14 @@ const Map<String, String> enUS = {
   'chat.choose_photo': 'Choose from Album',
   'chat.choose_file': 'Choose File',
   'chat.location': 'Location',
+  'map.pick_title': 'Send Location',
+  'map.send': 'Send',
+  'map.search_placeholder': 'Search places',
+  'map.no_poi': 'No places nearby',
+  'map.navigate': 'Navigate',
+  'map.share_title': 'Live Location',
+  'map.share_exit': 'Exit',
+  'map.share_members': '@count sharing location',
   'chat.contact_card': 'Contact Card',
   'chat.video_call_incoming': 'Incoming video call',
   'chat.accept': 'Accept',
@@ -502,11 +530,35 @@ const Map<String, String> enUS = {
   'storage.clean_confirm': 'Clear @size of cache?',
   'storage.clean_title': 'Clear Cache',
   'storage.cleaned': 'Cache cleared',
+  'storage.cache_used': 'Current cache usage',
+  'storage.cache_detail':
+      'Images, media thumbnails, and temporary runtime files',
+  'storage.scope_hint': 'Chat history and downloaded files are not included',
+
+  // ==================== People Nearby ====================
+  'nearby.title': 'People Nearby',
+  'nearby.radius': 'Search radius',
+  'nearby.radius_km': 'Within @value km',
+  'nearby.empty': 'No other users found in this area',
+  'nearby.privacy_hint':
+      'Your location is sent once when this page opens or refreshes. Background tracking is not used.',
+  'nearby.location_disabled':
+      'Location services are off. Enable them in system settings.',
+  'nearby.permission_forever':
+      'Location permission is blocked. Allow it in system settings.',
+  'nearby.distance_unknown': 'Distance unavailable',
+  'nearby.distance_m': '@value m away',
+  'nearby.distance_km': '@value km away',
+  'chat.extract_text': 'Extract text',
+  'chat.ocr_result': 'Image text',
+  'chat.ocr_empty': 'No text was recognized',
+  'chat.ocr_remote_only': 'Upload the image before extracting text',
 
   // ==================== Update ====================
   'update.title': 'Check Update',
   'update.current_version': 'Version @version',
   'update.checking': 'Checking for updates...',
+  'update.not_checked': 'Tap below to check for updates',
   'update.found': 'New version V@version available',
   'update.latest': 'Already up to date',
   'update.settings': 'Settings',
@@ -517,6 +569,11 @@ const Map<String, String> enUS = {
   'update.changelog': 'Changelog',
   'update.download': 'Update Now',
   'update.downloading': 'Downloading update...',
+  'update.check_failed':
+      'Update check failed. Check your network and release service.',
+  'update.open_failed': 'Unable to open the update URL. Please try again.',
+  'update.required': 'Required update',
+  'update.full_package': 'Full installation package required',
 
   // ==================== About ====================
   'about.title': 'About Us',
@@ -574,7 +631,8 @@ const Map<String, String> enUS = {
   'chat.no_conversations': 'No conversations',
   'chat.send_with_count': 'Send(@count)',
   'chat.delete_message': 'Delete messages',
-  'chat.delete_selected_confirm': 'Delete @count selected message(s)? This only removes them on this device.',
+  'chat.delete_selected_confirm':
+      'Delete @count selected message(s)? This only removes them on this device.',
   'chat.copied': 'Copied to clipboard',
 
   // ==================== Input: attachments / mention ====================
@@ -643,8 +701,7 @@ const Map<String, String> enUS = {
   'wallet.confirm_receive': 'Confirm receipt',
   'wallet.confirm_receive_msg': 'Confirm this incoming payment?',
   'wallet.refund': 'Refund transfer',
-  'wallet.refund_msg':
-      'Refund this transfer? This action cannot be undone.',
+  'wallet.refund_msg': 'Refund this transfer? This action cannot be undone.',
   'wallet.confirm_refund': 'Confirm refund',
 
   // ==================== Scan ====================
@@ -661,6 +718,13 @@ const Map<String, String> enUS = {
 
   // ==================== Audio/Video Call ====================
   'call.busy': 'You are already in a call',
+  'call.calling': 'Calling…',
+  'call.ringing_peer': 'Ringing…',
+  'call.connecting': 'Connecting…',
+  'call.voice_mode': 'Voice call',
+  'call.answered_elsewhere': 'Answered on another device',
+  'call.busy_peer': 'The other party is busy',
+  'call.busy_missed': 'Missed (busy)',
   'call.no_network': 'Network unavailable, please try again',
   'call.no_answer': 'No answer',
   'call.missed': 'Missed call',
@@ -723,6 +787,9 @@ const Map<String, String> enUS = {
   'bubble.unknown_file': 'Unknown file',
   'bubble.invalid_file_url': 'Invalid file URL',
   'bubble.cannot_open_file': 'Cannot open this file',
+  'bubble.downloading': 'Downloading…',
+  'bubble.download_failed': 'Download failed',
+  'bubble.file_saved': 'Saved to device',
   'bubble.no_content': 'No content',
 
   // ==================== Avatar crop ====================
@@ -757,7 +824,8 @@ const Map<String, String> enUS = {
   'share.share': 'Share',
 
   // ==================== Voice recording ====================
-  'voice.mic_required': 'Microphone permission is required to send voice messages',
+  'voice.mic_required':
+      'Microphone permission is required to send voice messages',
   'voice.too_short': 'Recording too short',
   'voice.hold_to_talk': 'Hold to talk',
   'voice.release_cancel': 'Release to cancel',
@@ -790,8 +858,35 @@ const Map<String, String> enUS = {
   'unknown.back_home': 'Back to home',
   'ai.title': 'AI Chat',
   'ai.greeting': 'Hi! How can I help you?',
+  'ai.failed': 'No response is available right now. Please try again.',
   'ai.input_hint': 'Type your message...',
   'video.url_empty': 'Video URL is empty',
   'video.load_failed': 'Failed to load video',
   'search.empty': 'No results',
+
+  // ==================== Logged-in devices ====================
+  'device.title': 'Logged-in devices',
+  'device.empty': 'No devices are online',
+  'device.current': 'This device',
+  'device.logout': 'Sign out',
+  'device.logout_confirm_title': 'Sign out this device',
+  'device.logout_confirm_content':
+      'Sign out "@name"? It will be disconnected immediately.',
+  'device.logout_sent_title': 'Sign-out request sent',
+  'device.logout_sent_content': '@name will be disconnected',
+  'device.banner_others': '@count other device(s) signed in',
+  'device.login_at': 'signed in @time',
+
+  'device.type.mac': 'Mac',
+  'device.type.win': 'Windows',
+  'device.type.linux': 'Linux',
+  'device.type.android': 'Android',
+  'device.type.ios': 'iPhone / iPad',
+  'device.type.web': 'Web',
+  'device.type.unknown': 'Unknown device',
+
+  'device.group.mobile': 'Mobile',
+  'device.group.desktop': 'Desktop',
+  'device.group.web': 'Web',
+  'device.group.unknown': 'Other',
 };

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import '../../constants/app_message.dart' show MessageType, MessageContentType, IMessageReadStatus;
+import '../../constants/app_message.dart'
+    show MessageType, MessageContentType, IMessageReadStatus;
 import '../../utils/api_response.dart';
 import 'group_message.dart';
 import 'message_status.dart';
@@ -108,12 +109,14 @@ class IMessage {
     MessageSendStatus? sendStatus,
     int? sequence,
     MessageBody? messageBody,
+    int? messageContentType,
+    Map<String, dynamic>? extra,
   }) {
     return IMessage(
       fromId: fromId,
       messageTempId: messageTempId,
       messageId: messageId ?? this.messageId,
-      messageContentType: messageContentType,
+      messageContentType: messageContentType ?? this.messageContentType,
       messageBody: messageBody ?? this.messageBody,
       messageTime: messageTime,
       readStatus: readStatus,
@@ -124,7 +127,7 @@ class IMessage {
       toId: toId,
       groupId: groupId,
       messageType: messageType,
-      extra: extra,
+      extra: extra ?? this.extra,
       sendStatus: sendStatus ?? this.sendStatus,
     );
   }
@@ -203,7 +206,8 @@ class IMessage {
         json['groupId']?.toString().isNotEmpty == true) {
       return MessageType.groupMessage.code;
     }
-    if (json.containsKey('toId') && json['toId']?.toString().isNotEmpty == true) {
+    if (json.containsKey('toId') &&
+        json['toId']?.toString().isNotEmpty == true) {
       return MessageType.singleMessage.code;
     }
 
@@ -231,7 +235,8 @@ class IMessage {
     if (!json.containsKey('fromId') && json.containsKey('fromUserId')) {
       json['fromId'] = json['fromUserId'];
     }
-    if (!json.containsKey('messageTempId') && json.containsKey('clientMessageId')) {
+    if (!json.containsKey('messageTempId') &&
+        json.containsKey('clientMessageId')) {
       json['messageTempId'] = json['clientMessageId'];
     }
 
@@ -259,16 +264,15 @@ class IMessage {
           : (json['ext'] is Map
               ? Map<String, dynamic>.from(json['ext'])
               : (json['extra'] != null ? _tryDecode(json['extra']) : null)),
-      replyMessage: json['replyMessage'] != null
-          ? ReplyMessageInfo.fromJson(
-              Map<String, dynamic>.from(json['replyMessage']))
-          : null,
-      mentionedUserIds: json['mentionedUserIds'] != null
-          ? List<String>.from(json['mentionedUserIds'])
-          : null,
-      mentionAll: json['mentionAll'] is bool
-          ? json['mentionAll']
-          : json['mentionAll']?.toString().toLowerCase() == 'true',
+      replyMessage:
+          _parseReplyMessage(json['replyMessage'] ?? bodyMap?['replyMessage']),
+      mentionedUserIds:
+          (json['mentionedUserIds'] ?? bodyMap?['mentionedUserIds']) != null
+              ? List<String>.from(
+                  json['mentionedUserIds'] ?? bodyMap!['mentionedUserIds'])
+              : null,
+      mentionAll:
+          _parseNullableBool(json['mentionAll'] ?? bodyMap?['mentionAll']),
       toId: json['toId']?.toString(),
       groupId: json['groupId']?.toString(),
       messageType: mType,
@@ -289,8 +293,10 @@ class IMessage {
     final bodyMap = _messageBodyMap(json['message']);
 
     return IMessage(
-      fromId: json['fromUserId']?.toString() ?? json['fromId']?.toString() ?? '',
-      messageTempId: json['messageTempId']?.toString() ?? json['clientMessageId']?.toString(),
+      fromId:
+          json['fromUserId']?.toString() ?? json['fromId']?.toString() ?? '',
+      messageTempId: json['messageTempId']?.toString() ??
+          json['clientMessageId']?.toString(),
       messageId: json['messageId']?.toString() ?? '',
       messageContentType: contentType,
       messageBody: _parseMessageBody(bodyMap, contentType),
@@ -302,6 +308,8 @@ class IMessage {
           : (json['ext'] is Map
               ? Map<String, dynamic>.from(json['ext'])
               : null),
+      replyMessage:
+          _parseReplyMessage(json['replyMessage'] ?? bodyMap?['replyMessage']),
       toId: chatMessageType == MessageType.singleMessage.code
           ? json['toId']?.toString()
           : null,
@@ -314,12 +322,16 @@ class IMessage {
 
   /// 将对象转换为 JSON 映射
   Map<String, dynamic> toJson() {
+    final bodyJson = messageBody?.toJson();
+    if (bodyJson != null && replyMessage != null) {
+      bodyJson['replyMessage'] = replyMessage!.toJson();
+    }
     final Map<String, dynamic> data = {
       'fromId': fromId,
       'messageTempId': messageTempId,
       'messageId': messageId,
       'messageContentType': messageContentType,
-      'messageBody': messageBody?.toJson(),
+      'messageBody': bodyJson,
       'messageTime': messageTime,
       'readStatus': readStatus,
       'sequence': sequence,
@@ -421,6 +433,8 @@ class IMessage {
         return FileMessageBody.fromJson(json);
       case MessageContentType.location:
         return LocationMessageBody.fromJson(json);
+      case MessageContentType.locationShare:
+        return LocationShareMessageBody.fromJson(json);
       case MessageContentType.inviteToGroup:
       case MessageContentType.joinApproveGroup:
       case MessageContentType.joinApproveResultGroup:
@@ -471,6 +485,33 @@ class IMessage {
 
   static Map<String, dynamic>? _messageBodyMap(dynamic raw) => _tryDecode(raw);
 
+  static ReplyMessageInfo? _parseReplyMessage(dynamic raw) {
+    if (raw is Map) {
+      return ReplyMessageInfo.fromJson(Map<String, dynamic>.from(raw));
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> _bodyJson(IMessage message) {
+    final body = message.messageBody?.toJson() ?? <String, dynamic>{};
+    if (message.replyMessage != null) {
+      body['replyMessage'] = message.replyMessage!.toJson();
+    }
+    if (message.mentionedUserIds?.isNotEmpty == true) {
+      body['mentionedUserIds'] = message.mentionedUserIds;
+    }
+    if (message.mentionAll == true) {
+      body['mentionAll'] = true;
+    }
+    return body;
+  }
+
+  static bool? _parseNullableBool(dynamic value) {
+    if (value == null) return null;
+    if (value is bool) return value;
+    return value.toString().toLowerCase() == 'true';
+  }
+
   /// 将 Message DTO 转换为 SingleMessage (本地存储用)
   static SingleMessage toSingleMessage(IMessage dto, String ownerId) {
     final toId = dto.toId ?? '';
@@ -485,7 +526,7 @@ class IMessage {
         toId: toId,
       ),
       ownerId: ownerId,
-      messageBody: jsonEncode(dto.messageBody?.toJson() ?? {}),
+      messageBody: jsonEncode(_bodyJson(dto)),
       messageContentType: dto.messageContentType,
       messageTime: dto.messageTime,
       messageType: dto.messageType,
@@ -504,7 +545,7 @@ class IMessage {
       fromId: dto.fromId,
       ownerId: ownerId,
       groupId: dto.groupId ?? '',
-      messageBody: jsonEncode(dto.messageBody?.toJson() ?? {}),
+      messageBody: jsonEncode(_bodyJson(dto)),
       messageContentType: dto.messageContentType,
       messageTime: dto.messageTime,
       messageType: dto.messageType,
@@ -526,6 +567,7 @@ class IMessage {
       messageType: message.messageType,
       messageContentType: message.messageContentType,
       messageBody: _parseMessageBody(bodyMap, message.messageContentType),
+      replyMessage: _parseReplyMessage(bodyMap?['replyMessage']),
       messageTime: message.messageTime,
       readStatus: message.readStatus,
       sequence: message.sequence,
@@ -546,6 +588,7 @@ class IMessage {
       messageType: message.messageType,
       messageContentType: message.messageContentType,
       messageBody: _parseMessageBody(bodyMap, message.messageContentType),
+      replyMessage: _parseReplyMessage(bodyMap?['replyMessage']),
       messageTime: message.messageTime,
       readStatus: message.readStatus,
       sequence: message.sequence,
@@ -602,21 +645,31 @@ class IMessage {
     int? messageTime,
     List<String>? mentionedUserIds,
     bool mentionAll = false,
+    ReplyMessageInfo? replyMessage,
   }) {
     final isGroup = messageType == MessageType.groupMessage.code;
     final mentions = mentionedUserIds ?? const <String>[];
+
+    final bodyJson = body.toJson();
+    if (replyMessage != null) {
+      // lucky-cloud 将引用信息定义在 ContentMessageBody 内，而不是 IMessage 顶层。
+      bodyJson['replyMessage'] = replyMessage.toJson();
+    }
+    if (isGroup && mentions.isNotEmpty) {
+      bodyJson['mentionedUserIds'] = mentions;
+    }
+    if (isGroup && mentionAll) {
+      bodyJson['mentionAll'] = true;
+    }
 
     return {
       'fromId': fromId,
       if (isGroup) 'groupId': targetId else 'toId': targetId,
       'messageType': messageType,
       'messageContentType': contentType,
-      'messageBody': body.toJson(),
+      'messageBody': bodyJson,
       'messageTime': messageTime ?? DateTime.now().millisecondsSinceEpoch,
       'messageTempId': messageTempId ?? newTempId(fromId),
-      // 提及只在群聊里有意义，单聊带上只会是噪音
-      if (isGroup && mentions.isNotEmpty) 'mentionedUserIds': mentions,
-      if (isGroup && mentionAll) 'mentionAll': true,
     };
   }
 }
@@ -757,10 +810,7 @@ class MergeMessageBody extends MessageBody {
     final raw = json['messages'];
     return MergeMessageBody(
       messages: raw is List
-          ? raw
-              .whereType<Map>()
-              .map(Map<String, dynamic>.from)
-              .toList()
+          ? raw.whereType<Map>().map(Map<String, dynamic>.from).toList()
           : const [],
     );
   }
@@ -1060,6 +1110,35 @@ class LocationMessageBody extends MessageBody {
 }
 
 /// 混合消息体（Complex）
+
+/// 实时位置共享信令体(301)：会话内「发起/结束位置共享」卡片。
+/// 房间权威状态在 im-lbs Redis,实时坐标不进消息库。
+class LocationShareMessageBody extends MessageBody {
+  final String? sessionId;
+  final String? status; // start / end
+  final String? operatorId;
+
+  const LocationShareMessageBody(
+      {this.sessionId, this.status, this.operatorId});
+
+  factory LocationShareMessageBody.fromJson(Map<String, dynamic> json) {
+    return LocationShareMessageBody(
+      sessionId: json['sessionId']?.toString(),
+      status: json['status']?.toString(),
+      operatorId: json['operatorId']?.toString(),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      'sessionId': sessionId,
+      'status': status,
+      'operatorId': operatorId,
+    };
+  }
+}
+
 class ComplexMessageBody extends MessageBody {
   final List<Part> parts;
   final List<ImageMessageBody> images;

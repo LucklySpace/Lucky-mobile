@@ -95,7 +95,8 @@ class ChatGroupController extends ChatBaseController {
     return GroupMember.findInMap(groupMembers[groupId], userId);
   }
 
-  /// 群消息发送者展示（昵称优先群内备注，头像为完整 URL）
+  /// 群消息发送者展示（头像为完整 URL）。
+  /// 显示名口径收口在 [GroupMember.displayName]：好友备注 > 群昵称 > 用户昵称。
   GroupSenderDisplay resolveSenderDisplay(String groupId, String senderId) {
     return GroupMember.resolveSenderDisplay(
       groupMembers[groupId],
@@ -267,7 +268,8 @@ class ChatGroupController extends ChatBaseController {
     return members;
   }
 
-  Future<Group?> fetchGroupInfo(String groupId, {bool forceRefresh = false}) async {
+  Future<Group?> fetchGroupInfo(String groupId,
+      {bool forceRefresh = false}) async {
     if (!forceRefresh && groupInfoCache.containsKey(groupId)) {
       return groupInfoCache[groupId];
     }
@@ -383,8 +385,7 @@ class ChatGroupController extends ChatBaseController {
       return false;
     }
 
-    final muteAll =
-        enabled ? GroupMuteStatus.muted : GroupMuteStatus.normal;
+    final muteAll = enabled ? GroupMuteStatus.muted : GroupMuteStatus.normal;
     final response = await apiService.muteGroupAll({
       'groupId': groupId,
       'userId': userId.value,
@@ -450,9 +451,8 @@ class ChatGroupController extends ChatBaseController {
       'groupId': groupId,
       'userId': userId.value,
       'targetUserId': targetUserId,
-      'role': asAdmin
-          ? GroupMemberRole.admin.code
-          : GroupMemberRole.member.code,
+      'role':
+          asAdmin ? GroupMemberRole.admin.code : GroupMemberRole.member.code,
     });
 
     var success = false;
@@ -506,7 +506,8 @@ class ChatGroupController extends ChatBaseController {
     return success;
   }
 
-  Future<bool> muteMember(String groupId, String targetUserId, bool mute) async {
+  Future<bool> muteMember(
+      String groupId, String targetUserId, bool mute) async {
     if (!hasAdminPermission(groupId)) {
       showError(BusinessException('没有权限禁言成员'));
       return false;
@@ -570,11 +571,17 @@ class ChatGroupController extends ChatBaseController {
     return success;
   }
 
-  Future<bool> updateMyAlias(String groupId, String alias) async {
+  /// 改「我在本群的昵称」（公开，全群可见）。空串=清空并回退显示用户昵称。
+  ///
+  /// 字段名必须是 groupNickname——服务端 GroupMemberDto 就叫这个；
+  /// 传 alias 会被静默忽略（多余字段不报错），改了等于没改。
+  Future<bool> updateMyGroupNickname(
+      String groupId, String groupNickname) async {
+    final next = groupNickname.trim();
     final response = await apiService.updateGroupMember({
       'groupId': groupId,
       'userId': userId.value,
-      'alias': alias.trim(),
+      'groupNickname': next,
     });
 
     var success = false;
@@ -582,7 +589,8 @@ class ChatGroupController extends ChatBaseController {
       success = true;
       final me = getCurrentMember(groupId);
       if (me != null) {
-        updateGroupMember(groupId, me.copyWith(alias: alias.trim()));
+        // copyWith 是 `x ?? this.x` 语义：传空串（不是 null）才能真正清空
+        updateGroupMember(groupId, me.copyWith(groupNickname: next));
       }
     });
     return success;
@@ -608,7 +616,8 @@ class ChatGroupController extends ChatBaseController {
     return success;
   }
 
-  Future<bool> updateGroupIntroduction(String groupId, String introduction) async {
+  Future<bool> updateGroupIntroduction(
+      String groupId, String introduction) async {
     if (!hasAdminPermission(groupId)) {
       showError(BusinessException('没有权限修改群简介'));
       return false;

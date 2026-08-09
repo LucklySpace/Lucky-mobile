@@ -102,6 +102,10 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localeCode = GetStorage().read<String>('app_locale');
+    final initialLocale = localeCode == 'en_US'
+        ? const Locale('en', 'US')
+        : const Locale('zh', 'CN');
     return GetMaterialApp(
       // 标题
       title: 'Lucky App',
@@ -117,7 +121,7 @@ class MyApp extends StatelessWidget {
       // 国际化配置
       translations: AppTranslations(),
       // 默认语言
-      locale: const Locale('zh', 'CN'),
+      locale: initialLocale,
       // 备用语言
       fallbackLocale: const Locale('en', 'US'),
 
@@ -305,9 +309,12 @@ class GlobalHttpOverrides extends HttpOverrides {
   HttpClient createHttpClient(SecurityContext? context) {
     final client = super.createHttpClient(context);
 
-    // 忽略SSL证书验证（仅开发环境）
-    client.badCertificateCallback =
-        (X509Certificate cert, String host, int port) => true;
+    // 纵深防御：仅在 debug 编译期放行自签/无效证书。
+    // 即便本类将来被误接线到外层 kDebugMode 守卫之外，release 也恒不削弱 TLS 校验。
+    if (AppConfig.isDebug) {
+      client.badCertificateCallback =
+          (X509Certificate cert, String host, int port) => true;
+    }
 
     return client;
   }

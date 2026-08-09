@@ -194,7 +194,7 @@ class ContactController extends BaseController with SessionUserMixin {
 
     if (remark != null && remark.isNotEmpty) {
       await updateFriendRemark(friendId, remark, silent: true);
-      friend.alias = remark;
+      friend.remark = remark;
     }
 
     await _db.friendDao.insertOrUpdate(friend);

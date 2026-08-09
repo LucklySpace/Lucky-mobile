@@ -20,6 +20,7 @@ import '../../widgets/bubble/file_bubble.dart';
 import '../../widgets/bubble/forward_bubble.dart';
 import '../../widgets/bubble/group_invite_bubble.dart';
 import '../../widgets/bubble/image_bubble.dart';
+import '../../widgets/bubble/location_bubble.dart';
 import '../../widgets/bubble/sticker_bubble.dart';
 import '../../widgets/bubble/system_bubble.dart';
 import '../../widgets/dialog/app_dialog.dart';
@@ -143,8 +144,8 @@ class _MessagePageState extends State<MessagePage> {
       title: Obx(() => Text(
             controller.selectedMessages.isEmpty
                 ? 'chat.select_messages'.tr
-                : 'chat.selected_count'
-                    .trParams({'count': '${controller.selectedMessages.length}'}),
+                : 'chat.selected_count'.trParams(
+                    {'count': '${controller.selectedMessages.length}'}),
             style: _appBarTitleStyle,
           )),
     );
@@ -295,8 +296,7 @@ class _MessagePageState extends State<MessagePage> {
             final chat = controller.currentChat.value;
             if (chat == null) return;
 
-            final isGroup =
-                chat.chatType == MessageType.groupMessage.code;
+            final isGroup = chat.chatType == MessageType.groupMessage.code;
             if (isGroup) {
               Get.toNamed(
                 '${Routes.HOME}${Routes.GROUP_CHAT_INFO}',
@@ -412,7 +412,8 @@ class _MessagePageState extends State<MessagePage> {
   ///
   /// - 自己发的：一律用自己的资料
   /// - 单聊对端：用会话上的名称/头像
-  /// - 群聊对端：查群成员（群昵称优先），查不到由 [GroupSenderDisplay.unknown] 兜底
+  /// - 群聊对端：查群成员，按 GroupMember.displayName 口径显示
+  ///   （好友备注 > 群昵称 > 用户昵称），查不到时兜底
   GroupSenderDisplay _resolveSender(
     IMessage message,
     Chats? chat,
@@ -457,8 +458,7 @@ class _MessagePageState extends State<MessagePage> {
     final showTime = _shouldShowTime(index, message);
 
     // 构建消息气泡：内容类型没有注册对应气泡时兜底走文本气泡
-    final contentType =
-        MessageContentType.fromCode(message.messageContentType);
+    final contentType = MessageContentType.fromCode(message.messageContentType);
     final bubbleBuilder = contentType.isGroupOperationType
         ? _buildSystemBubble
         : (_messageBubbleMap[contentType] ?? _buildTextBubble);
@@ -554,8 +554,25 @@ class _MessagePageState extends State<MessagePage> {
     MessageContentType.inviteToGroup: _buildGroupInviteBubble,
     MessageContentType.text: _buildTextBubble,
     MessageContentType.forward: _buildForwardBubble,
+    MessageContentType.location: _buildLocationBubble,
+    MessageContentType.locationShare: _buildSystemBubble, // 实时共享信令:会话内提示行
+    MessageContentType.recallMessage: _buildSystemBubble,
     MessageContentType.tip: _buildSystemBubble,
   };
+
+  /// 位置气泡
+  static Widget _buildLocationBubble({
+    required IMessage message,
+    required bool isMe,
+    required String name,
+    required String avatar,
+  }) =>
+      LocationBubble(
+        message: message,
+        isMe: isMe,
+        name: name,
+        avatar: avatar,
+      );
 
   /// 语音气泡
   static Widget _buildAudioBubble({

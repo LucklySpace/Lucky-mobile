@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_im/exceptions/app_exception.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
+
+import 'chat/chat_message_controller.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../../constants/app_message.dart';
@@ -13,14 +15,17 @@ import '../../proto/im_connect.pb.dart';
 import '../../proto/im_connect_json.dart';
 import '../../routes/app_routes.dart';
 import '../../utils/rsa.dart';
+import '../../utils/installation_identity.dart';
 import '../../utils/slider_captcha.dart';
 import '../core/base/base_controller.dart';
 import '../core/handlers/error_handler.dart';
 import '../models/auth.dart';
+import '../models/call_session.dart';
 import '../models/message_receive.dart';
 import '../models/user.dart';
 import '../core/auth/auth_events.dart';
 import '../services/business_notification.dart';
+import '../services/client_config_store.dart';
 import '../services/event_bus_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/upload_service.dart';
@@ -28,6 +33,7 @@ import '../services/websocket_service.dart';
 import '../services/ws_request_registry.dart';
 import 'chat_controller.dart';
 import 'contact_controller.dart';
+import 'device_controller.dart';
 
 /// 用户控制器：管理用户认证、存储、WebSocket 连接
 class UserController extends BaseController with WidgetsBindingObserver {
@@ -38,6 +44,8 @@ class UserController extends BaseController with WidgetsBindingObserver {
   static const _keyUserId = 'userId';
   static const _keyToken = 'token';
   static const _keyRefreshToken = 'refreshToken';
+  static const _keyWsEndpoints = 'wsEndpoints';
+  static const _keyWsRegion = 'wsRegion';
 
   // ---------- 依赖注入（外部服务/控制器） ----------
   final _storage = GetStorage();
@@ -47,6 +55,8 @@ class UserController extends BaseController with WidgetsBindingObserver {
   ChatController get _chatController => Get.find<ChatController>();
 
   ContactController get _contactController => Get.find<ContactController>();
+
+  DeviceController get _deviceController => Get.find<DeviceController>();
 
   // ---------- 响应式状态（用于界面/其他模块监听） ----------
   final RxString userId = ''.obs; // 用户 ID
@@ -63,6 +73,7 @@ class UserController extends BaseController with WidgetsBindingObserver {
   String publicKey = ''; // RSA 公钥
   bool _gettingPublicKey = false;
   bool _connecting = false;
+
   /// 进行中的令牌刷新（WS 的 103 与 HTTP 的 401 可能同时触发，共享同一个 Future）
   Future<bool>? _refreshInFlight;
   StreamSubscription? _statusSubscription; // WebSocket 状态订阅
@@ -101,6 +112,9 @@ class UserController extends BaseController with WidgetsBindingObserver {
     if (_pendingUserId != null) {
       userId.value = _pendingUserId!;
     }
+    _restoreWebSocketRouting();
+    // userId 落定后回填客户端配置（UserScopedStorage 按当前 userId 分桶）
+    ClientConfigStore.hydrate();
     _pendingToken = null;
     _pendingRefreshToken = null;
     _pendingUserId = null;
@@ -182,21 +196,24 @@ class UserController extends BaseController with WidgetsBindingObserver {
 
       final encryptedPassword = await RSAService.encrypt(password, publicKey);
 
+      lastLoginChallenge = null;
       final response = await apiService.login({
         'principal': username,
         'credentials': encryptedPassword,
         'authType': authType,
+        // 登录环境画像：换设备/异地登录识别的数据源（后端 LoginDto 可选字段，老版本服务端忽略）
+        ..._loginDeviceProfile(),
       });
 
       bool success = false;
       handleApiResponse(response, onSuccess: (data) {
-        token.value = data.accessToken;
-        userId.value = data.userId;
-        if (data.refreshToken != null && data.refreshToken!.isNotEmpty) {
-          refreshToken.value = data.refreshToken!;
+        // 异地/新设备：服务端返回挑战而非令牌，交回登录页走短信二次验证（verifyLogin）
+        if (data.needVerify && (data.verifyTicket ?? '').isNotEmpty) {
+          lastLoginChallenge = data;
+          Get.log('🔐 登录触发二次验证: reason=${data.verifyReason}');
+          return;
         }
-        Get.log('✅ 登录成功，用户ID: ${data.userId}');
-        startConnect();
+        _applyLoginSuccess(data);
         success = true;
       }, onError: (code, message) {
         Get.log('❌ 登录失败: [$code] $message');
@@ -209,6 +226,67 @@ class UserController extends BaseController with WidgetsBindingObserver {
       showError(AuthException('登录失败，请稍后重试', details: e));
       return false;
     }
+  }
+
+  /// 最近一次登录返回的二次验证挑战（login 返回 false 且本字段非空时，登录页须走验证码流程）。
+  LoginResponse? lastLoginChallenge;
+
+  /// 登录二次验证（异地/新设备挑战第二步）：验证码通过后服务端补签令牌，落地与常规登录一致。
+  Future<bool> verifyLogin(String ticket, String code) async {
+    try {
+      final response = await apiService.loginVerify(ticket, code);
+      bool success = false;
+      handleApiResponse(response, onSuccess: (data) {
+        _applyLoginSuccess(data);
+        lastLoginChallenge = null;
+        success = true;
+      }, onError: (code_, message) {
+        Get.log('❌ 登录二次验证失败: [$code_] $message');
+      });
+      return success;
+    } catch (e) {
+      Get.log('❌ 登录二次验证异常: $e');
+      showError(AuthException('验证失败，请稍后重试', details: e));
+      return false;
+    }
+  }
+
+  /// 登录成功统一落地（login / verifyLogin 共用）。
+  void _applyLoginSuccess(LoginResponse data) {
+    final endpoints = data.requireWebSocketEndpoints();
+    _wsService.configureEndpoints(endpoints);
+    _storage.write(_keyWsEndpoints, endpoints);
+    _storage.write(_keyWsRegion, data.region ?? 'unknown');
+    token.value = data.accessToken;
+    userId.value = data.userId;
+    // 客户端可见配置随登录下发（im_config 中 scope∈{CLIENT,BOTH}）；userId 已就绪，按用户分桶持久化
+    ClientConfigStore.apply(data.clientConfig);
+    if (data.refreshToken != null && data.refreshToken!.isNotEmpty) {
+      refreshToken.value = data.refreshToken!;
+    }
+    Get.log('✅ 登录成功，用户ID: ${data.userId}');
+    startConnect();
+  }
+
+  /// 登录设备画像：安装级稳定指纹（GetStorage 设备级全局键，多账号共机 = 同一设备，有意不分桶）
+  /// + 平台名 + 对齐服务端 IMDeviceType 取值域的设备类型。
+  Map<String, String> _loginDeviceProfile() {
+    final deviceType = Platform.isAndroid
+        ? 'android'
+        : Platform.isIOS
+            ? 'ios'
+            : Platform.isMacOS
+                ? 'mac'
+                : Platform.isWindows
+                    ? 'win'
+                    : Platform.isLinux
+                        ? 'linux'
+                        : 'web';
+    return {
+      'deviceFingerprint': InstallationIdentity.value,
+      'deviceName': Platform.localHostname,
+      'deviceType': deviceType,
+    };
   }
 
   /// 登出并清理本地会话。
@@ -228,6 +306,8 @@ class UserController extends BaseController with WidgetsBindingObserver {
 
       // 先同步标记未登录，避免 RouteGuestMiddleware 在存储删除完成前把登录页重定向回首页
       _hasPersistedSession = false;
+      // 清客户端配置须在 userId 清空前（UserScopedStorage 按当前 userId 分桶）
+      ClientConfigStore.clear();
       token.value = '';
       refreshToken.value = '';
       userId.value = '';
@@ -237,6 +317,7 @@ class UserController extends BaseController with WidgetsBindingObserver {
       _pendingUserId = null;
 
       _wsService.closeSocket();
+      _wsService.resetEndpoints();
       _eventBus.emit(AuthEvents.sessionCleared);
 
       if (hadToken) {
@@ -250,6 +331,8 @@ class UserController extends BaseController with WidgetsBindingObserver {
       await _secureStorage.delete(key: _keyToken);
       await _secureStorage.delete(key: _keyRefreshToken);
       await _storage.remove(_keyUserId);
+      await _storage.remove(_keyWsEndpoints);
+      await _storage.remove(_keyWsRegion);
     } catch (e) {
       showError('登出失败: $e');
     } finally {
@@ -441,13 +524,18 @@ class UserController extends BaseController with WidgetsBindingObserver {
     final data = message['data'];
     final reason = (data is Map ? data['reason']?.toString() : null) ??
         message['message']?.toString();
-    final requestId =
-        (data is Map ? data['requestId']?.toString() : null) ??
-            message['requestId']?.toString();
+    final requestId = (data is Map ? data['requestId']?.toString() : null) ??
+        message['requestId']?.toString();
 
     // 拒绝对应的发送等待（占位置 failed）；首条即可，后续重复的会因无 pending 而 no-op
     if (requestId != null && requestId.isNotEmpty) {
       WsRequestRegistry.instance.reject(requestId, message: reason);
+      // connect 在消息进 MQ 时即回 ACK_RESP(301)，im-message 的业务校验(敏感词/禁言/拉黑)失败晚于 ACK，
+      // 此时上面的 reject 已空操作(Completer 完成)、气泡停在「已发送」。直接按 requestId 落失败态兜住。
+      if (Get.isRegistered<ChatMessageController>(tag: 'chat_message')) {
+        Get.find<ChatMessageController>(tag: 'chat_message')
+            .markUpstreamFailed(requestId);
+      }
     }
 
     if (requestId != null && !_notifiedSendFailures.add(requestId)) {
@@ -481,6 +569,15 @@ class UserController extends BaseController with WidgetsBindingObserver {
         // 多端同步：本人其他端改了会话（置顶/免打扰/新建/清空），刷新本地会话列表
         _chatController.fetchChats();
         break;
+      case BusinessNotificationTarget.devices:
+        // 本人某端登录/断开（im-connect 下发）：重拉设备列表，
+        // 会话页顶部的「已登录 N 台其他设备」横幅与设备页都监听它
+        _deviceController.fetchDevices();
+        break;
+      case BusinessNotificationTarget.self:
+        // 本人多端同步：另一端改了昵称/头像，静默重拉自己的资料
+        getUserInfo();
+        break;
       case BusinessNotificationTarget.groups:
         _contactController.fetchGroups();
         final groupId = route.groupId;
@@ -488,6 +585,13 @@ class UserController extends BaseController with WidgetsBindingObserver {
           _chatController.getGroupMembers(groupId, forceRefresh: true);
         }
         break;
+    }
+
+    // 会话标题来自会话列表，与上面的群/联系人列表是两份数据：改群名或改备注后
+    // 只刷那边的话，聊天标题会一直挂着旧名字（群主改群名、其它成员标题不变即此故）。
+    // 必须 full=true 回服务端：fetchChats 只读本地库，且改名不 bump sequence、增量拿不到。
+    if (route.refreshChats) {
+      _chatController.refreshChatsFromServer();
     }
   }
 
@@ -526,8 +630,27 @@ class UserController extends BaseController with WidgetsBindingObserver {
 
   void _processVideoMessage(dynamic data) {
     if (data == null) return;
+    // 阶段2 权威状态帧（server-authored，type=710）：不走旧 relay 分发，单独镜像
+    if (data is Map &&
+        CallType.fromCode(_asIntOrNull(data['type'])) ==
+            CallType.rtcCallState) {
+      final frame = CallStateFrame.tryParse(Map<String, dynamic>.from(data));
+      if (frame == null) {
+        Get.log('⚠️ call.state 帧不合法，丢弃: $data');
+        return;
+      }
+      _chatController.handleCallState(frame);
+      return;
+    }
     final parsedMessage = MessageVideoCallDto.fromJson(data);
     _chatController.handleCallMessage(parsedMessage);
+  }
+
+  static int? _asIntOrNull(dynamic v) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    if (v is String) return int.tryParse(v);
+    return null;
   }
 
   // ====================== API 交互 ======================
@@ -668,6 +791,23 @@ class UserController extends BaseController with WidgetsBindingObserver {
     if (storedToken != null) token.value = storedToken;
     if (storedRefresh != null) refreshToken.value = storedRefresh;
     if (storedUserId != null) userId.value = storedUserId.toString();
+    _restoreWebSocketRouting();
+    // userId 落定后回填客户端配置（UserScopedStorage 按当前 userId 分桶）
+    ClientConfigStore.hydrate();
+  }
+
+  void _restoreWebSocketRouting() {
+    final raw = _storage.read(_keyWsEndpoints);
+    if (raw is! List) return;
+    final endpoints =
+        raw.map((value) => value.toString()).toList(growable: false);
+    if (endpoints.isEmpty) return;
+    try {
+      _wsService.configureEndpoints(endpoints);
+    } catch (e) {
+      Get.log('⚠️ 已存储的 WebSocket 路由无效，使用运维兜底: $e');
+      _wsService.resetEndpoints();
+    }
   }
 
   void _setupListeners() {

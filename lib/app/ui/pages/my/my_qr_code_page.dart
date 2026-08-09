@@ -26,8 +26,8 @@ class MyQRCodePage extends StatelessWidget {
       fontSize: AppSizes.font16,
       fontWeight: FontWeight.w500,
       color: AppColors.themed.textPrimary); // 用户名样式
-  static final _hintStyle =
-      TextStyle(fontSize: AppSizes.font14, color: AppColors.themed.textHint); // 提示文本样式
+  static final _hintStyle = TextStyle(
+      fontSize: AppSizes.font14, color: AppColors.themed.textHint); // 提示文本样式
   static const _padding = EdgeInsets.symmetric(
       horizontal: AppSizes.spacing40, vertical: AppSizes.spacing32); // 页面边距
   static const _spacing = AppSizes.spacing32; // 垂直间距
@@ -143,8 +143,8 @@ class MyQRCodePage extends StatelessWidget {
   Widget _buildQRCode(User userInfo, BuildContext context) {
     final userId = userInfo.userId;
     final avatarUrl = userInfo.avatar;
-    final qrData =
-        Uri.encodeComponent('${AppConstants.friendProfilePrefix}$userId');
+    // 协议前缀必须保持原文；扫码端按该前缀分派，整体 percent-encode 会导致无法识别。
+    final qrData = '${AppConstants.friendProfilePrefix}$userId';
 
     return Center(
       child: Container(

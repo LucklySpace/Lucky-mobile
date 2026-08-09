@@ -23,8 +23,8 @@ class Friend {
   /// 好友名称（必填）
   String name;
 
-  /// 备注名（别名）
-  String? alias;
+  /// 我给他设的备注（私有，仅本人可见）。显示口径：remark > name
+  String? remark;
 
   /// 头像URL
   String? avatar;
@@ -54,7 +54,7 @@ class Friend {
     required this.userId,
     required this.friendId,
     required this.name,
-    this.alias,
+    this.remark,
     this.avatar,
     this.gender,
     this.location,
@@ -71,7 +71,7 @@ class Friend {
       userId: json['userId']?.toString() ?? '',
       friendId: json['friendId']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
-      alias: json['alias']?.toString() ?? '',
+      remark: json['remark']?.toString() ?? '',
       avatar: json['avatar']?.toString() ?? '',
       gender: json['gender'] is int
           ? json['gender']
@@ -105,7 +105,7 @@ class Friend {
       'userId': userId,
       'friendId': friendId,
       'name': name,
-      'alias': alias,
+      'remark': remark,
       'avatar': avatar,
       'gender': gender,
       'location': location,
@@ -118,7 +118,8 @@ class Friend {
   }
 
   /// 获取显示名称（优先使用备注名）
-  String get displayName => alias?.isNotEmpty == true ? alias! : name;
+  /// 显示名：我的备注 > 他的昵称（空串视为未设置，故用 isNotEmpty 而非 != null）
+  String get displayName => remark?.isNotEmpty == true ? remark! : name;
 
   /// 是否已拉黑
   bool get isBlocked => isBlacklisted == 2;

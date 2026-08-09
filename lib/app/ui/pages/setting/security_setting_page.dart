@@ -5,6 +5,9 @@ import 'package:get/get.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../controller/contact_controller.dart';
+import '../../../controller/user_controller.dart';
+import '../../../api/api_service.dart';
+import '../../../../utils/rsa.dart';
 import '../../../models/friend.dart';
 import '../../widgets/dialog/app_dialog.dart';
 import '../../widgets/icon/icon_font.dart';
@@ -24,23 +27,15 @@ class SecuritySettingPage extends StatelessWidget {
 
           // 账号安全
           _buildSection('security.account_section'.tr, [
-            _buildSettingTile('security.change_password'.tr),
-            _buildSettingTile('security.bind_phone'.tr),
-            _buildSettingTile('security.bind_email'.tr),
-            _buildSettingTile('security.delete_account'.tr),
-          ]),
-
-          // 登录安全
-          _buildSection('security.login_section'.tr, [
-            _buildSwitchTile('security.fingerprint'.tr, true),
-            _buildSwitchTile('security.face_id'.tr, false),
-          ]),
-
-          // 隐私设置
-          _buildSection('security.privacy_section'.tr, [
-            _buildSettingTile('security.add_friend_setting'.tr),
-            _buildSettingTile('security.add_group_setting'.tr),
-            _buildSwitchTile('security.show_online'.tr, true),
+            _buildSettingTile(
+              'security.change_password'.tr,
+              onTap: _changePassword,
+            ),
+            _buildSettingTile(
+              'security.delete_account'.tr,
+              onTap: _deleteAccount,
+              danger: true,
+            ),
           ]),
 
           // 黑名单管理
@@ -109,14 +104,13 @@ class SecuritySettingPage extends StatelessWidget {
   }
 
   /// 构建普通设置项
-  Widget _buildSettingTile(String title) {
+  Widget _buildSettingTile(
+    String title, {
+    required VoidCallback onTap,
+    bool danger = false,
+  }) {
     return InkWell(
-      onTap: () {
-        Get.snackbar('info'.tr, 'common.developing'.tr,
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: AppColors.themed.cardSurface.withValues(alpha: 0.9),
-            colorText: AppColors.themed.textPrimary);
-      },
+      onTap: onTap,
       borderRadius: BorderRadius.circular(AppSizes.radius12),
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -127,7 +121,10 @@ class SecuritySettingPage extends StatelessWidget {
               child: Text(
                 title,
                 style: TextStyle(
-                    fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
+                    fontSize: AppSizes.font16,
+                    color: danger
+                        ? AppColors.error
+                        : AppColors.themed.textPrimary),
               ),
             ),
             Icon(Iconfont.fromName('right'),
@@ -138,28 +135,71 @@ class SecuritySettingPage extends StatelessWidget {
     );
   }
 
-  /// 构建开关设置项
-  Widget _buildSwitchTile(String title, bool value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSizes.spacing16, vertical: AppSizes.spacing8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                  fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: (newValue) {},
-            activeThumbColor: AppColors.primary,
-          ),
-        ],
-      ),
+  Future<void> _changePassword() async {
+    final oldPassword = await AppDialog.input(
+      title: 'security.old_password'.tr,
+      hintText: 'security.password_hint'.tr,
+      obscureText: true,
+      maxLength: 64,
     );
+    if (oldPassword == null) return;
+    final newPassword = await AppDialog.input(
+      title: 'security.new_password'.tr,
+      hintText: 'security.password_hint'.tr,
+      obscureText: true,
+      maxLength: 64,
+    );
+    if (newPassword == null) return;
+    final confirmation = await AppDialog.input(
+      title: 'security.confirm_password'.tr,
+      obscureText: true,
+      maxLength: 64,
+    );
+    if (confirmation == null) return;
+    if (newPassword.length < 8) {
+      Get.snackbar('info'.tr, 'security.password_too_short'.tr);
+      return;
+    }
+    if (newPassword != confirmation) {
+      Get.snackbar('info'.tr, 'security.password_mismatch'.tr);
+      return;
+    }
+    if (newPassword == oldPassword) {
+      Get.snackbar('info'.tr, 'security.password_unchanged'.tr);
+      return;
+    }
+
+    final user = UserController.to;
+    if (user.publicKey.isEmpty) await user.getPublicKey();
+    if (user.publicKey.isEmpty) {
+      Get.snackbar('info'.tr, 'security.public_key_failed'.tr);
+      return;
+    }
+    final response = await ApiService.to.changePassword({
+      'userId': int.tryParse(user.userId.value) ?? user.userId.value,
+      'oldPassword': await RSAService.encrypt(oldPassword, user.publicKey),
+      'newPassword': await RSAService.encrypt(newPassword, user.publicKey),
+    });
+    if (!response.isSuccess || response.data != true) {
+      Get.snackbar('info'.tr, response.message);
+      return;
+    }
+    Get.snackbar('info'.tr, 'security.password_changed'.tr);
+    await user.logout();
+  }
+
+  Future<void> _deleteAccount() async {
+    final confirmed = await AppDialog.danger(
+      title: 'security.delete_account'.tr,
+      content: 'security.delete_account_confirm'.tr,
+    );
+    if (!confirmed) return;
+    final response = await ApiService.to.deleteCurrentUser();
+    if (!response.isSuccess || response.data != true) {
+      Get.snackbar('info'.tr, response.message);
+      return;
+    }
+    await UserController.to.logout();
   }
 
   /// 构建黑名单项
@@ -177,7 +217,8 @@ class SecuritySettingPage extends StatelessWidget {
               child: Text(
                 'security.blacklist'.tr,
                 style: TextStyle(
-                    fontSize: AppSizes.font16, color: AppColors.themed.textPrimary),
+                    fontSize: AppSizes.font16,
+                    color: AppColors.themed.textPrimary),
               ),
             ),
             Container(
@@ -258,8 +299,8 @@ class _BlacklistPageState extends State<BlacklistPage> {
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView.builder(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: AppSizes.spacing12),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: AppSizes.spacing12),
                     itemCount: _blacklist.length,
                     itemBuilder: (context, index) {
                       final friend = _blacklist[index];
@@ -285,7 +326,8 @@ class _BlacklistPageState extends State<BlacklistPage> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Iconfont.fromName('71shibai'),
-              size: 80, color: AppColors.themed.textHint.withValues(alpha: 0.3)),
+              size: 80,
+              color: AppColors.themed.textHint.withValues(alpha: 0.3)),
           const SizedBox(height: AppSizes.spacing16),
           Text('security.blacklist_empty'.tr,
               style: TextStyle(
@@ -338,8 +380,8 @@ class _BlacklistPageState extends State<BlacklistPage> {
                     borderRadius: BorderRadius.circular(AppSizes.radius16)),
               ),
               child: Text('security.unblock'.tr,
-                  style:
-                      const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w500)),
             ),
           ],
         ),
@@ -356,7 +398,9 @@ class _BlacklistPageState extends State<BlacklistPage> {
       child: Text(
         name.isNotEmpty ? name.characters.first : '?',
         style: const TextStyle(
-            color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 20),
+            color: AppColors.primary,
+            fontWeight: FontWeight.bold,
+            fontSize: 20),
       ),
     );
   }
@@ -372,7 +416,8 @@ class _BlacklistPageState extends State<BlacklistPage> {
     final ok = await _contact.unblockFriend(friend.friendId);
     if (ok && mounted) {
       // 就地移除，避免再拉一次接口
-      setState(() => _blacklist.removeWhere((f) => f.friendId == friend.friendId));
+      setState(
+          () => _blacklist.removeWhere((f) => f.friendId == friend.friendId));
     }
   }
 }

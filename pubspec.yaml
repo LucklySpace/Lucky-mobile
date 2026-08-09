@@ -29,6 +29,7 @@ dependencies:
 
   # 网络与通信
   dio: ^5.3.2 # HTTP 客户端：网络请求封装
+  retrofit: 4.9.1 # 9.x 生成器兼容版；4.9.2 新增 parser 会导致生成器穷尽检查失败
   web_socket_channel: ^2.4.0 # WebSocket 客户端：实时通信
   flutter_webrtc: ^1.2.0 # WebRTC：视频/音频通话
 
@@ -63,12 +64,16 @@ dependencies:
   uuid: ^4.5.1 # UUID 生成：消息 ID
   flutter_timezone: ^4.1.1 # 时区处理：跨时区消息时间
   permission_handler: ^11.2.1 # 权限管理：相机/通知等
+  geolocator: ^13.0.1 # 定位：位置消息/实时位置共享
+  flutter_map: ^7.0.2 # 地图渲染：OSM 瓦片(免 key,POI 数据走后端)
+  latlong2: ^0.9.1 # flutter_map 坐标类型
   logger: ^2.0.2+1  # 日志记录：调试输出
   fast_rsa: ^3.7.1 # RSA 加密：消息加密
   mobile_scanner: ^7.2.0 # 二维码扫描：登录/添加好友
   qr_flutter: ^4.1.0 # 二维码生成：分享
   webview_flutter: ^4.10.0 # WebView：嵌入网页
   url_launcher: ^6.3.2 # URL 启动：打开外部链接/App
+  package_info_plus: ^9.0.1 # 运行时版本与构建号：Release API 更新检查
   wakelock_plus: ^1.2.10 # 屏幕唤醒：通话保持亮屏
   share_plus: ^11.0.0  # 分享：消息/文件分享
   json_annotation: ^4.9.0  # JSON 序列化：数据模型
@@ -89,6 +94,7 @@ dependencies:
   record: ^6.2.1
   connectivity_plus: ^7.2.0
   livekit_client: ^2.6.1
+  livekit_noise_filter: ^0.2.1 # Krisp AI 降噪(本地推理,通话音频不出设备)
 dev_dependencies:
   flutter_test:
     sdk: flutter # 单元/集成测试框架
@@ -99,8 +105,17 @@ dev_dependencies:
 
   # 代码生成工具
   floor_generator: ^1.5.0 # Floor ORM 代码生成
-  build_runner: ^2.4.13 # 构建运行器：生成代码
+  build_runner: 2.4.15 # 支持 analyzer 7，仍保持 build 2 以兼容 Floor 1.5
+  retrofit_generator: 9.6.0 # 支持 Retrofit 4.9 与 Dart 3.11，仍使用 build 2
   flutter_native_splash: ^2.4.4 # 原生启动屏生成
+
+# Dart 3.11 已移除 analyzer 6.9 依赖的实验性 `_macros` SDK 包。
+# Floor 1.5 和 Retrofit 9.6 仍使用 build 2；统一到 Dart 3.11 可用的
+# analyzer 7/source_gen 2，避免已被 SDK 移除的 macros 依赖。
+dependency_overrides:
+  analyzer: 7.3.0
+  dart_style: 3.0.1
+  source_gen: 2.0.0
 
 # Flutter 配置
 flutter:

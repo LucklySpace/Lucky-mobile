@@ -7,8 +7,11 @@ import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../controller/chat_controller.dart';
+import '../../../api/api_service.dart';
 import '../../../models/message_receive.dart';
+import '../../../services/client_config_store.dart';
 import '../chat/forward_target_sheet.dart';
+import '../dialog/app_dialog.dart';
 import '../emoji/twemoji_text.dart';
 import 'bubble_frame.dart';
 
@@ -87,7 +90,7 @@ class _MessageBubbleState extends State<MessageBubble> {
             // 四角统一圆角，与图片/视频气泡一致（不再用不对称尖尾角）
             borderRadius: BorderRadius.circular(AppSizes.radius12),
           ),
-          child: _buildMessageContent(context),
+          child: _buildContentWithReply(context),
         ),
       ),
     );
@@ -113,17 +116,24 @@ class _MessageBubbleState extends State<MessageBubble> {
     List<Widget> menuItems = [
       _buildPopupMenuItem('copy', Icons.copy, 'chat.copy'.tr),
       _buildVerticalDivider(),
+      _buildPopupMenuItem('reply', Icons.reply, 'chat.quote'.tr),
+      _buildVerticalDivider(),
+      _buildPopupMenuItem('translate', Icons.translate, 'chat.translate'.tr),
+      _buildVerticalDivider(),
       _buildPopupMenuItem('delete', Icons.delete, 'chat.delete'.tr),
       _buildVerticalDivider(),
       _buildPopupMenuItem('forward', Icons.forward, 'chat.forward'.tr),
       _buildVerticalDivider(),
-      _buildPopupMenuItem('multiSelect', Icons.checklist, 'chat.multi_select'.tr),
+      _buildPopupMenuItem(
+          'multiSelect', Icons.checklist, 'chat.multi_select'.tr),
     ];
 
-    // 如果是自己的消息，添加撤回选项
-    if (widget.isMe) {
+    // 本人消息且撤回开关开启、仍在撤回时间窗内才显示撤回项（与后端 im_config 同源，
+    // 对齐桌面端：撤回总开关 im.message.recall.enabled + 时间窗 message.recall.timeout-sec）。
+    if (_canRecall()) {
       menuItems.insert(3, _buildVerticalDivider());
-      menuItems.insert(4, _buildPopupMenuItem('retract', Icons.undo, 'chat.recall'.tr));
+      menuItems.insert(
+          4, _buildPopupMenuItem('retract', Icons.undo, 'chat.recall'.tr));
     }
 
     // 计算菜单宽度：每个项目40px宽 + 分割线1px宽 + 项目间间距
@@ -223,6 +233,12 @@ class _MessageBubbleState extends State<MessageBubble> {
             case 'delete':
               _deleteMessage();
               break;
+            case 'reply':
+              Get.find<ChatController>().message.beginReply(widget.message);
+              break;
+            case 'translate':
+              _translateMessage();
+              break;
             case 'retract':
               _retractMessage();
               break;
@@ -272,6 +288,40 @@ class _MessageBubbleState extends State<MessageBubble> {
     Get.find<ChatController>().message.deleteMessagesLocal([widget.message]);
   }
 
+  Future<void> _translateMessage() async {
+    final text = widget.message.getMessageBodyText().trim();
+    if (text.isEmpty) return;
+    final target = Get.locale?.languageCode == 'en' ? 'zh-CN' : 'en';
+    final response = await ApiService.to.translateMessage(
+      messageId: widget.message.messageId,
+      text: text,
+      targetLang: target,
+    );
+    final translated = response.data?['translatedText']?.toString();
+    if (!response.isSuccess || translated == null || translated.isEmpty) {
+      Get.snackbar('info'.tr, response.message);
+      return;
+    }
+    await AppDialog.confirm(
+      title: 'chat.translation'.tr,
+      content: translated,
+      cancelText: 'close'.tr,
+      confirmText: 'chat.copy'.tr,
+    ).then((copy) {
+      if (copy) Clipboard.setData(ClipboardData(text: translated));
+    });
+  }
+
+  /// 是否可撤回：本人消息 + 撤回总开关开启 + 仍在撤回时间窗内（服务端亦强校验，此处提前隐藏入口）。
+  /// 含 elapsed>=0 守卫，避免时钟偏移/未来时间戳把历史消息误判为可撤回。
+  bool _canRecall() {
+    if (!widget.isMe || !ClientConfigStore.recallEnabled) return false;
+    final t = widget.message.messageTime;
+    if (t <= 0) return false;
+    final elapsed = DateTime.now().millisecondsSinceEpoch - t;
+    return elapsed >= 0 && elapsed <= ClientConfigStore.recallWindow.inMilliseconds;
+  }
+
   void _retractMessage() {
     // 走真实撤回链路（HTTP recall + 广播）
     Get.find<ChatController>().recallMessage(widget.message);
@@ -286,7 +336,6 @@ class _MessageBubbleState extends State<MessageBubble> {
     }
     Get.snackbar('info'.tr, 'chat.forwarded'.tr);
   }
-
 
   Widget _buildMessageContent(BuildContext context) {
     final text = widget.message.getMessageBodyText().trim();
@@ -307,6 +356,58 @@ class _MessageBubbleState extends State<MessageBubble> {
     );
   }
 
+  Widget _buildContentWithReply(BuildContext context) {
+    final reply = widget.message.replyMessage;
+    final edited = widget.message.extra?['edited'] == true;
+    if (reply == null && !edited) return _buildMessageContent(context);
+
+    final preview = reply?.previewText?.trim() ?? '';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (reply != null) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSizes.spacing8,
+              vertical: AppSizes.spacing6,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.themed.pageBackground.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(AppSizes.radius8),
+              border: const Border(
+                left: BorderSide(color: AppColors.primary, width: 3),
+              ),
+            ),
+            child: Text(
+              preview.isEmpty ? 'chat.quote'.tr : preview,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppSizes.font13,
+                color: AppColors.themed.textSecondary,
+                height: 1.2,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSizes.spacing6),
+        ],
+        _buildMessageContent(context),
+        if (edited) ...[
+          const SizedBox(height: AppSizes.spacing4),
+          Text(
+            'chat.edited'.tr,
+            style: TextStyle(
+              fontSize: AppSizes.font10,
+              color: AppColors.themed.textHint,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   /// emoji 图相对字号（与文本字号一致，略放大补偿视觉尺寸）
   double get _emojiSize => (_textStyle.fontSize ?? AppSizes.font16) * 1.2;
 
@@ -319,7 +420,6 @@ class _MessageBubbleState extends State<MessageBubble> {
     if (text.isEmpty) return false;
     return _urlRegex.hasMatch(text);
   }
-
 
   /// 归一化 URL：若缺少 scheme，则自动补 https://
   static String normalizeUrl(String url) {
@@ -442,9 +542,7 @@ class _MessageBubbleState extends State<MessageBubble> {
 
     return spans;
   }
-
 }
-
 
 /// 自定义绘制类，用于绘制带小箭头的菜单背景
 /// 箭头位置会根据菜单宽度自动居中

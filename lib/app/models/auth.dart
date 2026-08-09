@@ -31,6 +31,20 @@ class LoginResponse {
   final int? refreshExpiration;
   final String? tokenType;
   final String? version;
+  final String? region;
+  final String? wsEndpoint;
+  final List<String> wsFallbackEndpoints;
+
+  /// 客户端可见配置（与后端 LoginVo.clientConfig 对齐）：im_config 中 scope∈{CLIENT,BOTH}
+  /// 的键值（value 均为裸串，按需解析成 bool/int）；平台专用配置绝不出现于此。
+  final Map<String, String> clientConfig;
+
+  /// 异地/新设备登录挑战（与后端 LoginVo 对齐）：
+  /// needVerify=true 时本响应不含令牌，须凭 [verifyTicket] 走短信二次验证补签。
+  final bool needVerify;
+  final String? verifyTicket;
+  final String? verifyReason;
+  final String? maskedMobile;
 
   LoginResponse({
     required this.accessToken,
@@ -40,6 +54,14 @@ class LoginResponse {
     this.refreshExpiration,
     this.tokenType,
     this.version,
+    this.region,
+    this.wsEndpoint,
+    this.wsFallbackEndpoints = const [],
+    this.clientConfig = const <String, String>{},
+    this.needVerify = false,
+    this.verifyTicket,
+    this.verifyReason,
+    this.maskedMobile,
   });
 
   factory LoginResponse.fromJson(Map<String, dynamic> json) {
@@ -47,6 +69,10 @@ class LoginResponse {
       accessToken: json['accessToken']?.toString() ?? '',
       userId: json['userId']?.toString() ?? '',
       refreshToken: json['refreshToken']?.toString() ?? '',
+      needVerify: json['needVerify'] == true,
+      verifyTicket: json['verifyTicket']?.toString(),
+      verifyReason: json['verifyReason']?.toString(),
+      maskedMobile: json['maskedMobile']?.toString(),
       accessExpiration: json['accessExpiration'] is int
           ? json['accessExpiration']
           : (json['accessExpiration'] != null
@@ -59,6 +85,18 @@ class LoginResponse {
               : null),
       tokenType: json['tokenType']?.toString(),
       version: json['version']?.toString(),
+      region: json['region']?.toString(),
+      wsEndpoint: json['wsEndpoint']?.toString(),
+      wsFallbackEndpoints: json['wsFallbackEndpoints'] is List
+          ? (json['wsFallbackEndpoints'] as List)
+              .map((value) => value.toString())
+              .toList(growable: false)
+          : const [],
+      clientConfig: json['clientConfig'] is Map
+          ? (json['clientConfig'] as Map).map(
+              (key, value) => MapEntry(key.toString(), value?.toString() ?? ''),
+            )
+          : const <String, String>{},
     );
   }
 
@@ -71,7 +109,41 @@ class LoginResponse {
       'refreshExpiration': refreshExpiration,
       'tokenType': tokenType,
       'version': version,
+      'region': region,
+      'wsEndpoint': wsEndpoint,
+      'wsFallbackEndpoints': wsFallbackEndpoints,
+      'clientConfig': clientConfig,
     };
+  }
+
+  /// 新登录契约的完整 WebSocket 路由。
+  List<String> requireWebSocketEndpoints() {
+    final primary = _validWebSocketEndpoint(wsEndpoint);
+    if (primary == null) {
+      throw const FormatException('登录响应缺少有效的 wsEndpoint');
+    }
+    final ordered = <String>[primary];
+    for (final value in wsFallbackEndpoints) {
+      final endpoint = _validWebSocketEndpoint(value);
+      if (endpoint != null && !ordered.contains(endpoint)) {
+        ordered.add(endpoint);
+      }
+    }
+    return ordered;
+  }
+
+  static String? _validWebSocketEndpoint(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null ||
+        (uri.scheme != 'ws' && uri.scheme != 'wss') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.query.isNotEmpty ||
+        uri.fragment.isNotEmpty) {
+      return null;
+    }
+    return uri.toString();
   }
 }
 

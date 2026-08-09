@@ -342,9 +342,8 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
 
   Widget _buildPendingRequestTile(GroupInviteRequest request) {
     final avatar = AppConfig.getFullUrl(request.applyUserAvatar);
-    final subtitle = request.message.isNotEmpty
-        ? request.message
-        : 'group.apply_join'.tr;
+    final subtitle =
+        request.message.isNotEmpty ? request.message : 'group.apply_join'.tr;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSizes.spacing12),
@@ -395,7 +394,8 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
           ),
           TextButton(
             onPressed: () => _handleInviteDecision(request, false),
-            child: Text('group.refuse'.tr, style: const TextStyle(color: AppColors.error)),
+            child: Text('group.refuse'.tr,
+                style: const TextStyle(color: AppColors.error)),
           ),
           TextButton(
             onPressed: () => _handleInviteDecision(request, true),
@@ -417,8 +417,9 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
     );
     if (!ok || !mounted) return;
     setState(() {
-      _pendingRequests =
-          _pendingRequests.where((e) => e.requestId != request.requestId).toList();
+      _pendingRequests = _pendingRequests
+          .where((e) => e.requestId != request.requestId)
+          .toList();
     });
     await _controller.group.getGroupMembers(_groupId, forceRefresh: true);
     if (mounted) setState(() {});
@@ -511,7 +512,8 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   'group.select_join_mode'.tr,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
               ...[
@@ -547,14 +549,14 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
     final alias = await AppDialog.input(
       title: 'group.my_alias'.tr,
       hintText: 'group.alias_hint'.tr,
-      initialValue: me?.alias ?? me?.name ?? '',
+      initialValue: me?.groupNickname ?? '',
       // 群昵称允许清空（清空即恢复显示原名）
       allowEmpty: true,
     );
 
     if (alias == null) return;
 
-    final ok = await _controller.group.updateMyAlias(_groupId, alias);
+    final ok = await _controller.group.updateMyGroupNickname(_groupId, alias);
     if (!mounted || !ok) return;
 
     // 等对话框关闭后再刷新，避免与 Overlay 卸载帧冲突
@@ -577,7 +579,8 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 'group.all_members'.tr,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
             Expanded(
@@ -598,10 +601,15 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
                               width: 40,
                               height: 40,
                               fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) =>
-                                  SizedBox(width: 40, height: 40, child: _memberPlaceholder()),
+                              errorWidget: (_, __, ___) => SizedBox(
+                                  width: 40,
+                                  height: 40,
+                                  child: _memberPlaceholder()),
                             )
-                          : SizedBox(width: 40, height: 40, child: _memberPlaceholder()),
+                          : SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: _memberPlaceholder()),
                     ),
                     title: Text(member.displayName),
                     subtitle: member.isOwner
@@ -687,8 +695,10 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
 
     if (!targetIsOwner) {
       actions.add(ListTile(
-        leading: const Icon(Icons.person_remove_outlined, color: AppColors.error),
-        title: Text('group.kick'.tr, style: const TextStyle(color: AppColors.error)),
+        leading:
+            const Icon(Icons.person_remove_outlined, color: AppColors.error),
+        title: Text('group.kick'.tr,
+            style: const TextStyle(color: AppColors.error)),
         onTap: () async {
           Get.back();
           final confirm = await _confirm(

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用于发送位置消息与实时位置共享</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -56,10 +58,33 @@
 	-->
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<true/>
+		<!--
+			生产强制 ATS：已移除全局 NSAllowsArbitraryLoads（原先会整体关闭 TLS 强制，
+			release 包里等于放行明文/弱 TLS，属安全隐患）。
+			- 本机 / 局域网 dev 后端由 NSAllowsLocalNetworking 放行（localhost、*.local、私网段），
+			  不影响本地联调；
+			- 如需连某个「公网 IP + http」的 dev 后端，请用 NSExceptionDomains 精确加白该域名，
+			  勿再整体放开。生产 AppConfig 走 https/wss，无需任何例外。
+		-->
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<!--
+			dev 后端与对象存储位于公网 IP 139.180.139.212（网关 :9191 / WS :9192 / MinIO :9000），
+			均为明文 http/ws，不在私网段内，NSAllowsLocalNetworking 覆盖不到。
+			精确加白该主机的明文加载：否则 iOS 上 AVPlayer 拉语音、Image 拉图片等一切 http 媒体
+			都会被 ATS 直接掐断（表现为 AVPlayerItem.Status.failed「Failed to set playerItem」这类
+			无具体原因的 opaque 失败）。仅 dev 需要；生产 AppConfig 走 https/wss，本例外不生效。
+		-->
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>139.180.139.212</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSIncludesSubdomains</key>
+				<false/>
+			</dict>
+		</dict>
 	</dict>
 	<!--
 		后台模式：

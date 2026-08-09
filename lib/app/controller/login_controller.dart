@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import '../../routes/app_routes.dart';
 import '../../utils/slider_captcha.dart';
 import '../../utils/validator.dart';
+import '../api/api_service.dart';
 import '../core/base/base_controller.dart';
 import '../models/auth.dart';
 import 'user_controller.dart';
@@ -111,12 +112,83 @@ class LoginController extends BaseController
           await _handleCredentialsStorage();
         }
         await _navigateToHome();
+      } else if (_userController.lastLoginChallenge != null) {
+        // 异地/新设备：服务端返回挑战而非令牌，走短信二次验证补签
+        await _handleLoginChallenge(_userController.lastLoginChallenge!);
       }
     } catch (e) {
       showError(e);
     } finally {
       isLoading.value = false;
     }
+  }
+
+  /// 异地/新设备登录挑战：自动向绑定手机发码 → 弹框输码 → 校验通过后按常规登录落地。
+  Future<void> _handleLoginChallenge(LoginResponse challenge) async {
+    final ticket = challenge.verifyTicket!;
+    try {
+      final smsResult = await ApiService.to.loginVerifySms(ticket);
+      if (!smsResult.isSuccess) {
+        showError('验证码发送失败，请稍后重试');
+        return;
+      }
+    } catch (e) {
+      showError('验证码发送失败，请稍后重试');
+      return;
+    }
+
+    final code = await _promptVerifyCode(challenge);
+    if (code == null || code.isEmpty) return; // 用户放弃
+
+    final verified = await _userController.verifyLogin(ticket, code);
+    if (verified) {
+      if (currentAuthType == AuthType.password) {
+        await _handleCredentialsStorage();
+      }
+      await _navigateToHome();
+    } else {
+      showError('验证失败，请检查验证码后重试');
+    }
+  }
+
+  /// 验证码输入对话框（挑战流专用，轻量实现不引新依赖）。
+  Future<String?> _promptVerifyCode(LoginResponse challenge) {
+    final codeController = TextEditingController();
+    final title = challenge.verifyReason == 'NEW_REGION' ? '异地登录验证' : '新设备登录验证';
+    return Get.dialog<String>(
+      AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('验证码已发送至 ${challenge.maskedMobile ?? '****'}'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: codeController,
+              keyboardType: TextInputType.number,
+              maxLength: 8,
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: '请输入短信验证码',
+                counterText: '',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: codeController.text.trim()),
+            child: const Text('验证'),
+          ),
+        ],
+      ),
+      barrierDismissible: false,
+    );
   }
 
   // --- 验证码管理 ---
@@ -345,5 +417,4 @@ class LoginController extends BaseController
 
     return true;
   }
-
 }

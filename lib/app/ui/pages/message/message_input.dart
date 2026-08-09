@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -10,7 +11,10 @@ import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_message.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../controller/chat_controller.dart';
+import '../map/location_picker_page.dart';
+import '../map/location_share_page.dart';
 import '../../../controller/user_controller.dart';
+import '../../../services/client_config_store.dart';
 import '../../../models/group_member.dart';
 import '../../widgets/chat/voice_recorder_button.dart';
 import '../../widgets/emoji/sticker_panel.dart';
@@ -53,6 +57,7 @@ class _MessageInputState extends State<MessageInput> {
   final FocusNode _focusNode = FocusNode();
   TextSelection? _lastSelection; // 记录切换时的光标位置，便于恢复
   final PageController _attachPageController = PageController();
+  late final Worker _reeditWorker;
   int _attachPage = 0; // 附件面板当前页
 
   @override
@@ -63,6 +68,16 @@ class _MessageInputState extends State<MessageInput> {
     _richTextController = widget.textController;
     _richTextController.addListener(_onTextChanged);
     _richTextController.addListener(_checkForMentionTrigger);
+    _reeditWorker =
+        ever<String?>(widget.controller.message.reeditDraft, (text) {
+      if (text == null || text.isEmpty || !mounted) return;
+      _richTextController.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      widget.controller.message.reeditDraft.value = null;
+      _focusNode.requestFocus();
+    });
 
     // 处理键盘 Backspace（删除 @username 的整段）
     _focusNode.onKeyEvent = _handleKeyEvent;
@@ -80,6 +95,7 @@ class _MessageInputState extends State<MessageInput> {
   void dispose() {
     _richTextController.removeListener(_onTextChanged);
     _richTextController.removeListener(_checkForMentionTrigger);
+    _reeditWorker.dispose();
     _focusNode.dispose();
     _attachPageController.dispose();
     super.dispose();
@@ -417,7 +433,8 @@ class _MessageInputState extends State<MessageInput> {
                           final member =
                               candidates[index - (canMentionAll ? 1 : 0)];
                           return ListTile(
-                            leading: const CircleAvatar(child: Icon(Icons.person)),
+                            leading:
+                                const CircleAvatar(child: Icon(Icons.person)),
                             title: Text(member.displayName),
                             onTap: () => _insertMention(
                               member.displayName,
@@ -478,7 +495,8 @@ class _MessageInputState extends State<MessageInput> {
           focusedErrorBorder: InputBorder.none,
           filled: false,
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: AppSizes.spacing8),
+          contentPadding:
+              const EdgeInsets.symmetric(vertical: AppSizes.spacing8),
         ),
         style: TextStyle(
           color: colors.textPrimary,
@@ -586,15 +604,31 @@ class _MessageInputState extends State<MessageInput> {
     final text = _richTextController.text.trim();
     if (text.isEmpty) return;
 
+    // 单条消息最大长度：读服务端下发的 im.message.max-length（clientConfig，标 BOTH）。
+    // 按 UTF-16 码元计数与后端 String.length() 同口径，客户端即时拦截（平台亦强校验）。
+    final maxLength = ClientConfigStore.maxMessageLength;
+    if (text.length > maxLength) {
+      Get.snackbar(
+        'info'.tr,
+        '单条消息最大长度为 $maxLength',
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+
     // 提及必须跟着这条消息一起发出去，否则服务端收不到任何 @ 信息
+    final replyTo = widget.controller.message.replyingTo.value;
     widget.controller.sendMessage(
       text,
       mentionedUserIds: _resolveMentionedUserIds(),
       mentionAll: _mentionAll,
+      replyTo: replyTo,
     );
 
     _richTextController.clear();
     _clearMentions();
+    widget.controller.message.cancelReply();
     // 保持焦点以便继续输入，不隐藏键盘
     FocusScope.of(context).requestFocus(_focusNode);
   }
@@ -623,11 +657,15 @@ class _MessageInputState extends State<MessageInput> {
         _AttachAction(Icons.image_outlined, 'chat.photo'.tr, _pickAndSendImage),
         _AttachAction(
             Icons.photo_camera_outlined, 'chat.shoot'.tr, _captureAndSendImage),
-        _AttachAction(Icons.videocam_outlined, 'chat.video'.tr, _pickAndSendVideo),
+        _AttachAction(
+            Icons.videocam_outlined, 'chat.video'.tr, _pickAndSendVideo),
         _AttachAction(
             Icons.insert_drive_file_outlined, 'chat.file'.tr, _pickAndSendFile),
-        // 下面一排（位置/红包/转账/语音输入）暂未接入，先隐藏，接好后再放开：
-        // _AttachAction(Icons.location_on_outlined, 'chat.location'.tr, () => _comingSoon('chat.location'.tr)),
+        _AttachAction(Icons.location_on_outlined, 'chat.location'.tr,
+            _pickAndSendLocation),
+        _AttachAction(Icons.share_location_outlined, 'map.share_title'.tr,
+            _startLocationShare),
+        // 下面一排（红包/转账/语音输入）暂未接入，先隐藏，接好后再放开：
         // _AttachAction(Icons.card_giftcard_outlined, 'chat.red_packet'.tr, () => _comingSoon('chat.red_packet'.tr)),
         // _AttachAction(Icons.swap_horiz, 'chat.transfer'.tr, () => _comingSoon('chat.transfer'.tr)),
         // _AttachAction(Icons.keyboard_voice_outlined, 'chat.voice_input'.tr, _switchToVoiceInput),
@@ -653,8 +691,7 @@ class _MessageInputState extends State<MessageInput> {
               itemCount: pageCount,
               itemBuilder: (context, page) {
                 final start = page * perPage;
-                final pageItems =
-                    actions.skip(start).take(perPage).toList();
+                final pageItems = actions.skip(start).take(perPage).toList();
                 return GridView.count(
                   crossAxisCount: 4,
                   physics: const NeverScrollableScrollPhysics(),
@@ -678,8 +715,8 @@ class _MessageInputState extends State<MessageInput> {
                     duration: const Duration(milliseconds: 200),
                     width: 6,
                     height: 6,
-                    margin:
-                        const EdgeInsets.symmetric(horizontal: AppSizes.spacing4),
+                    margin: const EdgeInsets.symmetric(
+                        horizontal: AppSizes.spacing4),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: i == _attachPage
@@ -726,7 +763,33 @@ class _MessageInputState extends State<MessageInput> {
     );
   }
 
+  /// 位置：选点页选择后发送位置消息(仿微信)。
+  Future<void> _pickAndSendLocation() async {
+    final picked =
+        await Get.to<PickedLocation>(() => const LocationPickerPage());
+    if (picked == null) return;
+    await widget.controller.sendLocationMessage(
+      title: picked.title,
+      address: picked.address,
+      latitude: picked.latitude,
+      longitude: picked.longitude,
+    );
+  }
+
+  /// 实时位置共享：先发会话内信令卡片(301,微信同款入口提示),再进共享地图页。
+  Future<void> _startLocationShare() async {
+    final chat = widget.controller.currentChat.value;
+    final chatId = chat?.chatId;
+    if (chatId == null) return;
+    unawaited(widget.controller
+        .sendLocationShareSignal(sessionId: chatId.toString(), status: 'start')
+        .then((_) {}, onError: (_) {}));
+    await Get.to(() => LocationSharePage(
+        sessionId: chatId.toString(), ownerId: UserController.to.userId.value));
+  }
+
   Future<void> _pickAndSendImage() async {
+    if (!_ensureImageEnabled()) return;
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (picked == null) return;
     await widget.controller.sendImageMessage(File(picked.path));
@@ -734,9 +797,22 @@ class _MessageInputState extends State<MessageInput> {
 
   /// 拍摄：调用系统相机拍照并作为图片消息发送。
   Future<void> _captureAndSendImage() async {
+    if (!_ensureImageEnabled()) return;
     final picked = await ImagePicker().pickImage(source: ImageSource.camera);
     if (picked == null) return;
     await widget.controller.sendImageMessage(File(picked.path));
+  }
+
+  /// 图片消息开关（im.message.image.enabled，clientConfig 标 BOTH）：关闭时即时拦截并提示（平台亦拒收）。
+  bool _ensureImageEnabled() {
+    if (ClientConfigStore.imageEnabled) return true;
+    Get.snackbar(
+      'info'.tr,
+      '图片消息已关闭',
+      snackPosition: SnackPosition.TOP,
+      duration: const Duration(seconds: 2),
+    );
+    return false;
   }
 
   Future<void> _pickAndSendVideo() async {
@@ -812,6 +888,62 @@ class _MessageInputState extends State<MessageInput> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Obx(() {
+              final reply = widget.controller.message.replyingTo.value;
+              if (reply == null) return const SizedBox.shrink();
+              final preview = reply.getMessageBodyText().trim();
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSizes.spacing16,
+                  AppSizes.spacing8,
+                  AppSizes.spacing8,
+                  AppSizes.spacing4,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 3,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: AppSizes.spacing8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'chat.replying'.tr,
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontSize: AppSizes.font12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colors.textSecondary,
+                              fontSize: AppSizes.font13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.controller.message.cancelReply,
+                      icon: Icon(Icons.close, size: 18, color: colors.textHint),
+                    ),
+                  ],
+                ),
+              );
+            }),
             Container(
               // 顶部一条极细分隔线，把输入区与消息列表分层
               decoration: BoxDecoration(
