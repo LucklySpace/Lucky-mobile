@@ -1,0 +1,5 @@
+# 复制为 android/key.properties；storeFile 相对于 android/ 目录，也可使用绝对路径。
+storeFile=app/upload-keystore.jks
+storePassword=change-me
+keyAlias=upload
+keyPassword=change-me
