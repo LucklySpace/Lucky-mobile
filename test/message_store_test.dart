@@ -18,8 +18,8 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     db = await $FloorAppDatabase
         .inMemoryDatabaseBuilder()
-        // 与 main.dart 同一条：FTS 表是手工建的，不在 entities 里
-        .addCallback(const Callback(onOpen: MessageSearchIndex.ensureTables))
+        // 与 main.dart 走**同一条** onOpen（FTS 表 + chats 覆盖索引），避免 test/prod 分叉
+        .addCallback(const Callback(onOpen: ensureRuntimeSchema))
         .build();
   });
 

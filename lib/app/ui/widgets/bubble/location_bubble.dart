@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -82,12 +83,15 @@ class LocationBubble extends StatelessWidget {
                   height: 100,
                   width: double.infinity,
                   child: (lat != null && lng != null)
-                      ? Image.network(
-                          AppConfig.lbsStaticMapUrl(lat, lng),
+                      ? CachedNetworkImage(
+                          // 换 CachedNetworkImage：磁盘缓存(避免 rebuild 重新发网络请求) + 降采样解码
+                          imageUrl: AppConfig.lbsStaticMapUrl(lat, lng),
                           fit: BoxFit.cover,
+                          memCacheWidth:
+                              (220 * MediaQuery.of(context).devicePixelRatio)
+                                  .round(),
                           // 供应商无静态图能力(404)时的占位图钉
-                          errorBuilder: (_, __, ___) =>
-                              _pinPlaceholder(context),
+                          errorWidget: (_, __, ___) => _pinPlaceholder(context),
                         )
                       : _pinPlaceholder(context),
                 ),

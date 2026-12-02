@@ -175,9 +175,11 @@ class ChatCoordinatorController extends ChatBaseController {
   void _setupConnections() {
     // 当会话切换时，通知消息控制器加载消息
     session.onChatChanged = (Chats chat) async {
-      // 群聊先拉成员，避免消息列表先渲染成「未知用户」
+      // 群成员并行拉取、**不阻塞消息渲染**：晚到后由 groupMembersUiId 的 GetBuilder 刷新发送人
+      // 昵称/头像（见 message_page 群成员区）。此前 await 成员会让「首次进群」等成员拉完才渲染消息。
+      // 成员已缓存时 getGroupMembers 立即返回，无网络往返；仅首次进群会有短暂「未知用户→昵称」。
       if (chat.chatType == MessageType.groupMessage.code) {
-        await group.getGroupMembers(chat.toId);
+        unawaited(group.getGroupMembers(chat.toId));
       }
 
       await message.loadMessages(chat);

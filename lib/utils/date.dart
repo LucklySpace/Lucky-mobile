@@ -3,33 +3,46 @@ import 'package:intl/intl.dart';
 import '../config/app_config.dart';
 
 class DateUtil {
+  // 格式占位符正则预编译成 static final：formatDate 是消息列表时间标签的热路径，
+  // 原先每次调用都新建约 8 个 RegExp（编译开销），滚动时反复触发。此处一次编译、全局复用。
+  static final RegExp _yearPattern = RegExp(r'(y+)');
+  static final Map<String, RegExp> _fieldPatterns = {
+    'M+': RegExp('(M+)'), // 月份（1-12）
+    'd+': RegExp('(d+)'), // 日
+    'h+': RegExp('(h+)'), // 小时（0-23）
+    'm+': RegExp('(m+)'), // 分钟
+    's+': RegExp('(s+)'), // 秒
+    'q+': RegExp('(q+)'), // 季度（1-4）
+    'S': RegExp('(S)'), // 毫秒
+  };
+
   /// 格式化日期对象为指定格式的字符串
   /// [date] 需要格式化的日期对象
   /// [fmt] 格式化字符串，例如 "yyyy-MM-dd hh:mm:ss"
   /// 返回格式化后的日期字符串
   static String formatDate(DateTime date, String fmt) {
-    // 定义一个 Map，存储需要替换的部分及对应的值
-    Map<String, int> o = {
-      'M+': date.month, // 月份（1-12）
-      'd+': date.day, // 日
-      'h+': date.hour, // 小时（0-23）
-      'm+': date.minute, // 分钟
-      's+': date.second, // 秒
-      'q+': ((date.month + 2) ~/ 3), // 季度（1-4）
-      'S': date.millisecond, // 毫秒
+    // 各占位符对应的当次值（依赖 date，随调用变化；正则本身已预编译复用）
+    final Map<String, int> values = {
+      'M+': date.month,
+      'd+': date.day,
+      'h+': date.hour,
+      'm+': date.minute,
+      's+': date.second,
+      'q+': ((date.month + 2) ~/ 3),
+      'S': date.millisecond,
     };
 
     // 替换年份部分，例如 "yyyy" 或 "yy"
-    fmt = fmt.replaceAllMapped(RegExp(r'(y+)'), (Match m) {
+    fmt = fmt.replaceAllMapped(_yearPattern, (Match m) {
       String yearStr = date.year.toString();
       int len = m.group(0)!.length;
       // 根据格式要求截取年份的后几位
       return yearStr.substring(yearStr.length - len);
     });
 
-    // 遍历 Map 中的其他格式标识符，并进行替换
-    o.forEach((k, v) {
-      fmt = fmt.replaceAllMapped(RegExp('($k)'), (Match m) {
+    // 遍历其他格式标识符，用预编译正则替换
+    values.forEach((k, v) {
+      fmt = fmt.replaceAllMapped(_fieldPatterns[k]!, (Match m) {
         String val = v.toString();
         // 如果格式标识符长度大于1，则在数字前面补零
         if (m.group(0)!.length > 1) {

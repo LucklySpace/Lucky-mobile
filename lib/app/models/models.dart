@@ -31,6 +31,8 @@ export 'message_status.dart';
 export 'online_status.dart';
 // ==================== 发布更新相关 ====================
 export 'release_info.dart';
+// ==================== 风控举报/申诉相关 ====================
+export 'risk_punishment.dart';
 // ==================== 搜索相关 ====================
 export 'search.dart';
 export 'message_search_result.dart';

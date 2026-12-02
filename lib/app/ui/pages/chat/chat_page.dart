@@ -120,6 +120,8 @@ class ChatPage extends GetView<ChatController> {
               width: 36,
               height: 36,
               fit: BoxFit.cover,
+              // 36pt 头像按 3x 上限降采样解码（108px），避免全尺寸解码进内存
+              memCacheWidth: 108,
               placeholder: (context, url) => Container(
                 color: AppColors.themed.pageBackground,
                 child: Icon(Iconfont.person,

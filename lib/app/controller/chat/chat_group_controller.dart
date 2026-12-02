@@ -243,7 +243,8 @@ class ChatGroupController extends ChatBaseController {
   Group? getGroupInfo(String groupId) => groupInfoCache[groupId];
 
   GroupMember? getCurrentMember(String groupId) =>
-      groupMembers[groupId]?[userId.value];
+      // 走 findInMap：成员 map 现按规范化 ID 建键，直接 [userId.value] 可能与规范键不一致
+      GroupMember.findInMap(groupMembers[groupId], userId.value);
 
   bool isOwner(String groupId) => getCurrentMember(groupId)?.isOwner ?? false;
 

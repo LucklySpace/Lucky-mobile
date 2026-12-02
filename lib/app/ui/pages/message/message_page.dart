@@ -436,8 +436,10 @@ class _MessagePageState extends State<MessagePage> {
       );
     }
 
+    // 单聊不显示发送者名称：对端是谁在标题栏已知，气泡上方再挂一遍名字是冗余（主流 IM 只在群聊显示
+    // 发送人名）。返回空名 → BubbleFrame 的 name.isNotEmpty 判断自然隐藏该行；头像仍保留。
     return GroupSenderDisplay(
-      name: chat.name.isNotEmpty ? chat.name : _defaultName,
+      name: '',
       avatarUrl: chat.avatar,
     );
   }

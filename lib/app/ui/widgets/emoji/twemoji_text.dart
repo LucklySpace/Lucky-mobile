@@ -62,9 +62,31 @@ class TwemojiText extends StatelessWidget {
   }
 
   /// 字符串里是否含可图片化的 emoji（供调用方决定走快路径还是 RichText）。
+  ///
+  /// 先做一趟廉价的 code unit 预判：绝大多数消息是纯 ASCII / 中文 / 常见标点，其码元不落在任何
+  /// emoji 区间，可直接返回 false，省掉昂贵的 `source.characters` 素簇分割（滚动热路径）。
+  /// 只有可能含 emoji 的串才走精确的素簇遍历。
   static bool hasEmoji(String source) {
+    if (!_mightContainEmoji(source)) return false;
     for (final grapheme in source.characters) {
       if (Twemoji.has(grapheme)) return true;
+    }
+    return false;
+  }
+
+  /// 廉价预判：扫描 UTF-16 码元，命中任一 emoji 可能区间即返回 true（宁可多走一次精确遍历，
+  /// 也不漏判）。命中判定是精确遍历的**超集**——即便这里误报，最终由 [Twemoji.has] 兜底；
+  /// 而对纯文本/中文这类不含下列区间的串，O(n) 扫码元且零分配，远快于素簇分割。
+  static bool _mightContainEmoji(String source) {
+    for (int i = 0; i < source.length; i++) {
+      final c = source.codeUnitAt(i);
+      if (c >= 0xD800 && c <= 0xDBFF) return true; // 高代理项：所有 >U+FFFF 的 emoji
+      if (c >= 0x2100 && c <= 0x2BFF) return true; // ™ ℹ 箭头/各类符号/dingbats
+      if (c == 0x203C || c == 0x2049) return true; // ‼ ⁉
+      if (c == 0x00A9 || c == 0x00AE) return true; // © ®
+      if (c == 0xFE0F || c == 0x20E3) return true; // 变体选择符 / keycap 组合
+      if (c == 0x3030 || c == 0x303D) return true; // 〰 〽
+      if (c >= 0x3297 && c <= 0x3299) return true; // ㊗ ㊙
     }
     return false;
   }

@@ -53,6 +53,9 @@ class StickerBubble extends StatelessWidget {
             : CachedNetworkImage(
                 imageUrl: url,
                 fit: BoxFit.contain,
+                // 贴纸显示 120pt，按像素密度降采样解码
+                memCacheWidth:
+                    (_size * MediaQuery.of(context).devicePixelRatio).round(),
                 errorWidget: (_, __, ___) =>
                     const Icon(Icons.broken_image_outlined),
               ),

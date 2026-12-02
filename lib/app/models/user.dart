@@ -77,13 +77,26 @@ class User {
   @override
   String toString() => 'User(userId: $userId, name: $displayName)';
 
+  /// **全字段值相等**——User 是状态模型(挂在 Rx<User> 上驱动 UI)。
+  ///
+  /// 此前 `==` 只比较 userId,而 GetX 的 `Rx.value` setter 在「新值 == 旧值」时**跳过通知**:
+  /// 改完头像/昵称后 getUserInfo 拿回的新 User 与旧值 userId 相同 → 被判相等 → Obx 永不重建,
+  /// 表现为「资料改了但界面到重启才刷新」。值相等语义下:任一字段变化才通知、真没变才跳过,
+  /// 恰是状态模型该有的行为。(全仓无依赖「仅 userId 相等」的集合用法,已核实。)
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is User &&
           runtimeType == other.runtimeType &&
-          userId == other.userId;
+          userId == other.userId &&
+          name == other.name &&
+          avatar == other.avatar &&
+          gender == other.gender &&
+          birthday == other.birthday &&
+          location == other.location &&
+          selfSignature == other.selfSignature;
 
   @override
-  int get hashCode => userId.hashCode;
+  int get hashCode => Object.hash(
+      userId, name, avatar, gender, birthday, location, selfSignature);
 }

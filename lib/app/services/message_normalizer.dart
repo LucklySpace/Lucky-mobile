@@ -16,6 +16,11 @@ class MessageNormalizer {
     return false;
   }
 
+  /// 归一化用户 ID 为规范形式：数值型统一成十进制字符串（兼容 "01"/"1"、"+1"/"1" 等），
+  /// 非数值原样返回。用作成员 map 的键与查询键，保证 [isSameUser] 相等的 ID 走 O(1) 直查、
+  /// 不再退化成线性扫描（正常雪花 ID 本就是规范形式，此变换对其为 no-op，零风险）。
+  static String canonicalUserId(String id) => int.tryParse(id)?.toString() ?? id;
+
   /// 单聊返回对方 ID，群聊返回 groupId
   static String? resolveTargetId(IMessage message, String currentUserId) {
     if (message.isSingleMessage) {

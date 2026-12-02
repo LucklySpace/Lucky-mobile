@@ -16,6 +16,7 @@ import '../../proto/im_connect_json.dart';
 import '../../routes/app_routes.dart';
 import '../../utils/rsa.dart';
 import '../../utils/installation_identity.dart';
+import '../../utils/user_scoped_storage.dart';
 import '../../utils/slider_captcha.dart';
 import '../core/base/base_controller.dart';
 import '../core/handlers/error_handler.dart';
@@ -46,6 +47,8 @@ class UserController extends BaseController with WidgetsBindingObserver {
   static const _keyRefreshToken = 'refreshToken';
   static const _keyWsEndpoints = 'wsEndpoints';
   static const _keyWsRegion = 'wsRegion';
+  // 用户资料按 userId 分桶缓存：冷启动/会话恢复时即时水合，避免 getUserInfo 返回前头部闪「未登录」
+  static const _keyUserProfile = 'userProfile';
 
   // ---------- 依赖注入（外部服务/控制器） ----------
   final _storage = GetStorage();
@@ -63,6 +66,9 @@ class UserController extends BaseController with WidgetsBindingObserver {
   final RxString token = ''.obs; // 认证令牌
   final RxString refreshToken = ''.obs; // 刷新令牌
   final Rxn<User> userInfo = Rxn<User>(); // 用户详细信息
+  // 刚裁剪好、待上传/上传中的本地头像文件：资料页据此**立即**用本地文件预览新头像，
+  // 不等网络、不受远端 URL/缓存影响；上传成功(网络头像已更新)或失败(回滚)后置空。
+  final Rxn<File> pendingAvatar = Rxn<File>();
   final RxBool isAppInBackground = false.obs; // 应用是否在后台
 
   // ---------- 非响应式字段 ----------
@@ -113,8 +119,10 @@ class UserController extends BaseController with WidgetsBindingObserver {
       userId.value = _pendingUserId!;
     }
     _restoreWebSocketRouting();
-    // userId 落定后回填客户端配置（UserScopedStorage 按当前 userId 分桶）
-    ClientConfigStore.hydrate();
+    // userId 落定后回填客户端配置：**传入 userId**，避免在 onInit 期间 Get.find 自身触发 GetX 重入
+    ClientConfigStore.hydrate(userId.value);
+    // cached-first：立刻用缓存资料水合头部/我的页，避免 getUserInfo 返回前闪「未登录」
+    _hydrateCachedProfile(userId.value);
     _pendingToken = null;
     _pendingRefreshToken = null;
     _pendingUserId = null;
@@ -127,7 +135,13 @@ class UserController extends BaseController with WidgetsBindingObserver {
     }
     super.onInit();
     if (_hasPersistedSession) {
-      _tryRestoreSession();
+      // 延到首帧之后再恢复会话：startConnect 依赖 ChatController 等控制器，而它们在本控制器 onInit
+      // 之后才由 binding 注册（UserController→ContactController→ChatController）。此前同步调用会
+      // Get.find 不到而抛「ChatController not found」→ startConnect 中断在 getUserInfo 之前 →
+      // 头部一直「未登录」、聊天不同步、被迫重新登录。凭证与缓存资料已在 _applyPendingCredentials
+      // 同步水合，首帧即显示已登录态，恢复推后不影响观感。
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _tryRestoreSession());
     } else {
       _loadStoredData().then((_) => _tryRestoreSession());
     }
@@ -382,7 +396,9 @@ class UserController extends BaseController with WidgetsBindingObserver {
         _chatController.fetchChats(),
       ], eagerError: false);
       _chatController.fetchMessages();
-    } catch (e) {
+    } catch (e, s) {
+      // 打印真实异常与栈：此前只记「初始化失败」不带 e，任何一步失败都无从诊断（例如后端不可达）
+      Get.log('❌ 会话初始化失败(部分功能可能不可用): $e\n$s');
       ErrorHandler.handle('初始化失败，部分功能可能不可用', silent: true);
     }
   }
@@ -733,14 +749,22 @@ class UserController extends BaseController with WidgetsBindingObserver {
       return;
     }
 
+    // 乐观更新：立即把新头像反映进 userInfo，头部/我的页/资料页（都绑定 userInfo）即时刷新，
+    // 不等网络往返。User 全字段都在 toJson 里，fromJson 无损重建。
+    userInfo.value = User.fromJson({...current.toJson(), 'avatar': avatarUrl});
+
     final payload = Map<String, dynamic>.from(current.toJson())
       ..['userId'] = int.tryParse(current.userId) ?? current.userId
       ..['avatar'] = avatarUrl;
 
     final response = await apiService.updateUserInfo(payload);
     handleApiResponse(response, onSuccess: (_) async {
-      await getUserInfo();
+      await getUserInfo(); // 以服务端为准确认，并刷新本地缓存
+      pendingAvatar.value = null; // 网络头像已是新图，撤下本地预览（同一张图，无闪烁）
       showSuccess('头像已更新');
+    }, onError: (_, __) {
+      userInfo.value = current; // 更新失败回滚，避免展示未真正保存的头像
+      pendingAvatar.value = null; // 撤下本地预览
     });
   }
 
@@ -748,7 +772,23 @@ class UserController extends BaseController with WidgetsBindingObserver {
     final response = await apiService.getUserInfo({'userId': userId.value});
     handleApiResponse(response, onSuccess: (data) {
       userInfo.value = data;
+      // 按用户缓存资料，供下次冷启动 cached-first 水合（写失败不影响主流程）
+      UserScopedStorage.write(_keyUserProfile, data.toJson());
     }, silent: true);
+  }
+
+  /// 冷启动 / 会话恢复：用**已知 userId**（避免 onInit 期间 Get.find 自身触发 GetX 重入）
+  /// 从缓存水合用户资料，让头部/我的页立刻显示上次的昵称与头像；随后 getUserInfo 网络刷新覆盖。
+  void _hydrateCachedProfile(String uid) {
+    if (uid.isEmpty || userInfo.value != null) return;
+    final cached = UserScopedStorage.readForUser<dynamic>(uid, _keyUserProfile);
+    if (cached is Map) {
+      try {
+        userInfo.value = User.fromJson(Map<String, dynamic>.from(cached));
+      } catch (_) {
+        // 缓存脏数据：忽略，退回网络加载（不比原来更差）
+      }
+    }
   }
 
   /// 扫码授权：把二维码状态从 PENDING 推进到 AUTHORIZED。
@@ -792,8 +832,10 @@ class UserController extends BaseController with WidgetsBindingObserver {
     if (storedRefresh != null) refreshToken.value = storedRefresh;
     if (storedUserId != null) userId.value = storedUserId.toString();
     _restoreWebSocketRouting();
-    // userId 落定后回填客户端配置（UserScopedStorage 按当前 userId 分桶）
-    ClientConfigStore.hydrate();
+    // userId 落定后回填客户端配置：**传入 userId**，避免在 onInit 期间 Get.find 自身触发 GetX 重入
+    ClientConfigStore.hydrate(userId.value);
+    // cached-first：立刻用缓存资料水合头部/我的页，避免 getUserInfo 返回前闪「未登录」
+    _hydrateCachedProfile(userId.value);
   }
 
   void _restoreWebSocketRouting() {

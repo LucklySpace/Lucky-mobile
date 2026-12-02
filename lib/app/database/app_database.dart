@@ -158,6 +158,19 @@ final migration6to7 = Migration(6, 7, (database) async {
   }
 });
 
+/// 数据库打开回调（每次打开都跑，幂等）：一处覆盖「新装 + 升级」两条路径，补齐
+/// **非实体声明**的运行时 schema：
+///  1. FTS 虚拟表（floor 的 @Fts4 生成不出 notindexed= 选项，故手工建表，见 [MessageSearchIndex]）；
+///  2. `chats(ownerId, toId)` 覆盖索引：`getChatByOwnerIdAndToId` 每条实时消息都调一次，
+///     此前无索引 → 全表扫描。放这里而非加 `@Index`+迁移，是为了不动 floor 实体/codegen。
+Future<void> ensureRuntimeSchema(sqflite.DatabaseExecutor database) async {
+  await MessageSearchIndex.ensureTables(database);
+  await database.execute(
+    'CREATE INDEX IF NOT EXISTS `index_chats_ownerId_toId` '
+    'ON `chats` (`ownerId`, `toId`)',
+  );
+}
+
 /// 按版本顺序排列，`main.dart` 打开数据库时逐条应用
 final appDatabaseMigrations = <Migration>[
   migration1to2,

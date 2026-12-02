@@ -15,6 +15,8 @@ import '../../../models/chats.dart';
 import '../../../models/group.dart';
 import '../../../models/group_invite_request.dart';
 import '../../../models/group_member.dart';
+import '../../../services/client_config_store.dart';
+import '../../../services/risk_actions.dart';
 import '../../widgets/chat/chat_conversation_settings.dart';
 import '../../widgets/dialog/app_dialog.dart';
 import '../../widgets/icon/icon_font.dart';
@@ -451,6 +453,15 @@ class _GroupChatInfoPageState extends State<GroupChatInfoPage> {
     final isOwner = _controller.group.isOwner(_groupId);
     return ProfileSectionWidgets.surfaceSection(
       children: [
+        // 举报入口：受服务端 report 开关 gate 显隐
+        if (ClientConfigStore.getBool('im.risk.report.enabled', true))
+          ProfileSectionWidgets.settingTile(
+            title: 'risk.report_group'.tr,
+            onTap: () => RiskActions.report(
+              targetType: 'GROUP',
+              targetId: _groupId,
+            ),
+          ),
         if (!isOwner)
           ProfileSectionWidgets.settingTile(
             title: 'group.quit'.tr,

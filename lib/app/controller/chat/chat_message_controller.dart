@@ -829,9 +829,15 @@ class ChatMessageController extends ChatBaseController {
   /// 相邻是「本地持有连续前缀」的证明，可以安全推进；不相邻就不动，交给历史拉取补齐——
   /// 不推进的代价只是下次多拉几条（upsert 幂等），错误推进的代价是永久丢消息，两者不对称。
   ///
-  /// 本端乐观消息 sequence=0（还没发号），不参与推进。
+  /// 本端乐观消息用**哨兵 sequence**（`>= pendingSequenceBase`，见 [MessageOrdering]，非 0），
+  /// 它不是服务端权威序号，不参与游标推进——否则每条乐观发送都会多打一次永不命中的 no-op
+  /// `advanceSyncedUpToIfContiguous`（SQL 条件 `syncedUpTo+1 = 哨兵` 恒不成立）。
   Future<void> _advanceCursorIfContiguous(IMessage dto, Chats chat) async {
-    if (dto.sequence <= 0 || chat.chatId.isEmpty) return;
+    if (chat.chatId.isEmpty ||
+        dto.sequence <= 0 ||
+        MessageOrdering.isPending(dto)) {
+      return;
+    }
     await db.chatsDao.advanceSyncedUpToIfContiguous(chat.chatId, dto.sequence);
   }
 
@@ -1014,11 +1020,19 @@ class ChatMessageController extends ChatBaseController {
           '📥 会话 ${chat.chatId} 拉历史: minSequence=$minSequence 返回 ${messages.length} 条 (session=$parsedSessionId)');
       if (messages.isEmpty) break;
 
+      // 整页批量落库：撤回等特殊语义(需改写/清理原消息)仍逐条走 _persistMessage(历史中少见)，
+      // 其余普通消息合并进一次 MessageStore.putAll(基表+FTS 一次事务提交)，替代逐条 N 次往返。
+      final batchable = <IMessage>[];
       for (final message in messages) {
         final enriched =
             MessageNormalizer.enrichWithChat(message, chat, userId.value);
-        await _persistMessage(enriched);
+        if (MessageNormalizer.isRecall(enriched)) {
+          await _persistMessage(enriched);
+        } else {
+          batchable.add(enriched);
+        }
       }
+      await MessageStore.putAll(db, batchable, userId.value);
 
       final latest = _latestMessage(messages);
       if (latest != null) {

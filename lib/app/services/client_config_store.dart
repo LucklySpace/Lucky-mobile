@@ -41,8 +41,16 @@ class ClientConfigStore {
   }
 
   /// App 启动 / 会话恢复：userId 落定后从持久化回填内存镜像。
-  static void hydrate() {
-    _current = _sanitize(UserScopedStorage.read<dynamic>(_storageKey));
+  ///
+  /// 会话恢复发生在 `UserController.onInit` 期间，此时**必须传入已知的 [forUserId]**：否则经
+  /// [UserScopedStorage.read]→`Get.find<UserController>()` 会在控制器自身 onInit 里 Get.find
+  /// 自身，触发 GetX 重入（onInit 被反复执行）。不传时退回按当前登录用户读（供 onInit 之外调用）。
+  static void hydrate([String? forUserId]) {
+    _current = _sanitize(
+      forUserId != null
+          ? UserScopedStorage.readForUser<dynamic>(forUserId, _storageKey)
+          : UserScopedStorage.read<dynamic>(_storageKey),
+    );
   }
 
   /// 退出登录：清空内存镜像与持久化。

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../services/client_config_store.dart';
 import '../../widgets/icon/icon_font.dart';
 
 /// 设置页面
@@ -60,6 +61,12 @@ class SettingPage extends StatelessWidget {
           title: 'settings.account_security'.tr,
           route: '${Routes.HOME}${Routes.SETTING}/security',
         ),
+        // 账号限制/申诉入口：受服务端 appeal 开关 gate 显隐
+        if (ClientConfigStore.getBool('im.risk.appeal.enabled', true))
+          _SettingItemData(
+            title: 'risk.my_punishments'.tr,
+            route: '${Routes.HOME}${Routes.SETTING}/punishments',
+          ),
       ]),
       _buildSettingGroup('settings.general_title'.tr, [
         _SettingItemData(

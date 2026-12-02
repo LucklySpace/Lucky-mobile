@@ -343,19 +343,20 @@ class WebSocketService extends GetxService {
   /// 处理Protobuf格式消息
   void _handleProtobufMessage(dynamic data) {
     try {
+      IMConnectMessage message;
       if (data is Uint8List) {
-        final message = IMConnectMessage.fromBuffer(data);
-        latestMessage.value = jsonEncode(message.toJson());
-        onMessage?.call(latestMessage.value);
+        message = IMConnectMessage.fromBuffer(data);
       } else if (data is List<int>) {
-        final message = IMConnectMessage.fromBuffer(Uint8List.fromList(data));
-        latestMessage.value = jsonEncode(message.toJson());
-        onMessage?.call(latestMessage.value);
+        message = IMConnectMessage.fromBuffer(Uint8List.fromList(data));
       } else {
         Get.log('⚠️ Protobuf模式下收到非二进制数据: ${data.runtimeType}');
-        latestMessage.value = data.toString();
         onMessage?.call(data);
+        return;
       }
+      // 直接透传解码后的 Map：省掉此前「jsonEncode → 下游 jsonDecode」的无谓往返（热路径）。
+      // 与 JSON 模式一致（其亦透传已解码的 Map，见 _handleJsonMessage）。latestMessage 无订阅，
+      // 不再为它做一次全量 jsonEncode。
+      onMessage?.call(message.toJson());
     } catch (e, stackTrace) {
       Get.log('❌ Protobuf消息解析失败: $e');
       Get.log(stackTrace.toString());

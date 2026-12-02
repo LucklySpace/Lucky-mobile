@@ -219,6 +219,9 @@ class MessageAvatar extends StatelessWidget {
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
+                // 按显示尺寸×像素密度降采样解码：头像遍布每行，全尺寸解码进内存是滚动掉帧+内存飙的主因
+                memCacheWidth:
+                    (size * MediaQuery.of(context).devicePixelRatio).round(),
                 placeholder: (_, __) => placeholder,
                 errorWidget: (_, __, ___) => placeholder,
               ),

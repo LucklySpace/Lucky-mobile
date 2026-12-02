@@ -10,6 +10,7 @@ import '../../../controller/chat_controller.dart';
 import '../../../api/api_service.dart';
 import '../../../models/message_receive.dart';
 import '../../../services/client_config_store.dart';
+import '../../../services/risk_actions.dart';
 import '../chat/forward_target_sheet.dart';
 import '../dialog/app_dialog.dart';
 import '../emoji/twemoji_text.dart';
@@ -136,6 +137,13 @@ class _MessageBubbleState extends State<MessageBubble> {
           4, _buildPopupMenuItem('retract', Icons.undo, 'chat.recall'.tr));
     }
 
+    // 举报入口：受服务端 report 开关 gate 显隐
+    if (ClientConfigStore.getBool('im.risk.report.enabled', true)) {
+      menuItems.add(_buildVerticalDivider());
+      menuItems
+          .add(_buildPopupMenuItem('report', Icons.flag, 'risk.report'.tr));
+    }
+
     // 计算菜单宽度：每个项目40px宽 + 分割线1px宽 + 项目间间距
     const double itemWidth = AppSizes.spacing40; // 从60减少到40
     const double dividerWidth = AppSizes.spacing1;
@@ -248,6 +256,9 @@ class _MessageBubbleState extends State<MessageBubble> {
             case 'multiSelect':
               Get.find<ChatController>().enterSelectionMode(widget.message);
               break;
+            case 'report':
+              _reportMessage();
+              break;
           }
         });
       },
@@ -325,6 +336,18 @@ class _MessageBubbleState extends State<MessageBubble> {
   void _retractMessage() {
     // 走真实撤回链路（HTTP recall + 广播）
     Get.find<ChatController>().recallMessage(widget.message);
+  }
+
+  /// 举报本条消息：单聊→PRIVATE_MESSAGE，群聊→GROUP_MESSAGE，targetId 为 messageId。
+  void _reportMessage() {
+    final message = widget.message;
+    final targetType = message.isSingleMessage
+        ? 'PRIVATE_MESSAGE'
+        : message.isGroupMessage
+            ? 'GROUP_MESSAGE'
+            : null;
+    if (targetType == null) return;
+    RiskActions.report(targetType: targetType, targetId: message.messageId);
   }
 
   Future<void> _forwardMessage() async {

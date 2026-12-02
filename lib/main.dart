@@ -11,7 +11,6 @@ import 'package:get_storage/get_storage.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'app/database/app_database.dart';
-import 'app/services/message_search_index.dart';
 import 'binding/app_bindings.dart';
 import 'config/app_config.dart';
 import 'utils/twemoji.dart';
@@ -76,10 +75,9 @@ Future<String> initApp() async {
   // 初始化数据库并注册到依赖注入容器
   final database = await $FloorAppDatabase
       .databaseBuilder(AppConfig.databaseName)
-      // FTS 索引是手工建表的（floor 的 @Fts4 生成不出 notindexed= 这类选项，见 MessageSearchIndex），
-      // 因此不在 @Database 的 entities 里、新装时不会被建出来。这里在每次打开时幂等确保，
-      // 一处同时覆盖「新装」与「升级」两条路径（与 lucky-client 的 ensure_fts 同构）。
-      .addCallback(const Callback(onOpen: MessageSearchIndex.ensureTables))
+      // 运行时 schema（FTS 虚拟表 + chats 覆盖索引）在每次打开时幂等确保，一处同时覆盖
+      // 「新装」与「升级」两条路径（floor 的 @Fts4/@Index 覆盖不到，见 ensureRuntimeSchema）。
+      .addCallback(const Callback(onOpen: ensureRuntimeSchema))
       .addMigrations(appDatabaseMigrations)
       .build();
   Get.put<AppDatabase>(database, permanent: true);
@@ -118,6 +116,10 @@ class MyApp extends StatelessWidget {
       // 路由
       unknownRoute: AppPages.unknownRoute,
       routingCallback: routingCallback,
+      // 统一页面过渡样式：cupertino 横滑（含视差）在 iOS/Android 观感一致且平滑，
+      // 取代 Android 默认的 Zoom 过渡（首帧有重活时更易放大掉帧感）。各页时长/曲线仍由
+      // AppPages 的 transitionDuration/curve 决定（此处只定「样式」这一层）。
+      defaultTransition: Transition.cupertino,
       // 国际化配置
       translations: AppTranslations(),
       // 默认语言

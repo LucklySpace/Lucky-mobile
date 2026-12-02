@@ -5,6 +5,8 @@ import '../../../../constants/app_colors.dart';
 import '../../../../constants/app_sizes.dart';
 import '../../../controller/contact_controller.dart';
 import '../../../models/friend.dart';
+import '../../../services/client_config_store.dart';
+import '../../../services/risk_actions.dart';
 import '../../widgets/dialog/app_dialog.dart';
 import '../../widgets/profile/profile_section_widgets.dart';
 
@@ -117,6 +119,22 @@ class _FriendSettingsPageState extends State<FriendSettingsPage> {
                 ),
               ),
             ),
+            // 举报入口：受服务端 report 开关 gate 显隐
+            if (ClientConfigStore.getBool('im.risk.report.enabled', true)) ...[
+              ProfileSectionWidgets.sectionGap(),
+              ProfileSectionWidgets.surfaceSection(
+                children: [
+                  ProfileSectionWidgets.settingTile(
+                    title: 'risk.report_user'.tr,
+                    showDivider: false,
+                    onTap: () => RiskActions.report(
+                      targetType: 'USER',
+                      targetId: _friendId,
+                    ),
+                  ),
+                ],
+              ),
+            ],
             ProfileSectionWidgets.sectionGap(),
             ProfileSectionWidgets.surfaceSection(
               children: [

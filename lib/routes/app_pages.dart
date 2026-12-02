@@ -28,6 +28,7 @@ import '../app/ui/pages/setting/about_page.dart';
 import '../app/ui/pages/setting/language_setting_page.dart';
 import '../app/ui/pages/setting/notification_setting_page.dart';
 import '../app/ui/pages/setting/devices_page.dart';
+import '../app/ui/pages/setting/punishment_page.dart';
 import '../app/ui/pages/setting/security_setting_page.dart';
 import '../app/ui/pages/setting/setting_page.dart';
 import '../app/ui/pages/setting/storage_setting_page.dart';
@@ -364,6 +365,14 @@ class AppPages {
     GetPage(
       name: '/security',
       page: () => const SecuritySettingPage(),
+      transitionDuration: _defaultTransitionDuration,
+      curve: _defaultCurve,
+    ),
+
+    /// 账号限制/处罚申诉
+    GetPage(
+      name: '/punishments',
+      page: () => const PunishmentPage(),
       transitionDuration: _defaultTransitionDuration,
       curve: _defaultCurve,
     ),

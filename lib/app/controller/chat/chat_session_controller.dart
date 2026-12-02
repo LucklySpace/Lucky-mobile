@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import '../../../config/backend_reachability.dart';
@@ -63,6 +65,11 @@ class ChatSessionController extends ChatBaseController {
         for (final chat in validChats) {
           final raw = chat.message;
           ChatBaseController.normalizeChatPreview(chat);
+          // 预览缺失（服务端 chat/list 未下发、或同步未回填）时，以最新一条本地消息自愈——
+          // 本地有消息就不该在列表里显示空白「最后一条消息」。
+          if (chat.message == null || chat.message!.isEmpty) {
+            await _backfillPreviewFromLocal(chat);
+          }
           if (raw != chat.message) {
             await saveChatLocally(chat);
           }
@@ -91,12 +98,25 @@ class ChatSessionController extends ChatBaseController {
   /// - 触发消息加载回调
   Future<void> setCurrentChat(Chats chat) async {
     currentChat.value = chat;
+
+    // 先触发消息加载（本地 DB，快）：与页面过渡动画并行填充首屏，**不被下面的网络已读上报阻塞**。
+    // 此前 onChatChanged 排在 await readChat 之后，导致「进会话先看到旧会话消息 → 网络返回后
+    // 清空闪一帧 → 再填新消息」的三段跳；提前后过渡一开始列表就从本地 DB 填充。
+    onChatChanged?.call(chat);
+
+    // 未读清零：本地即时落库 + 列表视觉反馈（本地写很快，保留 await 保证一致）
     chat.unread = 0;
     await db.chatsDao.updateChat(chat);
     chatList.refresh();
 
     if (!ensureUserId()) return;
 
+    // 已读回执上报服务端：fire-and-forget，网络往返绝不拖慢进会话（失败仅静默记录）
+    unawaited(_reportChatRead(chat));
+  }
+
+  /// 向服务端上报会话已读（异步，失败不影响本地体验）。
+  Future<void> _reportChatRead(Chats chat) async {
     try {
       final res = await apiService.readChat({
         'ownerId': ChatBaseController.parseId(userId.value),
@@ -104,22 +124,15 @@ class ChatSessionController extends ChatBaseController {
         'chatType': chat.chatType,
         'sequence': chat.sequence,
       });
-
-      if (res.isSuccess) {
-        // 成功标记已读
-      } else {
+      if (!res.isSuccess) {
         throw BusinessException(res.message);
       }
     } catch (e) {
-      // 标记已读失败不阻断流程，仅记录
       ErrorHandler.handle(
         AppException('标记消息已读失败', details: e),
         silent: true,
       );
     }
-
-    // 通知外部加载消息
-    onChatChanged?.call(chat);
   }
 
   /// 根据好友设置当前会话
@@ -383,11 +396,14 @@ class ChatSessionController extends ChatBaseController {
       (c) => c.toId == groupId && c.chatType == MessageType.groupMessage.code,
     );
     if (existing.isNotEmpty) {
-      await setCurrentChat(existing.first);
+      // 先同步激活会话（设 currentChat + 触发本地消息加载）再立即导航，网络已读上报在 setCurrentChat
+      // 内部异步进行 —— 消除此前「await 整条链路（网络+DB）才导航」导致的「点了没反应」。
+      unawaited(setCurrentChat(existing.first));
       Get.toNamed('${Routes.HOME}${Routes.MESSAGE}');
       return;
     }
 
+    // 首次进群：会话尚不存在，须先经网络创建才有可打开的会话（此路径不可避免地依赖网络）。
     final res = await apiService.createChat({
       'chatType': MessageType.groupMessage.code,
       'ownerId': userId.value,
@@ -404,7 +420,7 @@ class ChatSessionController extends ChatBaseController {
       }
       await saveChatLocally(chat);
       chatList.insert(0, chat);
-      await setCurrentChat(chat);
+      unawaited(setCurrentChat(chat));
       Get.toNamed('${Routes.HOME}${Routes.MESSAGE}');
     } else {
       throw BusinessException(
@@ -413,6 +429,31 @@ class ChatSessionController extends ChatBaseController {
   }
 
   // ==================== 私有方法 ====================
+
+  /// 会话预览缺失时，用**最新一条本地消息**回填预览（不改 sequence/messageTime 等排序键）。
+  ///
+  /// 服务端 `chat/list` 未下发「最后一条消息」预览，或会话记录序号与消息历史不一致导致同步未回填时，
+  /// 客户端以本地消息为准自愈——本地明明有消息，列表就不该显示空白预览。
+  Future<void> _backfillPreviewFromLocal(Chats chat) async {
+    IMessage? dto;
+    if (chat.chatType == MessageType.groupMessage.code) {
+      final rows =
+          await db.groupMessageDao.getMessagesByPage(userId.value, chat.toId, 1, 0);
+      if (rows != null && rows.isNotEmpty) dto = IMessage.fromGroupMessage(rows.first);
+    } else {
+      final rows =
+          await db.singleMessageDao.getMessagesByPage(userId.value, chat.toId, 1, 0);
+      if (rows != null && rows.isNotEmpty) dto = IMessage.fromSingleMessage(rows.first);
+    }
+    if (dto == null) return;
+    chat
+      ..message = ChatPreviewText.parse(
+        MessageNormalizer.previewText(dto),
+        messageContentType: dto.messageContentType,
+      )
+      ..messageContentType = dto.messageContentType;
+    if (chat.messageTime == 0) chat.messageTime = dto.messageTime;
+  }
 
   /// 更新现有会话
   Future<void> _updateChat(
@@ -423,6 +464,10 @@ class ChatSessionController extends ChatBaseController {
   }) async {
     final isNewer = dto.sequence > chat.sequence ||
         (dto.sequence == chat.sequence && dto.messageTime >= chat.messageTime);
+    // 会话本地已有消息、却没有预览时也补一次：服务端 chat/list 未下发「最后一条消息」预览，
+    // 或会话记录序号 ≥ 消息序号致 isNewer 恒假，都不该让列表「最后一条消息」空白。
+    // 历史同步传入的 dto 即该会话最新一条（见 _syncHistoryForChat 的 _latestMessage）。
+    final previewMissing = chat.message == null || chat.message!.isEmpty;
 
     if (isNewer) {
       chat
@@ -433,6 +478,14 @@ class ChatSessionController extends ChatBaseController {
         ..messageContentType = dto.messageContentType
         ..sequence = dto.sequence
         ..messageTime = dto.messageTime;
+    } else if (previewMissing) {
+      // 只补预览，不动排序键（sequence/messageTime 保持服务端权威，避免影响列表顺序）
+      chat
+        ..message = ChatPreviewText.parse(
+          MessageNormalizer.previewText(dto),
+          messageContentType: dto.messageContentType,
+        )
+        ..messageContentType = dto.messageContentType;
     }
 
     if (!fromHistorySync) {
@@ -450,13 +503,19 @@ class ChatSessionController extends ChatBaseController {
 
     await db.chatsDao.updateChat(chat);
 
+    // 局部更新替代每条消息全量 sort+refresh：会话列表已按 (isTop,messageTime) 有序，一条消息
+    // 至多让**一个**会话移位。不在内存表时兜底全量；顺序不变时就地替换；变新时按序定点
+    // remove+insert。均为 O(n) 且只触发受影响项的响应式更新，省掉 O(n log n) 排序与整表 refresh。
     final index = chatList.indexWhere((c) => c.id == chat.id);
-    if (index != -1) {
-      chatList[index] = chat;
-    } else {
+    if (index == -1) {
       chatList.add(chat);
+      sortChatList();
+    } else if (!isNewer) {
+      chatList[index] = chat; // messageTime 未变 → 位置不变，仅刷新预览/未读等字段
+    } else {
+      chatList.removeAt(index);
+      chatList.insert(_sortedInsertIndex(chat), chat);
     }
-    sortChatList();
 
     if (!fromHistorySync) {
       await onMessageReceived?.call(dto, chat);
@@ -576,15 +635,26 @@ class ChatSessionController extends ChatBaseController {
     Get.log('📖 已读游标同步: chatId=${chat.chatId}, unread=$unread');
   }
 
-  /// 按置顶优先、时间降序排序会话列表
+  /// 会话列表排序口径：置顶优先、其次消息时间降序。单一来源，供全量排序与定点插入复用。
+  int _chatOrder(Chats a, Chats b) {
+    if (a.isTop != b.isTop) {
+      return b.isTop.compareTo(a.isTop);
+    }
+    return b.messageTime.compareTo(a.messageTime);
+  }
+
+  /// 在**已排序**的 [chatList] 中，[chat] 应插入的下标（第一个「[chat] 应排在其之前」的位置）。
+  int _sortedInsertIndex(Chats chat) {
+    for (var i = 0; i < chatList.length; i++) {
+      if (_chatOrder(chat, chatList[i]) < 0) return i;
+    }
+    return chatList.length;
+  }
+
+  /// 按置顶优先、时间降序排序会话列表（全量：初次加载/批量/新建时用）。
   void sortChatList() {
     _dedupeChatList();
-    chatList.sort((a, b) {
-      if (a.isTop != b.isTop) {
-        return b.isTop.compareTo(a.isTop);
-      }
-      return b.messageTime.compareTo(a.messageTime);
-    });
+    chatList.sort(_chatOrder);
     chatList.refresh();
   }
 

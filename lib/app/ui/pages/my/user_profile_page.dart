@@ -28,7 +28,9 @@ class UserProfilePage extends GetView<UserController> {
     final locationController = TextEditingController();
     final signatureController = TextEditingController();
     final gender = RxInt(-1);
-    final avatarUrl = RxString('');
+    // 注意：页面**不再**为头像建影子状态（此前的 avatarUrl RxString 在 Obx 里边读边写，
+    // 是「头像不刷新」的根因）。头像唯一权威 = controller.userInfo；换头像是独立即时操作
+    // （updateAvatar 乐观写 userInfo + pendingAvatar 本地预览），与「保存」解耦——主流 IM 同款。
 
     return PopScope(
       canPop: true,
@@ -43,15 +45,18 @@ class UserProfilePage extends GetView<UserController> {
         final isEditing = controller.isEditing.value;
         final userInfo = controller.userInfo.value;
 
-        // 非编辑模式下同步数据
+        // 非编辑模式下同步文本框/性别（编辑态不覆盖用户正在输入的内容）
         if (!isEditing) {
           usernameController.text = userInfo?.name ?? '';
           birthdayController.text = userInfo?.birthday ?? '';
           locationController.text = userInfo?.location ?? '';
           signatureController.text = userInfo?.selfSignature ?? '';
           gender.value = userInfo?.gender ?? -1;
-          avatarUrl.value = userInfo?.avatar ?? '';
         }
+        // 头像直接绑 userInfo（**不再**用「在 Obx 里边读边写 avatarUrl」那条 GetX 反模式——它
+        // 更新不可靠，是资料页头像跟不上、不刷新的根因）。选图器换头像走 updateAvatar 乐观写 userInfo，
+        // 这里即时反映；保存也以 userInfo.avatar 为准（见 _handleSave），不会用旧值覆盖回去。
+        final currentAvatar = userInfo?.avatar ?? '';
 
         return Scaffold(
           backgroundColor: AppColors.themed.pageBackground,
@@ -62,7 +67,7 @@ class UserProfilePage extends GetView<UserController> {
                 const SizedBox(height: AppSizes.spacing24),
 
                 /// 头像区域
-                _buildAvatarSection(context, avatarUrl.value, isEditing),
+                _buildAvatarSection(context, currentAvatar, isEditing),
 
                 const SizedBox(height: AppSizes.spacing32),
 
@@ -178,7 +183,6 @@ class UserProfilePage extends GetView<UserController> {
                       locationController,
                       signatureController,
                       gender,
-                      avatarUrl,
                     ),
                   ),
                 ],
@@ -248,19 +252,29 @@ class UserProfilePage extends GetView<UserController> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppSizes.radius20),
-                  child: url.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: fullUrl,
+                  // 有待上传的本地裁剪图时优先显示它（Image.file，即时、无网络）；否则显示网络头像。
+                  child: controller.pendingAvatar.value != null
+                      ? Image.file(
+                          controller.pendingAvatar.value!,
+                          width: 100,
+                          height: 100,
                           fit: BoxFit.cover,
-                          placeholder: (context, url) => Icon(Iconfont.person,
-                              size: 40, color: AppColors.themed.textHint),
-                          errorWidget: (context, url, error) => Icon(
-                              Iconfont.person,
-                              size: 40,
-                              color: AppColors.themed.textHint),
                         )
-                      : Icon(Iconfont.person,
-                          size: 50, color: AppColors.themed.textHint),
+                      : url.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: fullUrl,
+                              fit: BoxFit.cover,
+                              placeholder: (context, url) => Icon(
+                                  Iconfont.person,
+                                  size: 40,
+                                  color: AppColors.themed.textHint),
+                              errorWidget: (context, url, error) => Icon(
+                                  Iconfont.person,
+                                  size: 40,
+                                  color: AppColors.themed.textHint),
+                            )
+                          : Icon(Iconfont.person,
+                              size: 50, color: AppColors.themed.textHint),
                 ),
               ),
             ),
@@ -403,7 +417,6 @@ class UserProfilePage extends GetView<UserController> {
     TextEditingController locationController,
     TextEditingController signatureController,
     RxInt gender,
-    RxString avatarUrl,
   ) {
     return SizedBox(
       width: double.infinity,
@@ -415,7 +428,6 @@ class UserProfilePage extends GetView<UserController> {
           locationController,
           signatureController,
           gender,
-          avatarUrl,
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -438,7 +450,6 @@ class UserProfilePage extends GetView<UserController> {
     TextEditingController locationController,
     TextEditingController signatureController,
     RxInt gender,
-    RxString avatarUrl,
   ) async {
     if (usernameController.text.trim().isEmpty) {
       Get.snackbar('info'.tr, 'user_profile.name_required'.tr,
@@ -446,10 +457,12 @@ class UserProfilePage extends GetView<UserController> {
       return;
     }
 
+    // 「保存」只提交表单拥有的字段；头像从权威 userInfo 带上（后端 UserUpdateDto 为全量契约）。
+    // 换头像是独立即时操作、已先行落库，这里绝不会用旧值把它覆盖回去。
     final user = User(
       userId: controller.userId.value,
+      avatar: controller.userInfo.value?.avatar ?? '',
       name: usernameController.text.trim(),
-      avatar: avatarUrl.value,
       birthday: birthdayController.text,
       location: locationController.text.trim(),
       gender: gender.value == -1 ? 1 : gender.value,
@@ -567,14 +580,22 @@ class UserProfilePage extends GetView<UserController> {
     try {
       final File? cropped =
           await CropperImage.crop(originalImage, AppConfig.cropImageTimeout);
-      if (cropped != null) {
-        final imageUrl = await controller.uploadImage(cropped);
-        if (imageUrl.isNotEmpty) {
-          await controller.updateAvatar(imageUrl);
-        }
+      if (cropped == null) return; // 用户取消裁剪
+      // 裁剪一完成就**立即**用本地文件预览新头像（不等上传、不碰远端 URL）——这正是你要的：
+      // 「裁剪完这里的头像就该换掉」。上传成功/失败后由 updateAvatar 置空、交给网络头像。
+      controller.pendingAvatar.value = cropped;
+      final imageUrl = await controller.uploadImage(cropped);
+      if (imageUrl.isEmpty) {
+        controller.pendingAvatar.value = null; // 上传失败，撤下本地预览
+        Get.snackbar('info'.tr, '头像上传失败，请检查网络后重试',
+            snackPosition: SnackPosition.TOP);
+        return;
       }
+      await controller.updateAvatar(imageUrl);
     } catch (e) {
       debugPrint('Error cropping image: $e');
+      Get.snackbar('info'.tr, '头像处理失败，请重试',
+          snackPosition: SnackPosition.TOP);
     }
   }
 

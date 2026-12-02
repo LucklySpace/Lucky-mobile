@@ -75,6 +75,10 @@ class ImageBubble extends StatelessWidget {
                 child: CachedNetworkImage(
                   imageUrl: url,
                   fit: BoxFit.cover,
+                  // 气泡最大 200pt，按像素密度降采样解码：几 MB 原图直接解码是几十 MB 位图
+                  memCacheWidth:
+                      (_maxSize * MediaQuery.of(context).devicePixelRatio)
+                          .round(),
                   placeholder: (_, __) =>
                       const Center(child: CircularProgressIndicator()),
                   errorWidget: (_, __, ___) =>

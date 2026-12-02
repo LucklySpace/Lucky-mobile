@@ -34,6 +34,16 @@ class UserScopedStorage {
 
   static T? read<T>(String key) => _storage.read<T>(_scopedKey(key));
 
+  /// 按**指定 userId** 读分桶数据（不经 [Get.find]）。
+  ///
+  /// 用于会话恢复等**在 UserController.onInit 期间**的读取：此时若走 [read]→[_uid]→
+  /// `Get.find<UserController>()` 会在控制器自身 onInit 里 Get.find 自身，触发 GetX 重入
+  /// （onInit 被反复执行）。调用方此时已持有 userId，直接传入即可绕开。
+  static T? readForUser<T>(String userId, String key) {
+    final uid = userId.isNotEmpty ? userId : 'guest';
+    return _storage.read<T>('u:$uid:$key');
+  }
+
   static Future<void> write(String key, dynamic value) =>
       _storage.write(_scopedKey(key), value);
 

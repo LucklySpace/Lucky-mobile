@@ -142,18 +142,22 @@ class GroupMember {
       memberJson.putIfAbsent('userId', () => key.toString());
       final member = GroupMember.fromJson(memberJson);
       if (member.userId.isEmpty) return;
-      result[member.userId] = member;
+      // 用规范化 ID 作键：保证按 fromId 查发送人时走 O(1) 直查（正常雪花 ID 为 no-op）
+      result[MessageNormalizer.canonicalUserId(member.userId)] = member;
     });
     return result;
   }
 
-  /// 在成员 map 中按 userId 查找（兼容 int/string 形式的 ID）
+  /// 在成员 map 中按 userId 查找（兼容 int/string 形式的 ID）。
+  ///
+  /// map 已按 [MessageNormalizer.canonicalUserId] 归一化建键，查询也归一化 → **O(1) 直查**；
+  /// 线性回退仅作异常格式的安全网，正常数据永不走到（消除了滚动群消息时每帧的 O(成员数) 扫描）。
   static GroupMember? findInMap(
     Map<String, GroupMember>? members,
     String userId,
   ) {
     if (members == null || userId.isEmpty) return null;
-    final direct = members[userId];
+    final direct = members[MessageNormalizer.canonicalUserId(userId)];
     if (direct != null) return direct;
     for (final entry in members.entries) {
       if (MessageNormalizer.isSameUser(entry.key, userId)) return entry.value;

@@ -1004,4 +1004,43 @@ class ApiService extends GetxService {
       () => _stickerApi.removeFavorite(id, userId),
     );
   }
+
+  // ========================================
+  // 风控：举报 / 申诉 / 我的处罚 (Gateway: /business/** → im-business)
+  //
+  // 这三个接口没走 Retrofit 声明，直接用 ImApiFactory.dio 直连（复用同一套鉴权/签名/401 拦截器），
+  // 避免为三个端点新增一份 codegen。reporter / appellant 身份由网关从 token 注入，body 不传。
+  // ========================================
+
+  /// 提交举报。body: {requestId, targetType, targetId, reason, description?}。
+  /// 只关心是否受理成功，故返回 Result<dynamic>（调用方判 isSuccess）。
+  Future<Result<dynamic>> submitReport(Map<String, dynamic> body) {
+    final url = '${ImApiFactory.baseUrl('business')}/api/v1/risk/reports';
+    return ImApiFactory.execute<dynamic>(
+      () => ImApiFactory.dio.post(url, data: body).then((r) => r.data),
+    );
+  }
+
+  /// 提交处罚申诉。body: {requestId, punishmentId, reason}。
+  Future<Result<dynamic>> submitAppeal(Map<String, dynamic> body) {
+    final url = '${ImApiFactory.baseUrl('business')}/api/v1/risk/appeals';
+    return ImApiFactory.execute<dynamic>(
+      () => ImApiFactory.dio.post(url, data: body).then((r) => r.data),
+    );
+  }
+
+  /// 我的处罚列表（后端裸数组；经网关信封时 data 即该数组，两种形态 fromJson 均收到 List）。
+  Future<Result<List<RiskPunishment>>> myPunishments() {
+    final url =
+        '${ImApiFactory.baseUrl('business')}/api/v1/risk/punishments/mine';
+    return ImApiFactory.execute<List<RiskPunishment>>(
+      () => ImApiFactory.dio.get(url).then((r) => r.data),
+      fromJson: (json) => json is List
+          ? json
+              .whereType<Map>()
+              .map((e) => RiskPunishment.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : <RiskPunishment>[],
+    );
+  }
 }

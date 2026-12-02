@@ -173,6 +173,38 @@ class MessageSearchIndex {
     });
   }
 
+  /// FTS 表名（公开给 [MessageStore.putAll] 批量入队用）。
+  static String tableForType(int messageType) => _tableOf(messageType);
+
+  /// 纯函数：批量把「原始消息体」算成「可直接写入 FTS 的行」（plainText 提取 + 分词）。
+  ///
+  /// **无 IO、无 Flutter/GetX 依赖**，可作为 [compute] 的入口移出主 isolate——历史同步整页
+  /// 分词是 CPU 密集，放主线程会顿挫。输入/输出均为可跨 isolate 传递的 `List<Map>`。
+  /// 输入项：`{messageId, ownerId, messageType, rawBody, contentType}`；
+  /// 输出项：`{messageId, ownerId, messageType, tokens}`（仅含有可检索 token 的消息，
+  /// 非文本/纯标点消息被过滤——它们只需删旧索引、不需插新，删除侧由调用方按全量处理）。
+  static List<Map<String, Object?>> computeIndexRows(
+    List<Map<String, Object?>> inputs,
+  ) {
+    final rows = <Map<String, Object?>>[];
+    for (final input in inputs) {
+      final text = plainTextOf(
+        input['rawBody'] as String?,
+        (input['contentType'] as int?) ?? 0,
+      );
+      if (text == null) continue;
+      final tokens = MessageTokenizer.tokenize(text);
+      if (tokens.isEmpty) continue; // 纯标点/emoji：无可检索 token
+      rows.add({
+        'messageId': input['messageId'],
+        'ownerId': input['ownerId'],
+        'messageType': input['messageType'],
+        'tokens': tokens,
+      });
+    }
+    return rows;
+  }
+
   /// 删除单条消息的索引（消息删除/撤回时调用）。
   static Future<void> removeByMessageId(
     DatabaseExecutor db,

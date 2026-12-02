@@ -979,8 +979,18 @@ class _MessageInputState extends State<MessageInput> {
                 ],
               ),
             ),
-            if (_showEmojiPicker) _buildEmojiPicker(),
-            if (_showAttachmentPanel) _buildAttachmentPanel(),
+            // 表情/附件面板：用 AnimatedSize 让高度 0↔面板高平滑过渡（此前 if 直接挂载=硬弹入/消失，
+            // 与键盘缓降节奏不一致）。两面板互斥，收起态用满宽零高占位，仅动画高度、不动宽度。
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _showEmojiPicker
+                  ? _buildEmojiPicker()
+                  : (_showAttachmentPanel
+                      ? _buildAttachmentPanel()
+                      : const SizedBox(width: double.infinity)),
+            ),
           ],
         ),
       ),
