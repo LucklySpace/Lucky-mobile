@@ -204,11 +204,8 @@ http {
 
 ## 📞 联系我们
 
-- **项目主页**: [https://github.com/Luckly-XYZ](https://github.com/dennis9486/Lynk)
-
-- **问题反馈**: [Issues](https://github.com/Luckly-XYZ/Lucky-mobile/issues)
-
-- **邮箱**: 
+- **项目主页**: [https://github.com/LucklySpace/Lucky-mobile](https://github.com/LucklySpace/Lucky-mobile)
+- **问题反馈**: [Issues](https://github.com/LucklySpace/Lucky-mobile/issues)
 
   
 
